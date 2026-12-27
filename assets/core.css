@@ -55,4 +55,4 @@ body.public-app {
 
 /* Closed native Basecoat popovers must leave the focus order immediately,
    including the short transition between desktop and mobile layouts. */
-.dropdown-menu [data-popover][aria-hidden=true]{visibility:hidden!important;pointer-events:none}
+.dropdown-menu [data-popover][aria-hidden=true]{display:none!important;visibility:hidden!important;pointer-events:none}
