@@ -16,7 +16,7 @@ if not bundled:
  env['MYSQL_PWD']=os.environ['NIKCMS_TEST_DB_PASSWORD']
 assert os.environ.get('NIKCMS_TEST_DB_HOST','127.0.0.1')=='127.0.0.1','Test database must be on loopback'
 print(subprocess.check_output([str(php),'-v'],text=True).splitlines()[0])
-chrome=(repo/'niksa-test-runtime/chrome/runtime/usr/lib/chromium/chromium-headless-shell').resolve() if bundled else None
+chrome=Path(os.environ['NIKCMS_CHROMIUM_PATH']).resolve() if os.environ.get('NIKCMS_CHROMIUM_PATH') else ((repo/'niksa-test-runtime/chrome/runtime/usr/lib/chromium/chromium-headless-shell').resolve() if bundled else None)
 url='http://127.0.0.1:18891';dbport=18890 if bundled else int(os.environ.get('NIKCMS_TEST_DB_PORT','3306'))
 baseline=Path(os.environ['NIKCMS_BASELINE_DIR']).resolve() if os.environ.get('NIKCMS_BASELINE_DIR') else (repo/'corecms-v0.3' if os.environ.get('REF_UPGRADE') else None)
 expected_version=(root/'VERSION').read_text().strip()
@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory() as d:
    r=c.get('/index.php?r=install');r=c.post('/index.php?r=install',data={**setup,'_csrf':csrf(r),'db_name':badname});assert r.status_code==409,r.text[:300]
    assert sql(f'SHOW TABLES FROM {badname}').strip()=='existing'
   with sync_playwright() as pw:
-   browser=pw.chromium.launch(**({'executable_path':str(chrome),'args':['--no-sandbox']} if bundled else {}))
+   browser=pw.chromium.launch(**({'executable_path':str(chrome),'args':['--no-sandbox']} if chrome else {}))
    ctx=browser.new_context(viewport={'width':1440,'height':1000})
    # Font loaded through CDN when available; fallback path tested separately.
    cached={}
@@ -108,8 +108,16 @@ with tempfile.TemporaryDirectory() as d:
      result=p.evaluate("""() => {let bad=[];if(document.documentElement.scrollWidth>innerWidth+1)bad.push('page overflow');for(const b of document.querySelectorAll('.btn,.nav-item')){let r=b.getBoundingClientRect();if(r.width&&r.height&&(b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1))bad.push(b.textContent)}return bad;}""")
      if result:p.screenshot(path=str(artifacts / ('fail-'+name+'-'+str(w)+'.png')),full_page=True);print(p.evaluate("""()=>[...document.querySelectorAll('.btn,.nav-item')].filter(e=>e.clientHeight&&e.clientWidth&&(e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1)).map(e=>[e.textContent.trim(),e.clientWidth,e.scrollWidth,e.clientHeight,e.scrollHeight,getComputedStyle(e).overflow])"""))
      assert not result,(name,w,result)
+     if w>=992 and p.locator('html').get_attribute('data-core-version')==expected_version and p.locator('.nikcms-sidebar.navbar-vertical').count():
+      navbox=p.locator('.nikcms-sidebar.navbar-vertical').bounding_box();mainbox=p.locator('.nikcms-wrapper').bounding_box()
+      assert navbox and mainbox,(name,w,'missing shell boxes')
+      assert navbox['x']>=mainbox['x']+mainbox['width']-1 or mainbox['x']>=navbox['x']+navbox['width']-1,(name,w,'sidebar overlaps main',navbox,mainbox)
+
     p.set_viewport_size({'width':1440,'height':1000})
    if not baseline:assert p.locator('.nikcms-sidebar a[aria-current=page]').filter(visible=True).get_attribute('href').endswith('r=admin')
+   if not baseline:
+    assert p.evaluate("parseFloat(getComputedStyle(document.body).fontSize)<=13 && getComputedStyle(document.body).fontWeight==='400'")
+    assert p.evaluate("parseFloat(getComputedStyle(document.querySelector('.page-title')).fontSize)<=18")
    layout('dashboard');p.screenshot(path=str(artifacts / 'corecms-dashboard.png'),full_page=True);p.set_viewport_size({'width':390,'height':844});p.screenshot(path=str(artifacts / 'corecms-dashboard-mobile.png'),full_page=True);p.set_viewport_size({'width':1440,'height':1000})
    nav('admin/users');
    if p.locator('#user-tab-create').count():p.locator('#user-tab-create').click()
@@ -150,12 +158,12 @@ with tempfile.TemporaryDirectory() as d:
     # Column visibility controls and native reorder extension.
     p.get_by_role('button',name='ستون ها',exact=True).click()
     p.locator('.dt-button-collection .buttons-columnVisibility').filter(has_text='نقش').click()
-    assert p.evaluate("!new DataTable('#accounts-grid',{retrieve:true}).column(2).visible()")
+    assert p.evaluate("!new DataTable('#accounts-grid',{retrieve:true}).column(3).visible()")
     p.locator('.dt-button-background').click(position={'x':5,'y':5});p.locator('.dt-button-collection').wait_for(state='hidden')
     p.get_by_role('button',name='بازنشانی جدول',exact=True).click()
-    assert p.evaluate("new DataTable('#accounts-grid',{retrieve:true}).column(2).visible()")
-    p.evaluate("new DataTable('#accounts-grid',{retrieve:true}).colReorder.move(2,1)")
-    assert p.evaluate("new DataTable('#accounts-grid',{retrieve:true}).colReorder.order()[1]===2")
+    assert p.evaluate("new DataTable('#accounts-grid',{retrieve:true}).column(3).visible()")
+    p.evaluate("new DataTable('#accounts-grid',{retrieve:true}).colReorder.move(3,1)")
+    assert p.evaluate("new DataTable('#accounts-grid',{retrieve:true}).colReorder.order()[1]===3")
     p.get_by_role('button',name='بازنشانی جدول',exact=True).click()
     for w in [390,320]:
      p.set_viewport_size({'width':w,'height':844})
@@ -171,6 +179,13 @@ with tempfile.TemporaryDirectory() as d:
     p.set_viewport_size({'width':1440,'height':1000})
     print('PASS: DataTables real search, CSV and XLSX export, SearchBuilder criterion, column visibility and reorder; mobile details.')
    nav('admin/settings');layout('settings')
+   if p.locator('#timezone + button.combobox-toggle').count():
+    p.locator('#timezone + button.combobox-toggle').click()
+    p.locator('.combobox-menu.show .combobox-search-input').fill('Asia/Tehran')
+    p.locator('.combobox-menu.show .dropdown-item').filter(has_text='Asia/Tehran').click()
+    assert p.locator('#timezone').input_value()=='Asia/Tehran'
+    p.screenshot(path=str(artifacts/'corecms-settings-compact.png'),full_page=False)
+
    p.locator('#site_name').fill('نیکسا پینت');p.locator('#panel_name').fill('مدیریت نیکسا');p.locator('#site_tagline').fill('آزمون هسته مستقل');
    p.locator('#public_status').select_option('public');p.get_by_role('button',name='ذخیره تنظیمات').click();p.get_by_role('status').filter(has_text='تنظیمات ذخیره شد').wait_for()
    nav('admin/pages/new');p.locator('#title').fill('صفحه آزمون');p.locator('#slug').fill('core-test');p.locator('#body').fill('متن نسخه اول <script>alert(1)</script>');
@@ -199,6 +214,13 @@ with tempfile.TemporaryDirectory() as d:
    # Owner updates its public state. Published page remains unavailable in private mode.
    p.get_by_role('button',name='لغو انتشار').click();p.get_by_text('انتشار صفحه لغو شد.',exact=True).wait_for()
    nav('admin/audit');layout('audit');assert p.get_by_text('بازیابی نسخه',exact=True).count()>0
+   if p.locator('#audit-detail-modal').count():
+    p.locator('#audit-grid [data-bs-target="#audit-detail-modal"]').first.click()
+    p.locator('#audit-detail-modal.show').wait_for()
+    assert p.locator('#audit-detail-output').inner_text().strip()
+    p.locator('#audit-detail-modal .btn-close').click()
+    p.locator('#audit-detail-modal').wait_for(state='hidden')
+
    nav('admin/system');layout('system');assert 'MariaDB' in p.locator('body').inner_text()
    assert not err,err
    # Browser role / direct POST authorization and token protection.
@@ -304,9 +326,13 @@ with tempfile.TemporaryDirectory() as d:
    assert http.post('/index.php?r=admin/layout/publish',data={'_csrf':token2,'revision':'1'}).status_code==403
    # Layout tab layout at 6 widths: 30 combinations; check visible controls plus whole document.
    for tab in ['header','topbar','footer','sidebar','main']:
-    p.locator('#tab-'+tab).click();p.locator('#pane-'+tab).wait_for(state='visible')
+    p.locator('#tab-'+tab).click();p.locator('#pane-'+tab+'.show.active').wait_for(state='visible')
     for w in ([320,390,768,1024,1440,1920] if p.locator('html').get_attribute('data-core-version')!=expected_version else [320,390,575,768,991,992,1024,1199,1200,1440,1920]):
      p.set_viewport_size({'width':w,'height':900})
+     p.wait_for_timeout(120)
+     if not p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'):
+      p.screenshot(path=str(artifacts/f'fail-layout-{tab}-{w}.png'),full_page=False)
+      print('OVERFLOW',p.evaluate("()=>[...document.querySelectorAll('body *')].filter(e=>{let r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility==='visible'&&!e.closest('.offcanvas:not(.show)')&&(r.left < -1 || r.right > innerWidth+1)}).map(e=>[e.tagName,e.className?.baseVal||e.className,e.getBoundingClientRect().left,e.getBoundingClientRect().right]).slice(0,80)"),flush=True)
      assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(tab,w,'overflow')
      bad=p.evaluate("""() => [...document.querySelectorAll('#layout-form button, #layout-form input, #layout-form select')].filter(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0&&(e.getBoundingClientRect().left < -1 || e.getBoundingClientRect().right>innerWidth+1)).map(e=>e.outerHTML.slice(0,100))""")
      assert not bad,(tab,w,bad)
@@ -381,6 +407,10 @@ with tempfile.TemporaryDirectory() as d:
      p.locator('#tab-'+tab).click();p.locator('#pane-'+tab+'.show.active').wait_for()
      for w in ([320,390,768,1024,1440,1920] if p.locator('html').get_attribute('data-core-version')!=expected_version else [320,390,575,768,991,992,1024,1199,1200,1440,1920]):
       p.set_viewport_size({'width':w,'height':900})
+      p.wait_for_timeout(120)
+      if not p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'):
+       p.screenshot(path=str(artifacts/f'fail-layout-{lc}-{tab}-{w}.png'),full_page=False)
+       print('LOCALE OVERFLOW',lc,tab,w,p.evaluate("()=>[...document.querySelectorAll('body *')].filter(e=>{let r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility==='visible'&&!e.closest('.offcanvas:not(.show)')&&(r.left < -1 || r.right > innerWidth+1)}).map(e=>[e.tagName,e.className?.baseVal||e.className,e.getBoundingClientRect().left,e.getBoundingClientRect().right]).slice(0,80)"),flush=True)
       assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(lc,tab,w)
     p.set_viewport_size({'width':1440,'height':1000})
     p.locator('#tab-header').click();p.locator('#pane-header.show.active').wait_for();p.wait_for_timeout(200)
@@ -500,12 +530,42 @@ with tempfile.TemporaryDirectory() as d:
       for w in [390,1440]:
        p.set_viewport_size({'width':w,'height':900})
        nav(route+'&ui='+lc+'&lang='+lc);p.evaluate('document.fonts.ready')
+       if route.startswith('admin') and '/preview' not in route:
+        # Visual contract, measured at the rendered component, not inferred from CSS.
+        assert p.evaluate("parseFloat(getComputedStyle(document.body).fontSize)<=13 && getComputedStyle(document.body).fontWeight==='400'"),(route,lc,w,'density')
+        bad_controls=p.evaluate("()=>[...document.querySelectorAll('main .btn, main .form-label, main .form-control, main .form-select')].filter(e=>e.getBoundingClientRect().width>1&&e.getBoundingClientRect().height>1&&getComputedStyle(e).visibility==='visible'&&(parseFloat(getComputedStyle(e).fontSize)>13.1 || parseFloat(getComputedStyle(e).fontWeight)>500)).map(e=>[e.className,getComputedStyle(e).fontSize,getComputedStyle(e).fontWeight])")
+        assert not bad_controls,(route,lc,w,bad_controls)
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),(route,lc,w,'route overflow')
+       if lc=='fa':
+        p.screenshot(path=str(artifacts/('review-'+re.sub('[^a-z0-9]+','-',route)+'-'+str(w)+'.png')),full_page=False)
+
        p.evaluate(axef.read_text());a=p.evaluate("""async()=>await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})""")
        if a['violations']:findings.append({'locale':lc,'route':route,'width':w,'violations':[{'id':v['id'],'impact':v['impact'],'nodes':[n['target'] for n in v['nodes']][:12]} for v in a['violations']]})
     (artifacts/'axe.json').write_text(json.dumps(findings,ensure_ascii=False,indent=2))
     print('AXE 104 route-locale-width checks; findings:',len(findings),flush=True)
     assert not findings,findings
    print('PASS: responsive offcanvas, tab invalid-focus, keyboard, exact row symmetry.')
+   if not baseline:
+    # Populate only the disposable local database, never product/customer data.
+    import uuid
+    for i in range(1,13):
+     identity=f'qa-user-{i:02d}'
+     sql(f"INSERT INTO {dbname}.cms_users(id,username,email,display_name,password_hash,role_key,active) SELECT '{uuid.uuid4()}','{identity}','{identity}@example.test','کاربر آزمایشی {i:02d}',password_hash,'editor',{1 if i%4 else 0} FROM {dbname}.cms_users WHERE username='editor'")
+    p.set_viewport_size({'width':1440,'height':1000})
+    nav('admin/users&ui=fa')
+    p.locator('#accounts-grid_wrapper').wait_for()
+    eventually("DataTable.isDataTable('#accounts-grid') && new DataTable('#accounts-grid',{retrieve:true}).rows().count()===14")
+    grid="new DataTable('#accounts-grid',{retrieve:true})"
+    assert p.evaluate(grid+".page.info().pages") == 2
+    p.locator('#accounts-grid_wrapper .dt-paging .next').first.click()
+    eventually(grid+".page.info().page===1")
+    p.locator('#accounts-grid_wrapper .dt-length select').select_option('25')
+    eventually(grid+".page.info().pages===1")
+    p.locator('#accounts-grid thead th').nth(1).click()
+    eventually(grid+".order()[0][0]===1")
+    p.screenshot(path=str(artifacts/'accounts-grid-populated.png'),full_page=False)
+    print('PASS: populated grid, native sort, page navigation and page-size changes with 14 fixture accounts.')
+
    assert not external,external
    print('PASS: all runtime assets loaded locally; no external HTTP requests.')
    browser.close()

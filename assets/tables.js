@@ -19,11 +19,21 @@
   const grids = new Map();
 
   function tableStateKey(table) {
-    return "nikcms:grid:" + table.id + ":" + locale;
+    return "nikcms:grid:" + document.documentElement.dataset.coreVersion + ":" + table.id + ":" + locale;
   }
   function initTable(table) {
     if (DataTable.isDataTable(table)) return;
-    const exportOpts = { columns: ":visible:not(.dt-action)", escapeExcelFormula:true, modifier:{search:"applied", order:"applied", page:"all"} };
+    const exportOpts = {
+      columns: ":visible:not(.dt-action)", escapeExcelFormula:true,
+      modifier:{search:"applied", order:"applied", page:"all"},
+      format:{body:(data,row,column,node)=>{
+        let value=node?.dataset.export ?? DataTable.Buttons.stripData(data,{stripHtml:true,stripNewlines:true,decodeEntities:true,trim:true,escapeExcelFormula:true});
+        // Neutralize text formula prefixes, including plus/minus, without
+        // converting genuine numeric cell values to strings.
+        if(typeof value==="string" && /^[\s]*[=+@-]/.test(value) && !/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(value.trim()))value="'"+value;
+        return value;
+      }}
+    };
     let api;
     api = new DataTable(table, {
       language: { url: new URL("i18n/" + dtLocale + ".json", localRoot).href,searchBuilder:{button:{"0":buttonLabel("filter","فیلتر پیشرفته"),"_":buttonLabel("filter","فیلتر پیشرفته")+" (%d)"}} },
@@ -42,10 +52,11 @@
       stateLoadCallback:() => {
         try { return JSON.parse(sessionStorage.getItem(tableStateKey(table)) || "null"); } catch (_) { return null; }
       },
-      columnDefs:[{targets:".dt-action",orderable:false,searchable:false,responsivePriority:1},{targets:".dt-key",responsivePriority:1}],
+      columnDefs:[{targets:".dt-action",orderable:false,searchable:false,responsivePriority:1},{targets:".dt-key",responsivePriority:1},{targets:".dt-secondary",responsivePriority:10001},{targets:".dt-status",responsivePriority:3},{targets:".dt-account",responsivePriority:4},{targets:".dt-role",responsivePriority:5}],
       searchBuilder:{columns:":not(.dt-action)"},
       layout:{
-        top2:{buttons:[
+        top2Start:"search",
+        top2End:{buttons:[
           {className:"nik-grid-filter",text:buttonLabel("filter","فیلتر پیشرفته"),attr:{"aria-expanded":"false","aria-controls":table.id+"-filters"},action:(e,dt,node)=>{
             const filters=document.getElementById(table.id+"-filters");
             if(filters)window.tabler.Collapse.getOrCreateInstance(filters,{toggle:false}).toggle();
@@ -65,16 +76,20 @@
             dt.order([]).page.len(10).draw();
             dt.responsive?.recalc();
             dt.state.clear();
+            const panel=document.getElementById(table.id+"-filters");
+            if(panel?.classList.contains("show"))window.tabler.Collapse.getOrCreateInstance(panel,{toggle:false}).hide();
           }}
         ]},
         top1:{searchBuilder:{columns:":not(.dt-action)"}},
-        topStart:"pageLength",topEnd:"search",
-        bottomStart:"info",bottomEnd:"paging"
+        topStart:null,topEnd:null,
+        bottomStart:["pageLength","info"],bottomEnd:"paging"
       },
       initComplete:function(){
         const dt=this.api();
         const wrapper=dt.table().container();
+        wrapper.querySelector(".dt-buttons")?.closest(".row")?.classList.add("nik-grid-toolbar");
         wrapper.querySelector(".dt-search input")?.setAttribute("aria-label",t("جستجو در جدول"));
+        wrapper.querySelector(".dt-search input")?.setAttribute("placeholder",t("جستجو در جدول"));
         const builder=wrapper.querySelector(".dtsb-searchBuilder");
         // Bootstrap 5 adapter emits .row, not the default .dt-layout-row.
         const filters=builder?.closest(".row");
@@ -105,6 +120,13 @@
     document.querySelectorAll("table[data-nik-grid]").forEach(initTable);
     // DataTables initialized in a hidden native tab needs to measure when shown.
     document.addEventListener("shown.bs.tab",() => grids.forEach(api => api.columns.adjust().responsive.recalc()));
+    const detailModal=document.getElementById("audit-detail-modal");
+    detailModal?.addEventListener("show.bs.modal",e=>{
+      const raw=e.relatedTarget?.dataset.detail??"";
+      let output=raw;
+      try{output=JSON.stringify(JSON.parse(raw),null,2)}catch(_){}
+      document.getElementById("audit-detail-output").textContent=output;
+    });
     const accountModal=document.getElementById("accountModal");
     accountModal?.addEventListener("show.bs.modal",e=>{
       const trigger=e.relatedTarget;

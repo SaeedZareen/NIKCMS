@@ -2,7 +2,7 @@
 
 A lightweight, modular white-label CMS for multilingual websites on shared hosting. PHP 8.2+, PDO MySQL/MariaDB, Tabler UI (Bootstrap 5) RTL/LTR, JavaScript. No Composer, npm, or SSH needed on the deployment server.
 
-**Status:** development foundation 0.4.0; the core is available, not a fully implemented product website.
+**Status:** development foundation 0.4.1; the core is available, not a fully implemented product website.
 
 ## Features
 - Owner/account roles, session authorization, audit and installation.
@@ -27,7 +27,7 @@ A lightweight, modular white-label CMS for multilingual websites on shared hosti
 4. Open `index.php?r=install`, enter the setup key, database details and a separate owner password. The installer uses a dedicated empty database and removes the setup key after successful setup.
 5. Sign in at `index.php?r=admin`. Public status is initially private.
 
-**Update:** back up site files and database, extract the UPDATE package, preserve `storage/`, document-root `.htaccess`, and the configured credentials. Never install again over existing data. The 003 schema is unchanged for the 0.3.x development baseline.
+**Update:** back up site files and database, extract the UPDATE package, preserve `storage/`, document-root `.htaccess`, and the configured credentials. Never install again over existing data. The 003 schema remains unchanged, including updates from 0.4.0.
 
 ## Development
 - Run `npm ci --ignore-scripts` and `python scripts/vendor.py` to recreate pinned UI assets locally; use the complete cPanel package from CI, not a raw repository archive, for deployment. No build tool or internet connection is required by the deployed application.

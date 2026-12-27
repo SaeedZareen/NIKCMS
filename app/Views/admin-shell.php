@@ -31,13 +31,13 @@ $renderNav = static function() use($navItems,$groups,$navIcons,$auth,$route):voi
     </nav>
 <?php };
 $renderBrand=static function()use($panel):void { ?>
-    <a class="navbar-brand py-4 px-3 d-flex align-items-center gap-2" href="<?=e(url('admin'))?>">
+    <a class="navbar-brand py-2 px-3 d-flex align-items-center gap-2" href="<?=e(url('admin'))?>">
       <span class="avatar bg-primary-lt"><i class="ti ti-layout-dashboard icon" aria-hidden="true"></i></span>
       <span class="fw-semibold min-w-0 nikcms-sidebar-brand">NIKCMS<span class="d-block small fw-normal"><?=e($panel)?></span></span>
     </a>
 <?php }; ?>
 <div class="page nikcms-page">
-    <aside class="navbar navbar-vertical navbar-expand-lg navbar-dark d-none d-lg-flex nikcms-sidebar" data-bs-theme="dark">
+    <aside class="navbar navbar-vertical navbar-expand-lg d-none d-lg-flex nikcms-sidebar" data-bs-theme="light">
         <div class="container-fluid align-items-stretch px-0">
             <?php $renderBrand(); ?>
             <div class="nikcms-sidebar-nav flex-fill overflow-auto"><?php $renderNav(); ?></div>
@@ -47,7 +47,7 @@ $renderBrand=static function()use($panel):void { ?>
             </div>
         </div>
     </aside>
-    <aside class="offcanvas offcanvas-start d-lg-none nikcms-sidebar nikcms-offcanvas" id="adminMenu" data-bs-theme="dark" tabindex="-1" aria-labelledby="admin-menu-label">
+    <aside class="offcanvas offcanvas-start d-lg-none nikcms-sidebar nikcms-offcanvas" id="adminMenu" data-bs-theme="light" tabindex="-1" aria-labelledby="admin-menu-label">
         <div class="offcanvas-header">
             <h2 class="offcanvas-title h5 mb-0" id="admin-menu-label"><?=e(t('منوی مدیریت'))?></h2>
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="<?=e(t('بستن'))?>"></button>
@@ -59,7 +59,7 @@ $renderBrand=static function()use($panel):void { ?>
             <div class="container-xl flex-nowrap">
                 <div class="d-flex align-items-center gap-2 min-w-0">
                     <button class="btn btn-icon d-lg-none admin-menu-toggle" type="button" data-bs-toggle="offcanvas" data-bs-target="#adminMenu" aria-controls="adminMenu" aria-label="<?=e(t('منوی مدیریت'))?>"><i class="ti ti-menu-2 icon" aria-hidden="true"></i></button>
-                    <div class="d-lg-none text-truncate fw-bold"><?=e($panel)?></div>
+                    <div class="d-lg-none text-truncate fw-normal"><?=e($panel)?></div>
                     <div class="d-none d-lg-block text-secondary"><?=e(t('پنل مدیریت'))?></div>
                 </div>
                 <div class="navbar-nav flex-row align-items-center gap-2 ms-auto">
@@ -88,7 +88,7 @@ $renderBrand=static function()use($panel):void { ?>
             <div class="container-xl">
                 <div class="row g-2 align-items-center">
                     <div class="col">
-                        <div class="page-pretitle"><?=e(t('پنل مدیریت'))?></div>
+
                         <h1 class="page-title"><?=e($title)?></h1>
                     </div>
                     <?php if(str_starts_with($route,'admin/layout')||$route==='admin/pages'):?>

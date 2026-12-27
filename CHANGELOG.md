@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1 — Compact professional UI review
+- Unified 13px regular-weight administration, 12px labels, 32px desktop controls, restrained 18px page titles and a compact, light native sidebar.
+- Compact DataTables toolbar, aligned separate columns, logical RTL responsive control, row details, restrained zebra and header styling.
+- No database or permission changes; versioned assets invalidate the rejected 0.4.0 UI caches.
+
 ## 0.4.0 — proposed foundation refactor
 - Single VERSION source and repeatable cPanel packaging.
 - HTTP Request/Input/Runtime/Route boundaries. Separate installation, migration gate and error responder.

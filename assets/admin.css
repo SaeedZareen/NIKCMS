@@ -1,130 +1,241 @@
-/* Tabler official page, navbar, avatar, card, badge, form, offcanvas and tab
-   styles drive the administration. These rules only enforce project layout. */
-.admin-app{--tblr-body-bg:#f5f7fb;--tblr-font-sans-serif:var(--font-current,system-ui)}
+/* The compact admin density contract. Tabler supplies all component behavior,
+   states and base styles; these are the project's shared sizing and color tokens. */
+.admin-app {
+  --nik-admin-font:13px;
+  --nik-admin-label:12px;
+  --nik-admin-title:18px;
+  --nik-admin-control:32px;
+  --nik-admin-sidebar:216px;
+  --nik-admin-space:12px;
+  --tblr-body-bg:#f5f7fa;
+  --tblr-body-color:#293748;
+  --tblr-secondary-color:#536477;
+  --tblr-border-color:#dbe2ea;
+  --tblr-primary:#245fa5;
+  --tblr-font-sans-serif:var(--font-current,system-ui);
+  --tblr-body-font-family:var(--font-current,system-ui);
+  --tblr-border-radius:5px;
+  --tblr-border-radius-sm:4px;
+  --tblr-box-shadow-card:none;
+  color:var(--tblr-body-color);
+  font-size:var(--nik-admin-font);
+  line-height:1.55;
+  font-weight:400;
+  font-synthesis:none;
+}
+.admin-app h1,.admin-app h2,.admin-app h3,.admin-app h4,.admin-app h5,
+.admin-app .h1,.admin-app .h2,.admin-app .h3,.admin-app .h4,.admin-app .h5 {
+  font-weight:500;
+  line-height:1.5;
+}
+.admin-app h1,.admin-app .h1{font-size:var(--nik-admin-title)}
+.admin-app h2,.admin-app .h2{font-size:15px}
+.admin-app h3,.admin-app .h3{font-size:13px}
+.admin-app h4,.admin-app .h4,.admin-app h5,.admin-app .h5{font-size:13px}
+.admin-app .fw-bold,.admin-app .fw-semibold,.admin-app b,.admin-app strong {font-weight:500!important}
+.admin-app .small,.admin-app small{font-size:var(--nik-admin-label)}
+.admin-app .text-secondary,.admin-app .text-muted,.admin-app .form-text{color:var(--tblr-secondary-color)!important}
+.admin-app .card {
+  --tblr-card-spacer-x:var(--nik-admin-space);
+  --tblr-card-spacer-y:var(--nik-admin-space);
+  --tblr-card-cap-padding-x:var(--nik-admin-space);
+  --tblr-card-cap-padding-y:8px;
+  --tblr-card-border-color:var(--tblr-border-color);
+  box-shadow:none;
+}
+.admin-app .card-title {font-size:14px;font-weight:500;margin:0}
+.admin-app .card-header {min-height:40px;padding:8px var(--nik-admin-space)}
+.admin-app .card-body{min-width:0;padding:var(--nik-admin-space)}
+.admin-app .card-footer{padding:8px var(--nik-admin-space)}
+.admin-app .alert{padding:9px 12px;font-size:12px;line-height:1.5;margin-bottom:12px;box-shadow:none}
+.admin-app .alert-icon{font-size:17px}
+.admin-app .badge {font-size:11px;font-weight:500;line-height:1.4;padding:.2rem .4rem;letter-spacing:0}
+.admin-app .form-label {font-size:var(--nik-admin-label);font-weight:400;margin-bottom:4px;line-height:1.5}
+.admin-app .form-control,.admin-app .form-select,.admin-app .input-group-text {
+  min-height:var(--nik-admin-control);
+  font-size:var(--nik-admin-font);
+  line-height:1.5;
+  font-weight:400;
+  padding-block:5px;
+  box-shadow:none;
+}
+.admin-app .form-select{padding-inline-start:10px}
+.admin-app .form-control,.admin-app .input-group-text{padding-inline:10px}
+.admin-app textarea.form-control{min-height:80px}
+.admin-app .form-text{font-size:var(--nik-admin-label);line-height:1.5}
+.admin-app .form-check{font-size:var(--nik-admin-font)}
+.admin-app .form-check-label{line-height:1.5;font-weight:400}
+.admin-app .form-check-input{margin-block:2px!important}
+.admin-app .btn {
+  --tblr-btn-font-size:var(--nik-admin-label);
+  --tblr-btn-font-weight:400;
+  --tblr-btn-padding-x:10px;
+  --tblr-btn-padding-y:5px;
+  --tblr-btn-line-height:1.5;
+  font-size:var(--nik-admin-label);
+  font-weight:400;
+  line-height:1.5;
+  min-height:var(--nik-admin-control);
+  gap:5px;
+  text-shadow:none;
+  box-shadow:none;
+}
+.admin-app .btn-sm{--tblr-btn-padding-x:8px;--tblr-btn-padding-y:4px;min-height:29px;font-size:11.5px}
+.admin-app .btn-icon {min-width:var(--nik-admin-control);min-height:var(--nik-admin-control);padding:5px}
+.admin-app .btn .ti,.admin-app .btn .icon{font-size:15px;line-height:1.3}
+.admin-app .dropdown-item{font-size:13px;font-weight:400;min-height:32px;padding:6px 12px}
+.admin-app .modal-header,.admin-app .modal-footer{padding:10px 14px}
+.admin-app .modal-body{padding:14px}
+.admin-app .modal-title{font-size:15px}
+.admin-app .row.g-3{--tblr-gutter-x:12px;--tblr-gutter-y:12px}
+.admin-app .row.g-4,.admin-app .row.row-cards{--tblr-gutter-x:12px;--tblr-gutter-y:12px}
+.admin-app hr{margin-block:12px}
+.admin-app .page-body .tab-content.p-3,.admin-app .page-body .tab-content.p-md-4 {padding:12px!important}
 .nikcms-page{min-height:100vh}
 .nikcms-wrapper{min-width:0}
-.nikcms-topbar{min-height:64px;box-shadow:none}
-.nikcms-sidebar{--tblr-navbar-padding-y:0;box-shadow:none;--bs-offcanvas-width:min(300px,90vw);border-inline-end:1px solid var(--tblr-border-color)}
-.nikcms-sidebar .container-fluid{flex-direction:column;align-items:stretch;min-height:100%;padding:0}
-.nikcms-sidebar .navbar-brand{height:auto;min-width:0}
-.nikcms-sidebar .navbar-nav{width:100%;min-width:0}
-.nikcms-sidebar .nav-link{padding:.75rem 1rem}
-.nikcms-sidebar .nav-link-title{white-space:normal;overflow-wrap:anywhere}
-.nikcms-sidebar .offcanvas-body{min-height:0;display:block;overflow:auto}
-.nikcms-sidebar .navbar-footer{flex:none}
+.nikcms-topbar{min-height:48px;box-shadow:none;border-bottom:1px solid var(--tblr-border-color);background:#fff}
 .nikcms-topbar .navbar-nav{flex-direction:row;align-items:center}
-.nikcms-topbar .nav-link{min-height:38px}
-.nikcms-wrapper .container-xl{max-width:1440px}
-.nikcms-wrapper .page-title{font-size:1.45rem;font-weight:600;line-height:1.5}
-.nikcms-wrapper .page-header{margin-top:1.25rem}
-.nikcms-wrapper .page-body{margin-block:1.25rem}
-.nikcms-wrapper .card-title,.nikcms-wrapper h2{font-size:1.05rem;font-weight:600;line-height:1.55}
-.nikcms-wrapper .card h3{font-size:.95rem;font-weight:600}
-.nikcms-wrapper .card-body{min-width:0}
-.admin-menu-toggle .icon{font-size:20px}
+.nikcms-topbar .navbar-brand,.nikcms-topbar .nav-link{min-height:32px;font-size:12px;font-weight:400}
+.nikcms-topbar .avatar{--tblr-avatar-size:28px}
+.nikcms-topbar .nav-link .small{font-size:10px}
+.nikcms-topbar .avatar .icon{font-size:16px}
+.nikcms-sidebar{
+  --tblr-navbar-padding-y:0;
+  --bs-offcanvas-width:min(280px,90vw);--tblr-offcanvas-width:min(280px,90vw);
+  background:#fff!important;
+  color:#334155;
+  border-inline-end:1px solid #dbe2ea;
+  box-shadow:none;
+}
+.nikcms-sidebar .container-fluid{flex-direction:column;align-items:stretch;min-height:100%;padding:0}
+.nikcms-sidebar .navbar-brand{height:auto;min-width:0;color:#1c3048;padding:12px!important;border-bottom:1px solid #e6ebf0}
+.nikcms-sidebar .navbar-brand:hover{color:#1c3048}
+.nikcms-sidebar .navbar-brand .avatar{--tblr-avatar-size:30px;border-radius:4px}
+.nikcms-sidebar .navbar-brand .avatar .icon{font-size:17px}
+.nikcms-sidebar-brand{white-space:normal;overflow-wrap:anywhere;line-height:1.45;font-size:14px;font-weight:500}
+.nikcms-sidebar-brand .small{font-size:11px;font-weight:400;color:#536477}
+.nikcms-sidebar .nav-caption{font-size:11px;color:#536477!important;padding:12px 12px 4px!important;letter-spacing:0}
+.nikcms-sidebar .navbar-nav{width:100%;min-width:0}
+.nikcms-sidebar .nav-item{min-height:34px;display:block}
+.nikcms-sidebar .nav-link{padding:7px 10px;margin:1px 6px;min-height:33px;min-width:0;color:#334155!important;font-size:12px;font-weight:400;border-radius:4px;border:1px solid transparent;gap:8px}
+.nikcms-sidebar .nav-link-title{white-space:normal;overflow-wrap:anywhere}
+.nikcms-sidebar .nav-link-icon{color:#60748b!important;margin:0!important;width:16px;flex:0 0 16px}
+.nikcms-sidebar .nav-link-icon .icon{font-size:16px;width:16px;height:16px}
+.nikcms-sidebar .nav-link.active{background:#e8f0fa;color:#1e5494!important;border-color:#d1e1f4;font-weight:500}
+.nikcms-sidebar .nav-link:hover{background:#f2f5f9;color:#1e5494!important}
+.nikcms-sidebar .nav-link.active .nav-link-icon{color:#245fa5!important}
+.nikcms-sidebar .nav-link::after,.nikcms-sidebar .navbar-nav>.nav-item::after,.nikcms-sidebar .navbar-nav>.nav-item::before {display:none!important}
+.nikcms-sidebar-nav{min-height:0}
+.nikcms-sidebar .navbar-footer {padding:10px 12px!important;flex:none}
+.nikcms-sidebar .navbar-footer .text-secondary{color:#536477!important;font-size:11px}
+.nikcms-sidebar .offcanvas-body{min-height:0;display:block;overflow:auto}
+.nikcms-wrapper .container-xl{max-width:1480px;padding-inline:18px}
+.nikcms-wrapper .page-title{font-size:var(--nik-admin-title);font-weight:500;line-height:1.5}
+.nikcms-wrapper .page-header{margin-top:14px}
+.nikcms-wrapper .page-body{margin-block:12px}
+.nikcms-wrapper .page-pretitle{display:none}
+.nikcms-wrapper .footer{font-size:11px;padding:10px 0}
+.admin-menu-toggle .icon{font-size:16px}
 .min-w-0{min-width:0}
-.section-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .section-head h2,.section-head h3{margin:0}
-.section-head p{margin:4px 0 0;color:var(--tblr-secondary-color)}
-.actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.section-head p{margin:3px 0 0;color:var(--tblr-secondary-color)}
+.actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .actions form{margin:0}
-.locale-options,.entry-locales{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
+.locale-options,.entry-locales{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 .locale-options .btn,.entry-locales .btn{min-width:0;white-space:normal}
-.metric .avatar{flex:none}
-.metric .h2{font-size:1.5rem}
+.metric .avatar{flex:none;--tblr-avatar-size:32px;border-radius:4px}
+.metric .avatar .icon{font-size:18px}
+.metric .h2{font-size:18px;font-weight:500}
+.metric .card-body{padding:10px 12px}
 .module-grid .module-card{color:inherit;text-decoration:none}
-.module-grid .module-card .card-body{min-height:76px}
-.module-grid .fw-semibold{min-width:0;overflow-wrap:anywhere}
-.profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:0}
-.profile-grid div{padding:1rem;border:1px solid var(--tblr-border-color);border-radius:var(--tblr-border-radius)}
-.profile-grid dt{color:var(--tblr-secondary-color);font-weight:400;font-size:.875em}
+.module-grid .module-card .card-body{min-height:44px;padding:8px 10px;gap:8px!important}
+.module-grid .module-card .avatar{--tblr-avatar-size:26px;border-radius:4px}
+.module-grid .module-card .avatar .icon{font-size:15px}
+.module-grid .module-card>.card-body>.ti{font-size:14px}
+.module-grid .fw-semibold{min-width:0;overflow-wrap:anywhere;font-weight:400!important}
+.profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
+.profile-grid div{padding:10px;border:1px solid var(--tblr-border-color);border-radius:var(--tblr-border-radius)}
+.profile-grid dt{color:var(--tblr-secondary-color);font-weight:400;font-size:12px}
 .profile-grid dd{margin:0;overflow-wrap:anywhere}
-.status-list>div{display:flex;justify-content:space-between;gap:1rem;padding:.75rem 0;border-bottom:1px solid var(--tblr-border-color);overflow-wrap:anywhere}
+.status-list>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--tblr-border-color);overflow-wrap:anywhere}
 .status-list>div:last-child{border-bottom:0}
-.empty{padding:2rem;text-align:center;color:var(--tblr-secondary-color)}
+.empty{padding:24px;text-align:center;color:var(--tblr-secondary-color)}
 .editor-panel{padding:0}
 .editor-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
 .editor-tabs.three-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
-.editor-tabs .nav-link{width:100%;height:100%;white-space:normal;justify-content:center;min-height:46px;font-weight:500}
-.editor-form-footer{display:flex;padding:1rem 1.5rem;border-top:1px solid var(--tblr-border-color);justify-content:flex-end}
-.language-card{padding:1rem;border:1px solid var(--tblr-border-color);border-radius:var(--tblr-border-radius);background:var(--tblr-bg-surface)}
-.theme-color{display:flex;align-items:center;gap:.75rem;padding:.25rem .75rem;border:1px solid var(--tblr-border-color);border-radius:var(--tblr-border-radius)}
-.theme-color .form-control-color{width:44px;height:36px;border:0;padding:2px}
-.theme-color output{font-size:.875rem}
+.editor-tabs .nav-link,.layout-tabbar .nav-link{width:100%;height:100%;white-space:normal;justify-content:center;min-height:36px;font-size:12px;font-weight:400;gap:6px}
+.editor-tabs .nav-link.active{font-weight:500}
+.editor-tabs .nav-link .ti,.layout-tabbar .nav-link .ti{font-size:15px}
+.editor-form-footer{display:flex;padding:10px 12px;border-top:1px solid var(--tblr-border-color);justify-content:flex-end}
+.language-card{padding:10px;border:1px solid var(--tblr-border-color);border-radius:var(--tblr-border-radius);background:var(--tblr-bg-surface)}
+.language-card.card{padding:0}
+.theme-color.input-group{border:0;padding:0;gap:0}
+.theme-color.input-group .input-group-text{justify-content:center;font-size:12px}
+.theme-color.input-group .form-control-color{width:38px;height:auto;min-height:32px;border:1px solid var(--tblr-border-color);padding:3px}
 .theme-sample{border:1px solid var(--sample-border,#e2e8f0);background:var(--sample-bg,#f8fafc);border-radius:var(--tblr-border-radius);overflow:hidden}
-.theme-sample-bar{background:var(--sample-primary,#003087);color:var(--sample-primary-fg,#fff);padding:1rem;display:flex;justify-content:space-between;gap:.75rem}
-.theme-sample-card{background:var(--sample-surface,#fff);color:var(--sample-text,#0f172a);border:1px solid var(--sample-border,#e2e8f0);margin:1.25rem;padding:1.5rem;border-radius:var(--tblr-border-radius)}
-.theme-sample-card h3{color:inherit;font-size:1.25em;margin-top:.5rem}
+.theme-sample-bar{background:var(--sample-primary,#003087);color:var(--sample-primary-fg,#fff);padding:10px;display:flex;justify-content:space-between;gap:8px}
+.theme-sample-card{background:var(--sample-surface,#fff);color:var(--sample-text,#0f172a);border:1px solid var(--sample-border,#e2e8f0);margin:12px;padding:12px;border-radius:var(--tblr-border-radius)}
+.theme-sample-card h3{color:inherit;font-size:1.2em;margin-top:4px}
 .theme-sample-card p{color:var(--sample-muted,#475569)}
-.theme-sample-card button{border:0;border-radius:var(--tblr-border-radius);padding:.5rem .875rem;font-size:.875em}
+.theme-sample-card button{border:0;border-radius:var(--tblr-border-radius);padding:5px 10px;font-size:12px}
 .sample-primary{background:var(--sample-primary);color:var(--sample-primary-fg)}
 .sample-accent{background:var(--sample-accent);color:var(--sample-accent-fg)}
-.theme-sample-footer{padding:.75rem 1.25rem;background:var(--sample-footer);color:var(--sample-footer-fg)}
+.theme-sample-footer{padding:8px 12px;background:var(--sample-footer);color:var(--sample-footer-fg)}
 @media (min-width:992px){
-  .nikcms-sidebar{width:15.5rem;overflow:hidden}
-  .nikcms-wrapper{margin-inline-start:15.5rem!important}
-  .nikcms-sidebar .offcanvas-body{display:flex!important;flex-direction:column;overflow:auto}
+  .nikcms-sidebar{width:var(--nik-admin-sidebar);overflow:hidden}
+  .nikcms-wrapper{margin-inline-start:var(--nik-admin-sidebar)!important}
+  .nikcms-sidebar.navbar-vertical .container-fluid{height:100%;display:flex;flex-direction:column}
 }
-@media(max-width:991px){
+@media (max-width:991px){
   .nikcms-wrapper{margin:0!important}
-  .nikcms-sidebar.navbar-vertical{position:fixed;inset-block:0;inset-inline-end:auto;max-width:90vw;}
   .nikcms-sidebar .container-fluid{min-height:unset;height:100%}
+  .nikcms-sidebar .nav-item,.nikcms-sidebar .nav-link{min-height:40px}
+  .nikcms-offcanvas .offcanvas-body{overflow-y:auto}
 }
-@media(max-width:650px){
- .locale-options,.entry-locales{grid-template-columns:repeat(2,minmax(0,1fr))}
- .editor-tabs.three-tabs{grid-template-columns:1fr}
- .editor-tabs.three-tabs .nav-link{justify-content:flex-start}
- .theme-sample-card{margin:.75rem;padding:1rem}
- .profile-grid{grid-template-columns:1fr}
- .nikcms-wrapper .container-xl{padding-inline:12px}
- .nikcms-topbar .container-xl{padding-inline:12px}
-}
-@media(max-width:575px){
- .metric .card-body{padding:.75rem}
- .metric .card-body .gap-3{gap:.5rem!important}
- .metric .avatar{--tblr-avatar-size:2rem}
- .metric .h2{font-size:1.25rem}
-}
-.nikcms-sidebar .nikcms-sidebar-brand {white-space:normal;overflow-wrap:anywhere;line-height:1.45}
-.nikcms-sidebar .nikcms-sidebar-brand .small {font-size:11px}
-.nikcms-sidebar .nav-item {display:flex;align-items:stretch;min-height:48px}
-.nikcms-sidebar .nav-link {flex:1;min-width:0}
-.nikcms-sidebar .nav-link::after {inset-block-end:0!important}
 @media(min-width:1200px){
-  .module-grid[data-count="5"]{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1rem;margin:0}
+  .module-grid[data-count="5"]{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:0}
   .module-grid[data-count="5"] .module-col{grid-column:span 2;width:auto;padding:0;margin:0}
   .module-grid[data-count="5"] .module-col:nth-child(n+4){grid-column:span 3}
 }
 @media(max-width:1199px){.module-grid[data-count="5"] .module-col{width:100%}}
-/* Native vertical navbar on desktop and a separate native offcanvas on mobile. */
-.nikcms-sidebar {
-  background:#182838!important;
-  --tblr-body-color:#e8eff7;
-  --tblr-navbar-color:#e8eff7;
-  --tblr-navbar-hover-color:#fff;
-  --tblr-navbar-active-color:#fff;
-  color:#e8eff7;
-  border-color:#31465a!important;
+@media(max-width:650px){
+ .admin-app{--nik-admin-control:38px;--nik-admin-space:10px}
+ .locale-options,.entry-locales{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .editor-tabs.three-tabs{grid-template-columns:1fr}
+ .editor-tabs.three-tabs .nav-link{justify-content:flex-start}
+ .theme-sample-card{margin:8px;padding:12px}
+ .profile-grid{grid-template-columns:1fr}
+ .nikcms-wrapper .container-xl{padding-inline:10px}
+ .nikcms-topbar .container-xl{padding-inline:10px}
+ .admin-app .btn-sm{min-height:34px}
 }
-.nikcms-sidebar .navbar-brand,.nikcms-sidebar .navbar-brand:hover{color:#fff}
-.nikcms-sidebar .nikcms-sidebar-brand .small,.nikcms-sidebar .nav-caption,.nikcms-sidebar .navbar-footer .text-secondary{color:#b9c9d8!important}
-.nikcms-sidebar .nav-link {color:#dae6f0!important;padding:.65rem .875rem;margin-inline:.5rem;border-radius:var(--tblr-border-radius)}
-.nikcms-sidebar .nav-link-icon{color:#b9c9d8!important}
-.nikcms-sidebar .nav-link.active,.nikcms-sidebar .nav-link:hover{background:#30465a;color:#fff!important}
-.nikcms-sidebar .nav-link.active .nav-link-icon,.nikcms-sidebar .nav-link:hover .nav-link-icon{color:#fff!important}
-.nikcms-sidebar .nav-link::after{display:none!important}
-.nikcms-sidebar .nav-item{min-height:44px;display:block}
-.nikcms-sidebar-nav{min-height:0}
-.nikcms-offcanvas {--tblr-offcanvas-width:min(300px,90vw);--bs-offcanvas-width:min(300px,90vw)}
-.nikcms-offcanvas .offcanvas-body{overflow-y:auto}
-@media(min-width:992px){.nikcms-sidebar.navbar-vertical .container-fluid{height:100%;display:flex;flex-direction:column}}
-/* Tabler combined nav uses an underline for the horizontal nav; the vertical
-   sidebar already indicates selection by its native active surface. */
-.nikcms-sidebar .navbar-nav>.nav-item::after,
-.nikcms-sidebar .navbar-nav>.nav-item::before {display:none!important}
-.theme-color.input-group{border:0;padding:0;gap:0}
-.theme-color.input-group .input-group-text{justify-content:center}
-.theme-color.input-group .form-control-color{width:48px;height:auto;min-height:36px;border:var(--tblr-border-width) solid var(--tblr-border-color);padding:4px}
-.language-card.card{padding:0}
-/* WCAG AA: Tabler's default pretitle shade is too light on the admin surface. */
-.admin-app .page-pretitle{color:#526579}
+@media(max-width:575px){
+ .metric .card-body{padding:9px}
+ .metric .card-body .gap-3{gap:7px!important}
+ .metric .avatar{--tblr-avatar-size:26px}
+ .metric .h2{font-size:16px}
+}
+/* One shared width for the actual native Tabler navbar and the content offset.
+   Using a separate width would clip the content behind the fixed navigation. */
+.admin-app{--tblr-sidebar-width:var(--nik-admin-sidebar)}
+.admin-app .nikcms-sidebar.navbar-vertical.navbar-expand-lg{--tblr-sidebar-width:var(--nik-admin-sidebar);width:var(--nik-admin-sidebar)}
+.admin-app .nikcms-sidebar .navbar-nav{
+ --tblr-sidebar-inset:0;
+ --tblr-sidebar-nav-padding-y:5px;
+ --tblr-sidebar-nav-padding-x:9px;
+ --tblr-nav-link-icon-width:16px;
+ --tblr-nav-link-icon-height:16px;
+ padding-inline:0;
+}
+.admin-app .nikcms-sidebar .navbar-nav .nav-link{padding:5px 9px;min-height:32px}
+.admin-app .nikcms-sidebar .navbar-nav .nav-link-title{white-space:normal;overflow:visible}
+.admin-app .nikcms-sidebar .navbar-brand{justify-content:flex-start!important}
+.admin-app .nikcms-sidebar .nav-caption{padding-block:10px 4px!important}
+@media(max-width:991px){
+ .admin-app .nikcms-sidebar .navbar-nav .nav-link{min-height:40px;padding-block:8px}
+}
+.admin-app .form-select.combobox-native{min-height:0;min-width:0;padding:0!important}
+.admin-app .combobox-toggle{width:100%;text-align:start;font-weight:400}
+.admin-app .combobox-menu{max-width:min(100%,550px);font-size:12px}
+.admin-app .combobox-menu .dropdown-item{min-height:28px;padding-block:4px;font-size:12px}

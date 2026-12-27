@@ -35,10 +35,10 @@ body.public-app {
   --tblr-card-bg: var(--site-surface);
   color: var(--site-ink);
   background: var(--site-bg);
-  font-size: 16px;
+  font-size: 14px;
 }
-.public-app[data-scale="compact"] {font-size:14px}
-.public-app[data-scale="large"] {font-size:18px}
+.public-app[data-scale="compact"] {font-size:13px}
+.public-app[data-scale="large"] {font-size:16px}
 .public-app h1 {font-size:1.75em}
 .public-app h2 {font-size:1.375em}
 .public-app h3 {font-size:1.125em}

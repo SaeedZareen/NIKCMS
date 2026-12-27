@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="<?=e(asset('fonts.css'))?>">
 <link rel="stylesheet" href="<?=e(asset('vendor/ui/tabler-icons-outline.min.css'))?>">
 <link rel="stylesheet" href="<?=e(asset('core.css'))?>">
-<?php if($admin&&$user):?><link rel="stylesheet" href="<?=e(asset('admin.css'))?>"><?php foreach(['dataTables.bootstrap5.min.css','buttons.bootstrap5.min.css','responsive.bootstrap5.min.css','searchBuilder.bootstrap5.min.css','colReorder.bootstrap5.min.css','dataTables.dateTime.css','tables.css'] as $css):?><link rel="stylesheet" href="<?=e(asset($css==='tables.css'?$css:'vendor/ui/'.$css))?>"><?php endforeach;?><?php endif;?>
+<?php if(!$publicView):?><link rel="stylesheet" href="<?=e(asset('admin.css'))?>"><?php endif;?><?php if($admin&&$user):?><?php foreach(['dataTables.bootstrap5.min.css','buttons.bootstrap5.min.css','responsive.bootstrap5.min.css','searchBuilder.bootstrap5.min.css','colReorder.bootstrap5.min.css','dataTables.dateTime.css','tables.css'] as $css):?><link rel="stylesheet" href="<?=e(asset($css==='tables.css'?$css:'vendor/ui/'.$css))?>"><?php endforeach;?><?php endif;?>
 <link rel="stylesheet" href="<?=e(asset('layout-manager.css'))?>">
 <script src="<?=e(asset('vendor/ui/tabler.min.js'))?>" defer></script>
 <script src="<?=e(asset('core.js'))?>" defer></script>

@@ -1188,3 +1188,42 @@ body.public-app {
 }
 .menu-row.card{border:var(--tblr-border-width) solid var(--tblr-border-color);border-radius:var(--tblr-border-radius)}
 .menu-children.list-group{display:grid}
+
+/* Shared admin compact density; retain the wireframe geometry of public pages. */
+.admin-app .layout-tabbar{padding-inline:8px}
+.admin-app .layout-tabbar .nav-link{padding:7px 6px;min-height:36px;font-size:12px;font-weight:400}
+.admin-app .layout-tabbar .nav-link.active{font-weight:500}
+.admin-app .layout-editor-panel .tab-pane{padding:12px;min-height:0}
+.admin-app .region-heading{gap:8px;margin-bottom:12px}
+.admin-app .region-heading h2{margin-bottom:3px}
+.admin-app .layout-editor-panel h3{font-size:13px;font-weight:500}
+.admin-app .menu-row{padding:7px}
+.admin-app .menu-row-main{align-items:center;gap:6px}
+.admin-app .menu-children{margin-block-start:7px;margin-inline-start:16px;padding-inline-start:8px}
+.admin-app .menu-children .menu-row{padding:6px}
+.admin-app .menu-row .icon-control{height:32px;min-height:32px;width:32px;min-width:32px;padding:3px}
+.admin-app .drag-handle{line-height:32px;font-size:16px}
+.admin-app .link-list{gap:6px}
+.admin-app .link-section{gap:8px}
+.admin-app .layout-status .kicker{display:none}
+@media(max-width:650px){
+ .admin-app .menu-row .icon-control{height:38px;min-height:38px;width:38px;min-width:38px}
+ .admin-app .drag-handle{line-height:38px}
+}
+.public-app .site-frame .btn{font-size:12px;padding:6px 12px}
+.public-app .site-navbar .navbar-brand strong{font-weight:500}
+.public-app .site-navbar .nav-link{font-weight:400}
+.public-app .site-frame h1,.public-app .site-frame h2,.public-app .site-frame h3{font-weight:500}
+/* Preview content remains a schematic, not an oversized landing-page hero.
+   Scale with the chosen public typography rather than fixed large text. */
+.public-app .layout-preview-body{padding:18px}
+.public-app .layout-preview-body h1,.public-app .site-main-grid .public-card h1{font-size:1.55em;line-height:1.55;font-weight:500}
+.public-app .layout-preview-body .card h2{font-size:1.05em;font-weight:500}
+.public-app .layout-preview-body .card-body{padding:12px}
+.public-app .preview-placeholder{height:80px;border-radius:4px}
+.public-app .layout-preview-tools{padding-block:8px}
+.public-app .site-footer h2,.public-app .site-footer h3{font-size:1.05em;font-weight:500}
+@container(max-width:575px){
+ .public-app .layout-preview-body{padding:12px}
+ .public-app .layout-preview-body h1,.public-app .site-main-grid .public-card h1{font-size:1.4em}
+}
