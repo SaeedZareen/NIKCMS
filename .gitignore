@@ -21,3 +21,4 @@ dist/
 
 # Reproducible, generated UI vendor bundle; included in cPanel release artifacts.
 /assets/vendor/ui/
+/.basecoat-reference/

@@ -13,16 +13,16 @@ $modules=[
 ];
 $modules=array_values(array_filter($modules,fn($m)=>$auth->can($m[3])));
 ?>
-<div class="row row-deck row-cards mb-3">
+<div class="grid grid-cols-12 gap-3 mb-3">
     <?php foreach($metrics as [$icon,$color,$label,$value]):?>
-        <div class="<?=count($metrics)===4?'col-6 col-xl-3':'col-12 col-md-4'?>">
-            <div class="card metric">
-                <div class="card-body">
-                    <div class="d-flex align-items-center gap-3">
-                        <span class="avatar bg-<?=e($color)?>-lt"><i class="ti ti-<?=e($icon)?> icon" aria-hidden="true"></i></span>
+        <div class="<?=count($metrics)===4?'col-span-6 xl:col-span-3':'col-span-12 md:col-span-4'?>">
+            <div class="card metric" data-size="sm">
+                <div class="card-content">
+                    <div class="flex items-center gap-3">
+                        <span class="avatar metric-icon"><?=ui_icon($icon)?></span>
                         <div class="min-w-0">
-                            <div class="text-secondary small"><?=e(t($label))?></div>
-                            <div class="<?=is_int($value)?'h2':'h4'?> mb-0 fw-semibold"><?=e($value)?></div>
+                            <div class="text-muted-foreground text-xs"><?=e(t($label))?></div>
+                            <div class="metric-value mb-0 font-medium"><?=e($value)?></div>
                         </div>
                     </div>
                 </div>
@@ -30,20 +30,20 @@ $modules=array_values(array_filter($modules,fn($m)=>$auth->can($m[3])));
         </div>
     <?php endforeach;?>
 </div>
-<div class="card mb-3">
-    <div class="card-header">
+<div class="card mb-3" data-size="sm">
+    <header >
         <h2 class="card-title"><?=e(t('ماژول های موجود'))?></h2>
-        <div class="card-actions"><span class="badge bg-secondary-lt" dir="ltr">v<?=e(CORE_VERSION)?></span></div>
-    </div>
-    <div class="card-body">
-        <div class="row row-cards module-grid" data-count="<?=count($modules)?>">
+        <div class="card-action"><span class="badge" dir="ltr">v<?=e(CORE_VERSION)?></span></div>
+    </header>
+    <div class="card-content">
+        <div class="grid grid-cols-12 gap-3 module-grid" data-count="<?=count($modules)?>">
             <?php foreach($modules as [$moduleRoute,$icon,$label,$permission]):?>
-            <div class="col-12 col-sm-6 <?=count($modules)===6?'col-xl-4':''?> module-col">
-                <a class="card card-link card-link-pop h-100 module-card" href="<?=e(url($moduleRoute))?>">
-                    <div class="card-body d-flex align-items-center gap-3">
-                        <span class="avatar bg-blue-lt"><i class="ti ti-<?=e($icon)?> icon" aria-hidden="true"></i></span>
-                        <span class="fw-semibold flex-fill"><?=e(t($label))?></span>
-                        <i class="ti ti-chevron-<?=\Core\Core\Locale::direction()==='rtl'?'left':'right'?> icon text-secondary" aria-hidden="true"></i>
+            <div class="col-span-12 sm:col-span-6 <?=count($modules)===6?'xl:col-span-4':''?> module-col">
+                <a class="card hover:ring-primary/40 h-full module-card" href="<?=e(url($moduleRoute))?>" data-size="sm">
+                    <div class="card-content flex items-center gap-3">
+                        <span class="avatar metric-icon"><?=ui_icon($icon)?></span>
+                        <span class="font-medium flex-1"><?=e(t($label))?></span>
+                        <?=ui_icon('chevron-'.(\Core\Core\Locale::direction()==='rtl'?'left':'right'))?>
                     </div>
                 </a>
             </div>

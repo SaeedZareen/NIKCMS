@@ -36,3 +36,13 @@ function locale_switch_url(string $kind,string $locale):string{
     $params=[];foreach(['id','slug','mode','from'] as $key){if(isset($_GET[$key])&&is_string($_GET[$key]))$params[$key]=$_GET[$key];}
     $params[$kind]=$locale;return url(Core\Core\Router::requested(),$params);
 }
+
+/** One local Lucide sprite; brand marks are supplied by Simple Icons. */
+function ui_icon(string $name,string $class='icon'):string{
+    $map=['dashboard'=>'layout-dashboard','file-description'=>'file-text','list-details'=>'list','user-edit'=>'user-round-pen','user-circle'=>'circle-user','menu-2'=>'menu','world'=>'globe','language'=>'languages','logout'=>'log-out','device-floppy'=>'save','dots'=>'ellipsis','grid-dots'=>'grid-3x3','edit'=>'square-pen','info-circle'=>'info','alert-circle'=>'circle-alert','layout-navbar'=>'panel-top','layout-bottombar'=>'panel-bottom','layout-sidebar'=>'panel-right','browser'=>'app-window','file-type-csv'=>'file-text','player-play'=>'play','palette'=>'palette','arrow-up'=>'arrow-up','arrow-down'=>'arrow-down','chevron-up'=>'chevron-up','chevron-down'=>'chevron-down','trash'=>'trash-2','user-plus'=>'user-round-plus','check'=>'check','search'=>'search'];
+    $brands=['brand-instagram'=>'instagram','brand-linkedin'=>'linkedin','brand-whatsapp'=>'whatsapp','brand-aparat'=>'aparat'];
+    if(isset($brands[$name]))return '<img class="'.e($class).' brand-icon" src="'.e(asset('vendor/ui/brands/'.$brands[$name].'.svg')).'" width="16" height="16" alt="" aria-hidden="true">';
+    $name=$map[$name]??$name;
+    if(!preg_match('/^[a-z0-9-]+$/D',$name))$name='circle-help';
+    return '<svg class="'.e($class).'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="'.e(asset('vendor/ui/lucide-core.svg').'#'.$name).'"></use></svg>';
+}

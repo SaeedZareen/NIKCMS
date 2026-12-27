@@ -36,57 +36,55 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
-// Let Bootstrap reveal the tab owning a required field before focusing it.
-document.addEventListener(
-  "invalid",
-  (event) => {
-    const field = event.target;
-    const pane = field.closest?.(".tab-pane");
-    if (!pane || pane.classList.contains("active")) return;
-    const tab = document.querySelector(
-      '[data-bs-target="#' + CSS.escape(pane.id) + '"]',
-    );
-    if (tab && window.tabler) {
-      tabler.Tab.getOrCreateInstance(tab).show();
-      requestAnimationFrame(() => field.focus());
+// Use the official local Lucide sprite in dynamically created Basecoat controls.
+window.CMS_ICON = (name,cls="icon") => {
+  const aliases={"trash":"trash-2","device-floppy":"save","dots":"ellipsis","file-type-csv":"file-text","grid-dots":"grid-3x3","alert-circle":"circle-alert"};
+  const n=aliases[name]||name;
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  for(const [k,v] of Object.entries({class:cls,width:"16",height:"16",viewBox:"0 0 24 24",fill:"none",stroke:"currentColor","stroke-width":"1.75","stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true","focusable":"false"}))svg.setAttribute(k,v);
+  const use=document.createElementNS("http://www.w3.org/2000/svg","use");
+  use.setAttribute("href",document.body.dataset.basecoatIcons+"#"+(/^[a-z0-9-]+$/.test(n)?n:"circle-help"));
+  svg.append(use);return svg;
+};
+// Basecoat supplies the Sidebar controller; dialogs and sheets use native HTML.
+document.addEventListener("click", e=>{
+  const side=e.target.closest("[data-sidebar-toggle]");
+  if(side){document.getElementById(side.dataset.sidebarToggle)?.toggle?.();return;}
+  const trigger=e.target.closest("[data-dialog-open]");
+  if(trigger){
+    const dialog=document.getElementById(trigger.dataset.dialogOpen);
+    if(dialog instanceof HTMLDialogElement&&!dialog.open){
+      dialog.dispatchEvent(new CustomEvent("nik:dialog-open",{detail:{trigger}}));
+      dialog.showModal();
     }
-  },
-  true,
-);
-
-// A configurable white-label navbar can contain longer translated labels or more
-// items than the NIKSA preset. Measure the rendered controls; use the existing
-// Bootstrap collapse, rather than wrapping the navigation to a second row.
-document.addEventListener("DOMContentLoaded", () => {
-  const nav = document.querySelector(".site-navbar");
-  if (!nav) return;
-  const wrap = nav.querySelector(".navbar-inner"),
-    brand = nav.querySelector(".site-brand");
-  const menu = nav.querySelector(".navbar-nav"),
-    actions = nav.querySelector(".site-actions");
-  if (!wrap || !brand || !menu || !actions) return;
-  let last = -1;
-  function adapt(force = false) {
-    const width = wrap.clientWidth;
-    if (!force && width === last) return;
-    last = width;
-    nav.classList.remove("is-compact");
-    const frame = nav.closest(".site-frame");
-    if (frame.clientWidth < 1200) return;
-    const style = getComputedStyle(wrap);
-    const available =
-      width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const need =
-      brand.getBoundingClientRect().width +
-      menu.scrollWidth +
-      actions.scrollWidth +
-      24 +
-      16;
-    if (need > available) nav.classList.add("is-compact");
+    return;
   }
-  adapt(true);
-  if ("ResizeObserver" in window)
-    new ResizeObserver(() => adapt()).observe(wrap);
-  else window.addEventListener("resize", () => adapt());
-  document.fonts?.ready.then(() => adapt(true));
+  const close=e.target.closest("[data-dialog-close]");
+  if(close){close.closest("dialog")?.close();}
+});
+document.addEventListener("invalid",event=>{
+  const field=event.target,pane=field.closest?.("[role=tabpanel]");
+  if(!pane||!pane.hidden)return;
+  const tab=document.querySelector('[role=tab][aria-controls="'+CSS.escape(pane.id)+'"]');
+  const root=tab?.closest(".tabs");
+  if(tab&&root?.select){root.select(tab);requestAnimationFrame(()=>field.focus());}
+},true);
+// Full-width navigation adapts to actual translated labels. The mobile menu
+// stays a genuine Basecoat native sheet, never a wrapped desktop menu.
+document.addEventListener("DOMContentLoaded",()=>{
+  const nav=document.querySelector(".site-navbar");
+  if(!nav)return;
+  const wrap=nav.querySelector(".navbar-inner"),brand=nav.querySelector(".site-brand");
+  const menu=nav.querySelector(".site-desktop-nav>ul"),actions=nav.querySelector(".site-actions");
+  if(!wrap||!brand||!menu||!actions)return;
+  function adapt(){
+    nav.classList.remove("is-compact");
+    const frame=nav.closest(".site-frame");
+    if(frame.clientWidth<1200)return;
+    const css=getComputedStyle(wrap),available=wrap.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight);
+    if(brand.getBoundingClientRect().width+menu.scrollWidth+actions.scrollWidth+32>available)nav.classList.add("is-compact");
+  }
+  adapt();
+  if("ResizeObserver" in window)new ResizeObserver(adapt).observe(wrap);else window.addEventListener("resize",adapt);
+  document.fonts?.ready.then(adapt);
 });

@@ -95,6 +95,30 @@ with tempfile.TemporaryDirectory() as d:
    assert (work/'storage/config.php').exists()
    if not (work/'app/setup-token.php').exists():assert not (work/'storage/setup-key.php').exists()
    def nav(route):p.goto(url+'/index.php?r='+route)
+   def bc():return p.locator('html').get_attribute('data-core-version')==expected_version
+   def tab_panel(id):
+    return p.locator('#'+id+'.tab-panel:not([hidden]), #'+id+'.show.active, #'+id+'.tab-pane.active')
+   def desktop_menu():
+    return p.locator('.site-desktop-nav>ul>li>button, .site-navbar .navbar-nav .dropdown-toggle').first
+   def open_desktop_menu():
+    b=desktop_menu()
+    if b.get_attribute('aria-expanded')!='true':b.click()
+    p.locator('.site-desktop-nav [data-popover][aria-hidden=false], .dropdown-menu.show').first.wait_for(state='visible')
+   def open_mobile_menu():
+    p.locator('.navbar-toggler').click()
+    p.locator('#siteNav[open]>div, #siteNav.show').wait_for(state='visible')
+   def close_mobile_menu():
+    if p.locator('#siteNav[open]').count():
+     p.locator('#siteNav [data-dialog-close]').click()
+     p.locator('#siteNav:not([open])').wait_for(state='attached')
+   def mobile_submenu():
+    if bc():
+     p.locator('#siteNav details summary').first.click()
+     p.locator('#siteNav details[open] .site-mobile-submenu').first.wait_for(state='visible')
+    else:
+     p.locator('.site-navbar .navbar-nav .dropdown-toggle').first.click()
+     p.locator('.dropdown-menu.show').first.wait_for(state='visible')
+
    def eventually(expr,seconds=8):
     until=time.monotonic()+seconds
     while time.monotonic()<until:
@@ -105,20 +129,26 @@ with tempfile.TemporaryDirectory() as d:
    def layout(name):
     for w in ([320,390,768,1024,1440,1920] if p.locator('html').get_attribute('data-core-version')!=expected_version else [320,390,575,768,991,992,1024,1199,1200,1440,1920]):
      p.set_viewport_size({'width':w,'height':900})
+     if bc():p.wait_for_timeout(350)
      result=p.evaluate("""() => {let bad=[];if(document.documentElement.scrollWidth>innerWidth+1)bad.push('page overflow');for(const b of document.querySelectorAll('.btn,.nav-item')){let r=b.getBoundingClientRect();if(r.width&&r.height&&(b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1))bad.push(b.textContent)}return bad;}""")
      if result:p.screenshot(path=str(artifacts / ('fail-'+name+'-'+str(w)+'.png')),full_page=True);print(p.evaluate("""()=>[...document.querySelectorAll('.btn,.nav-item')].filter(e=>e.clientHeight&&e.clientWidth&&(e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1)).map(e=>[e.textContent.trim(),e.clientWidth,e.scrollWidth,e.clientHeight,e.scrollHeight,getComputedStyle(e).overflow])"""))
      assert not result,(name,w,result)
-     if w>=992 and p.locator('html').get_attribute('data-core-version')==expected_version and p.locator('.nikcms-sidebar.navbar-vertical').count():
-      navbox=p.locator('.nikcms-sidebar.navbar-vertical').bounding_box();mainbox=p.locator('.nikcms-wrapper').bounding_box()
+     if w>=992 and p.locator('html').get_attribute('data-core-version')==expected_version and p.locator('.sidebar>nav').count():
+      navbox=p.locator('.sidebar>nav').bounding_box();mainbox=p.locator('.admin-main').bounding_box()
       assert navbox and mainbox,(name,w,'missing shell boxes')
       assert navbox['x']>=mainbox['x']+mainbox['width']-1 or mainbox['x']>=navbox['x']+navbox['width']-1,(name,w,'sidebar overlaps main',navbox,mainbox)
 
     p.set_viewport_size({'width':1440,'height':1000})
-   if not baseline:assert p.locator('.nikcms-sidebar a[aria-current=page]').filter(visible=True).get_attribute('href').endswith('r=admin')
+   if not baseline:
+    assert p.evaluate("!!window.basecoat && !window.tabler && !window.bootstrap")
+    assert not p.locator('[data-bs-toggle],[data-bs-target]').count()
+    assert p.locator('link[href*=basecoat-mira]').count()==1
+    assert not p.locator('script[src*=tabler],link[href*=tabler],script[src*=bootstrap],link[href*=bootstrap]').count()
+   if not baseline:assert p.locator('.sidebar a[aria-current=page]').filter(visible=True).get_attribute('href').endswith('r=admin')
    if not baseline:
     assert p.evaluate("parseFloat(getComputedStyle(document.body).fontSize)<=13 && getComputedStyle(document.body).fontWeight==='400'")
     assert p.evaluate("parseFloat(getComputedStyle(document.querySelector('.page-title')).fontSize)<=18")
-   layout('dashboard');p.screenshot(path=str(artifacts / 'corecms-dashboard.png'),full_page=True);p.set_viewport_size({'width':390,'height':844});p.screenshot(path=str(artifacts / 'corecms-dashboard-mobile.png'),full_page=True);p.set_viewport_size({'width':1440,'height':1000})
+   layout('dashboard');p.screenshot(path=str(artifacts / 'corecms-dashboard.png'),full_page=True);p.set_viewport_size({'width':390,'height':844});p.wait_for_timeout(350);p.screenshot(path=str(artifacts / 'corecms-dashboard-mobile.png'),full_page=True);p.set_viewport_size({'width':1440,'height':1000})
    nav('admin/users');
    if p.locator('#user-tab-create').count():p.locator('#user-tab-create').click()
    p.get_by_role('heading',name='تعریف کاربر').wait_for();layout('users')
@@ -134,18 +164,18 @@ with tempfile.TemporaryDirectory() as d:
     search.fill('')
     eventually("new DataTable('#accounts-grid',{retrieve:true}).rows({search:'applied'}).count()===2")
     # Real CSV and Excel buttons and SearchBuilder; no network.
-    p.locator('#accounts-grid_wrapper .buttons-collection').last.click()
+    p.locator('#accounts-grid-export-trigger').click()
     with p.expect_download() as dl:
-     p.locator('.dt-button-collection .buttons-csv').click()
+     p.locator('#accounts-grid-export [data-export-action=csv]').click()
     fn=Path(d)/'accounts.csv';dl.value.save_as(fn)
     csv=fn.read_text(encoding='utf-8-sig');assert 'ویرایشگر آزمون' in csv and 'عملیات' not in csv
-    p.locator('#accounts-grid_wrapper .buttons-collection').last.click()
+    p.locator('#accounts-grid-export-trigger').click()
     with p.expect_download() as dl:
-     p.locator('.dt-button-collection .buttons-excel').click()
+     p.locator('#accounts-grid-export [data-export-action=excel]').click()
     import zipfile
     xlsx=Path(d)/'accounts.xlsx';dl.value.save_as(xlsx)
     with zipfile.ZipFile(xlsx) as workbook:assert 'xl/worksheets/sheet1.xml' in workbook.namelist()
-    p.locator('.dt-button-collection').wait_for(state='hidden');p.screenshot(path=str(artifacts/'accounts-grid-desktop.png'),full_page=False);p.locator('#accounts-grid_wrapper .nik-grid-filter').click()
+    p.locator('#accounts-grid-export-trigger[aria-expanded=false]').wait_for();p.screenshot(path=str(artifacts/'accounts-grid-desktop.png'),full_page=False);p.locator('#accounts-grid_wrapper .nik-grid-filter').click()
     p.locator('#accounts-grid-filters').wait_for(state='visible');p.locator('.dtsb-add').first.wait_for();p.locator('.dtsb-add').first.click();p.wait_for_timeout(250);p.screenshot(path=str(artifacts/'accounts-filter-desktop.png'),full_page=False)
     p.locator('.dtsb-data').first.select_option(label='نام')
     p.locator('.dtsb-condition').first.select_option('contains')
@@ -156,10 +186,10 @@ with tempfile.TemporaryDirectory() as d:
     p.get_by_role('button',name='بازنشانی جدول',exact=True).click()
     eventually("new DataTable('#accounts-grid',{retrieve:true}).rows({search:'applied'}).count()===2")
     # Column visibility controls and native reorder extension.
-    p.get_by_role('button',name='ستون ها',exact=True).click()
-    p.locator('.dt-button-collection .buttons-columnVisibility').filter(has_text='نقش').click()
+    p.locator('#accounts-grid-columns-trigger').click()
+    p.locator('#accounts-grid-columns [role=menuitemcheckbox]').filter(has_text='نقش').click()
     assert p.evaluate("!new DataTable('#accounts-grid',{retrieve:true}).column(3).visible()")
-    p.locator('.dt-button-background').click(position={'x':5,'y':5});p.locator('.dt-button-collection').wait_for(state='hidden')
+    p.keyboard.press('Escape');p.locator('#accounts-grid-columns-trigger[aria-expanded=false]').wait_for()
     p.get_by_role('button',name='بازنشانی جدول',exact=True).click()
     assert p.evaluate("new DataTable('#accounts-grid',{retrieve:true}).column(3).visible()")
     p.evaluate("new DataTable('#accounts-grid',{retrieve:true}).colReorder.move(3,1)")
@@ -180,10 +210,9 @@ with tempfile.TemporaryDirectory() as d:
     print('PASS: DataTables real search, CSV and XLSX export, SearchBuilder criterion, column visibility and reorder; mobile details.')
    nav('admin/settings');layout('settings')
    if not baseline:
-    p.locator('#timezone + button.combobox-toggle').wait_for()
-    p.locator('#timezone + button.combobox-toggle').click()
-    p.locator('.combobox-menu.show .combobox-search-input').fill('Asia/Tehran')
-    p.locator('.combobox-menu.show .dropdown-item').filter(has_text='Asia/Tehran').click()
+    p.locator('#timezone-search[role=combobox]').wait_for()
+    p.locator('#timezone-search').fill('Asia/Tehran')
+    p.locator('#timezone-listbox [data-value="Asia/Tehran"]').click()
     assert p.locator('#timezone').input_value()=='Asia/Tehran'
     p.screenshot(path=str(artifacts/'corecms-settings-compact.png'),full_page=False)
     print('PASS: native searchable timezone combobox, selected value bound to real form field.')
@@ -227,11 +256,11 @@ with tempfile.TemporaryDirectory() as d:
     p.locator('#audit-grid tbody tr').first.locator('.dtr-control').first.click()
     p.set_viewport_size({'width':1440,'height':1000})
    if p.locator('#audit-detail-modal').count():
-    p.locator('#audit-grid [data-bs-target="#audit-detail-modal"]').first.click()
-    p.locator('#audit-detail-modal.show').wait_for()
+    p.locator('#audit-grid [data-dialog-open="audit-detail-modal"], #audit-grid [data-bs-target="#audit-detail-modal"]').first.click()
+    p.locator('#audit-detail-modal[open], #audit-detail-modal.show').wait_for(state='attached')
     assert p.locator('#audit-detail-output').inner_text().strip()
-    p.locator('#audit-detail-modal .btn-close').click()
-    p.locator('#audit-detail-modal').wait_for(state='hidden')
+    p.locator('#audit-detail-modal [data-dialog-close], #audit-detail-modal .btn-close').first.click()
+    p.locator('#audit-detail-modal:not([open])').wait_for(state='attached')
 
    nav('admin/system');layout('system');assert 'MariaDB' in p.locator('body').inner_text()
    assert not err,err
@@ -287,7 +316,7 @@ with tempfile.TemporaryDirectory() as d:
     print('PASS: upgrade from installed 0.1.1, owner-only, CSRF, backup confirmation, original users/password hashes/content/config unchanged.')
    nav('admin/pages/edit&id='+entry_id);p.get_by_role('button',name='انتشار نسخه ذخیره شده').click();p.get_by_text('صفحه منتشر شد.',exact=True).wait_for()
    nav('admin/layout');p.get_by_role('heading',name='قالب مشترک سایت').wait_for();p.locator('#save-layout').wait_for();assert p.locator('#save-layout').is_enabled()
-   # Bootstrap modal, preset, nested link editor and working reorder.
+   # Basecoat dialog, preset, nested link editor and working reorder.
    p.get_by_role('button',name='الگوی نیکسا پینت').click();p.get_by_role('button',name='بارگذاری الگو').click()
    p.locator('#presetModal').wait_for(state='hidden')
    menu=p.locator('[data-list="header.menu"] > .link-list')
@@ -338,7 +367,7 @@ with tempfile.TemporaryDirectory() as d:
    assert http.post('/index.php?r=admin/layout/publish',data={'_csrf':token2,'revision':'1'}).status_code==403
    # Layout tab layout at 6 widths: 30 combinations; check visible controls plus whole document.
    for tab in ['header','topbar','footer','sidebar','main']:
-    p.locator('#tab-'+tab).click();p.locator('#pane-'+tab+'.show.active').wait_for(state='visible')
+    p.locator('#tab-'+tab).click();tab_panel('pane-'+tab).wait_for(state='visible')
     for w in ([320,390,768,1024,1440,1920] if p.locator('html').get_attribute('data-core-version')!=expected_version else [320,390,575,768,991,992,1024,1199,1200,1440,1920]):
      p.set_viewport_size({'width':w,'height':900})
      p.wait_for_timeout(120)
@@ -348,11 +377,11 @@ with tempfile.TemporaryDirectory() as d:
      assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(tab,w,'overflow')
      bad=p.evaluate("""() => [...document.querySelectorAll('#layout-form button, #layout-form input, #layout-form select')].filter(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0&&(e.getBoundingClientRect().left < -1 || e.getBoundingClientRect().right>innerWidth+1)).map(e=>e.outerHTML.slice(0,100))""")
      assert not bad,(tab,w,bad)
-   p.set_viewport_size({'width':1440,'height':1000});p.locator('#tab-header').click();p.locator('#pane-header.show.active').wait_for();p.wait_for_timeout(250);p.screenshot(path=str(artifacts / 'corecms-layout-editor.png'),full_page=False)
+   p.set_viewport_size({'width':1440,'height':1000});p.locator('#tab-header').click();tab_panel('pane-header').wait_for();p.wait_for_timeout(250);p.screenshot(path=str(artifacts / 'corecms-layout-editor.png'),full_page=False)
    nav('admin/layout/preview');assert p.locator('.site-brand img').evaluate('e=>e.complete && e.naturalWidth>0')
-   p.locator('.site-navbar .navbar-nav .dropdown-toggle').first.click();assert p.locator('.dropdown-menu.show').count()==1
-   if not baseline:assert p.locator('.dropdown-menu.show .dropdown-header').first.inner_text()=='فهرست آزمون'
-   p.locator('.site-navbar .navbar-nav .dropdown-toggle').first.click()
+   open_desktop_menu();assert p.locator('.site-desktop-nav [data-popover][aria-hidden=false], .dropdown-menu.show').count()==1
+   if not baseline:assert p.locator('.site-desktop-nav [data-popover][aria-hidden=false] .site-menu-group, .dropdown-menu.show .dropdown-header').first.inner_text()=='فهرست آزمون'
+   p.keyboard.press('Escape')
    p.screenshot(path=str(artifacts / 'corecms-layout-preview.png'),full_page=True)
    for mode,width in [('desktop',1440),('tablet',768),('mobile',390)]:
     nav('admin/layout/preview&mode='+mode)
@@ -360,7 +389,7 @@ with tempfile.TemporaryDirectory() as d:
      p.set_viewport_size({'width':w,'height':900});assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(mode,w)
     p.set_viewport_size({'width':1440,'height':900})
     if mode!='desktop':
-     p.locator('.navbar-toggler').click();p.locator('#siteNav.show').wait_for(state='visible',timeout=4000);p.locator('.site-navbar .navbar-nav .dropdown-toggle').first.click();p.locator('.dropdown-menu.show').wait_for(state='visible')
+     open_mobile_menu();mobile_submenu()
    p.screenshot(path=str(artifacts / 'corecms-layout-mobile.png'),full_page=True)
    nav('admin/layout');p.get_by_role('button',name='انتشار چیدمان',exact=True).click();p.get_by_text('چیدمان منتشر شد.',exact=True).wait_for()
    public=httpx.Client(base_url=url,trust_env=False)
@@ -386,7 +415,7 @@ with tempfile.TemporaryDirectory() as d:
    assert 'class="site-footer"' not in public.get('/index.php?r=page&slug=core-test').text
    assert public.get('/index.php?r=layout/logo&id='+logoid).status_code==404
    assert not err,err
-   print('PASS: layout preset, menu ordering/child target, Bootstrap tabs/modal/dropdown/collapse, editor and preview widths, logo access and SVG denial, role, CSRF, stale revision, XSS URL, draft/public isolation, publish/restore/unpublish.')
+   print('PASS: layout preset, menu ordering/child target, Basecoat tabs/dialog/dropdown/details, editor and preview widths, logo access and SVG denial, role, CSRF, stale revision, XSS URL, draft/public isolation, publish/restore/unpublish.')
    p.get_by_role('button',name='انتشار چیدمان',exact=True).click();p.get_by_text('چیدمان منتشر شد.',exact=True).wait_for()
    # Global design tokens and fonts
    if baseline:
@@ -416,7 +445,7 @@ with tempfile.TemporaryDirectory() as d:
     assert p.locator('html').get_attribute('dir')==direction and p.locator('html').get_attribute('lang')==lc
     assert p.locator('#save-layout').is_enabled()
     for tab in ['header','topbar','footer','sidebar','main']:
-     p.locator('#tab-'+tab).click();p.locator('#pane-'+tab+'.show.active').wait_for()
+     p.locator('#tab-'+tab).click();tab_panel('pane-'+tab).wait_for()
      for w in ([320,390,768,1024,1440,1920] if p.locator('html').get_attribute('data-core-version')!=expected_version else [320,390,575,768,991,992,1024,1199,1200,1440,1920]):
       p.set_viewport_size({'width':w,'height':900})
       p.wait_for_timeout(120)
@@ -425,7 +454,7 @@ with tempfile.TemporaryDirectory() as d:
        print('LOCALE OVERFLOW',lc,tab,w,p.evaluate("()=>[...document.querySelectorAll('body *')].filter(e=>{let r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility==='visible'&&!e.closest('.offcanvas:not(.show)')&&(r.left < -1 || r.right > innerWidth+1)}).map(e=>[e.tagName,e.className?.baseVal||e.className,e.getBoundingClientRect().left,e.getBoundingClientRect().right]).slice(0,80)"),flush=True)
       assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(lc,tab,w)
     p.set_viewport_size({'width':1440,'height':1000})
-    p.locator('#tab-header').click();p.locator('#pane-header.show.active').wait_for();p.wait_for_timeout(200)
+    p.locator('#tab-header').click();tab_panel('pane-header').wait_for();p.wait_for_timeout(200)
     if lc in ['en','ar','ru']:p.screenshot(path=str(artifacts / ('corecms-v03-admin-'+lc+'.png')),full_page=False)
    nav('admin/pages&ui=fa')
    # Independent translations and layout revisions in three additional languages.
@@ -449,13 +478,13 @@ with tempfile.TemporaryDirectory() as d:
     assert p.locator('html').get_attribute('dir')==('rtl' if lc=='ar' else 'ltr')
     assert p.locator('html').get_attribute('lang')==lc and p.locator('body').get_attribute('data-font')=='noto'
     assert body in p.locator('main').inner_text()
-    assert p.locator('.site-navbar .navbar-nav .dropdown-toggle').first.inner_text()==menulabel
+    assert desktop_menu().inner_text()==menulabel
     for w in ([320,390,768,1024,1440,1920] if p.locator('html').get_attribute('data-core-version')!=expected_version else [320,390,575,768,991,992,1024,1199,1200,1440,1920]):
      p.set_viewport_size({'width':w,'height':900})
      assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(lc,w,'public overflow')
     p.set_viewport_size({'width':1440,'height':1000});p.evaluate('document.fonts.ready');p.screenshot(path=str(artifacts / ('corecms-v03-public-'+lc+'.png')),full_page=True)
-    p.set_viewport_size({'width':390,'height':844});p.locator('.navbar-toggler').click();p.locator('#siteNav.show').wait_for();p.locator('.site-navbar .navbar-nav .dropdown-toggle').first.click();p.locator('.site-navbar .navbar-nav .dropdown-menu.show').wait_for()
-    p.screenshot(path=str(artifacts / ('corecms-v03-mobile-'+lc+'.png')),full_page=False);p.set_viewport_size({'width':1440,'height':1000})
+    p.set_viewport_size({'width':390,'height':844});open_mobile_menu();mobile_submenu()
+    p.screenshot(path=str(artifacts / ('corecms-v03-mobile-'+lc+'.png')),full_page=False);close_mobile_menu();p.set_viewport_size({'width':1440,'height':1000})
    # Confirm Persian original and alternate language URLs; disabled language retains all data.
    assert 'متن نسخه اول' in public.get('/index.php?r=page&slug=core-test&lang=fa').text
    resp=public.get('/index.php?r=page&slug=core-test&lang=en');assert 'hreflang="ru"' in resp.text and 'Русский' in resp.text
@@ -470,21 +499,21 @@ with tempfile.TemporaryDirectory() as d:
    # Deactivate editor and confirm session invalidation.
    nav('admin/users');
    if p.locator('.user-edit-trigger').count():
-    p.locator('.user-edit-trigger').first.click();p.locator('#accountModal.show').wait_for()
+    p.locator('.user-edit-trigger').first.click();p.locator('#accountModal[open], #accountModal.show').wait_for(state='attached')
    else:p.locator('details summary',has_text='تنظیم حساب').click()
    p.locator('select[name=active]').select_option('0');p.get_by_role('button',name='ذخیره',exact=True).click();p.get_by_text('حساب کاربر ذخیره شد.',exact=True).wait_for()
    assert ep.goto(url+'/index.php?r=admin').url.endswith('r=login')
    nav('admin/profile');layout('profile');p.locator('#old_password').fill(setup['password']);p.locator('#password').fill('Owner-changed-5678');p.locator('#password_confirm').fill('Owner-changed-5678');p.get_by_role('button',name='تغییر رمز').click();p.get_by_text('رمز عبور تغییر کرد.',exact=True).wait_for()
-   # Acceptance gates: real Bootstrap mobile offcanvas, invalid cross-tab form,
+   # Acceptance gates: real Basecoat sidebar, invalid cross-tab form,
    # symmetry in known card and tab groups, keyboard navigation, and axe-core.
    nav('admin&ui=fa&lang=fa');p.set_viewport_size({'width':390,'height':844})
-   p.locator('.admin-menu-toggle').click();p.locator('#adminMenu.show').wait_for()
-   assert p.locator('#adminMenu').get_attribute('aria-modal')=='true'
-   p.keyboard.press('Escape');p.locator('#adminMenu.show').wait_for(state='hidden')
+   p.locator('[data-sidebar-toggle=adminMenu]').click();p.locator('#adminMenu[aria-hidden=false]').wait_for()
+   assert p.locator('#adminMenu').get_attribute('inert') is None
+   p.keyboard.press('Escape');p.locator('#adminMenu[aria-hidden=true]').wait_for(state='attached');assert p.locator('#adminMenu').get_attribute('inert') is not None
    p.set_viewport_size({'width':1440,'height':1000})
    nav('admin/pages/new');p.locator('#page-seo-tab').click()
    p.get_by_role('button',name='ذخیره پیش نویس',exact=True).click()
-   p.locator('#page-content-pane.active').wait_for()
+   tab_panel('page-content-pane').wait_for()
    assert p.locator('#title').evaluate('e=>document.activeElement===e')
    p.locator('#page-content-tab').focus();p.keyboard.press('ArrowRight');assert p.locator('#page-seo-tab').get_attribute('aria-selected')=='true'
    def symmetry(selector,expected):
@@ -492,8 +521,8 @@ with tempfile.TemporaryDirectory() as d:
     assert rows==expected,(selector,rows,expected)
    nav('admin');p.set_viewport_size({'width':1024,'height':900});symmetry('.module-grid .module-card',[2,2,2]);symmetry('.metric',[2,2])
    p.set_viewport_size({'width':390,'height':844});symmetry('.metric',[2,2])
-   nav('admin/layout');symmetry('#layout-tabs>.nav-item',[1,1,1,1,1])
-   p.set_viewport_size({'width':1440,'height':1000});symmetry('#layout-tabs>.nav-item',[5])
+   nav('admin/layout');symmetry('#layout-tabs>[role=tab]',[1,1,1,1,1])
+   p.set_viewport_size({'width':1440,'height':1000});symmetry('#layout-tabs>[role=tab]',[5])
    # Stress: an arbitrary 12-item multilingual menu must collapse as a unit,
    # not wrap to a lonely final item. Restore the original draft afterward.
    nav('admin/layout&lang=fa');original=json.loads(p.locator('#layout-data').input_value());stress=json.loads(json.dumps(original))
@@ -508,12 +537,12 @@ with tempfile.TemporaryDirectory() as d:
    save_layout_fixture(stress);nav('admin/layout/preview&lang=fa')
    p.set_viewport_size({'width':1440,'height':1000});p.locator('.site-navbar.is-compact').wait_for()
    assert p.locator('.navbar-toggler').is_visible()
-   p.locator('.navbar-toggler').click();p.locator('#siteNav.show').wait_for()
-   assert p.locator('#siteNav .navbar-nav>.nav-item').count()==12
+   open_mobile_menu()
+   assert p.locator('#siteNav .site-mobile-list>.site-mobile-link, #siteNav .navbar-nav>.nav-item').count()==12
    for w in [320,390,768,1024,1200,1440,1920]:
     p.set_viewport_size({'width':w,'height':900})
     assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),('long-menu',w)
-   save_layout_fixture(original)
+   close_mobile_menu();save_layout_fixture(original)
    print('PASS: custom 12-item long-label menu collapses without clipped/wrapped desktop row; original draft restored.')
    # Dark/custom palette, render and restore original configured colors.
    p.set_viewport_size({'width':1440,'height':1000});nav('admin/theme&lang=fa')
@@ -521,9 +550,9 @@ with tempfile.TemporaryDirectory() as d:
    oldcolors={k:p.locator('#'+k).input_value() for k in dark}
    for k,v in dark.items():p.locator('#'+k).fill(v)
    p.get_by_role('button',name='ذخیره تنظیمات ظاهر').click();p.get_by_text('تنظیمات ظاهر ذخیره شد.',exact=True).wait_for()
-   nav('admin/layout/preview&lang=fa');p.locator('.site-navbar .navbar-nav .dropdown-toggle').first.click()
+   nav('admin/layout/preview&lang=fa');open_desktop_menu()
    eventually("getComputedStyle(document.querySelector('.site-frame')).backgroundColor==='rgb(11, 18, 32)'")
-   eventually("getComputedStyle(document.querySelector('.site-navbar .nav-link')).color==='rgb(241, 245, 249)'")
+   eventually("getComputedStyle(document.querySelector('.site-desktop-nav>ul>li>button, .site-navbar .nav-link')).color==='rgb(241, 245, 249)'")
    p.screenshot(path=str(artifacts / 'corecms-v031-dark-preview.png'),full_page=True)
    axef=root/'node_modules/axe-core/axe.min.js'
    if axef.exists():
@@ -545,7 +574,7 @@ with tempfile.TemporaryDirectory() as d:
        if route.startswith('admin') and '/preview' not in route:
         # Visual contract, measured at the rendered component, not inferred from CSS.
         assert p.evaluate("parseFloat(getComputedStyle(document.body).fontSize)<=13 && getComputedStyle(document.body).fontWeight==='400'"),(route,lc,w,'density')
-        bad_controls=p.evaluate("()=>[...document.querySelectorAll('main .btn, main .form-label, main .form-control, main .form-select')].filter(e=>e.getBoundingClientRect().width>1&&e.getBoundingClientRect().height>1&&getComputedStyle(e).visibility==='visible'&&(parseFloat(getComputedStyle(e).fontSize)>13.1 || parseFloat(getComputedStyle(e).fontWeight)>500)).map(e=>[e.className,getComputedStyle(e).fontSize,getComputedStyle(e).fontWeight])")
+        bad_controls=p.evaluate("()=>[...document.querySelectorAll('main .btn, main .label, main .input, main select.select')].filter(e=>e.getBoundingClientRect().width>1&&e.getBoundingClientRect().height>1&&getComputedStyle(e).visibility==='visible'&&(parseFloat(getComputedStyle(e).fontSize)>13.1 || parseFloat(getComputedStyle(e).fontWeight)>500)).map(e=>[e.className,getComputedStyle(e).fontSize,getComputedStyle(e).fontWeight])")
         assert not bad_controls,(route,lc,w,bad_controls)
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),(route,lc,w,'route overflow')
        if lc=='fa':
@@ -556,7 +585,7 @@ with tempfile.TemporaryDirectory() as d:
     (artifacts/'axe.json').write_text(json.dumps(findings,ensure_ascii=False,indent=2))
     print('AXE 104 route-locale-width checks; findings:',len(findings),flush=True)
     assert not findings,findings
-   print('PASS: responsive offcanvas, tab invalid-focus, keyboard, exact row symmetry.')
+   print('PASS: responsive Basecoat sidebar, tab invalid-focus, keyboard, exact row symmetry.')
    if not baseline:
     # Populate only the disposable local database, never product/customer data.
     import uuid
@@ -585,9 +614,9 @@ with tempfile.TemporaryDirectory() as d:
     search.fill('qa-user-01')
     eventually(grid+".rows({search:'applied'}).count()===1")
     p.evaluate("()=>{const open=window.open;window.open=(...args)=>{const w=open.apply(window,args);if(w){w.print=()=>{};w.close=()=>{}}return w};document.title='<b>QA title</b>'}")
-    p.locator('#accounts-grid_wrapper .buttons-collection').last.click()
+    p.locator('#accounts-grid-export-trigger').click()
     with p.expect_popup() as pop:
-     p.locator('.dt-button-collection .buttons-print').click()
+     p.locator('#accounts-grid-export [data-export-action=print]').click()
     printed=pop.value
     printed.locator('table tbody tr').wait_for()
     assert '<b>QA literal</b>' in printed.locator('table').inner_text()

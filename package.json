@@ -3,24 +3,22 @@
   "private": true,
   "description": "Development-only QA tools; not required by the PHP application",
   "devDependencies": {
-    "@tabler/core": "1.8.6",
-    "@tabler/icons-webfont": "3.62.0",
+    "@tailwindcss/cli": "4.3.5",
     "axe-core": "4.10.3",
+    "basecoat-css": "1.5.2",
     "datatables.net": "2.3.8",
-    "datatables.net-bs5": "2.3.8",
     "datatables.net-buttons": "3.2.6",
-    "datatables.net-buttons-bs5": "3.2.6",
     "datatables.net-colreorder": "2.1.2",
-    "datatables.net-colreorder-bs5": "2.1.2",
     "datatables.net-datetime": "1.6.1",
     "datatables.net-plugins": "2.3.6",
     "datatables.net-responsive": "3.0.8",
-    "datatables.net-responsive-bs5": "3.0.8",
     "datatables.net-searchbuilder": "1.8.4",
-    "datatables.net-searchbuilder-bs5": "1.8.4",
     "jquery": "3.7.1",
     "jszip": "3.10.1",
+    "lucide-static": "1.96.0",
     "prettier": "3.6.2",
-    "sass": "1.96.0"
+    "sass": "1.96.0",
+    "simple-icons": "11.15.0",
+    "tailwindcss": "4.3.5"
   }
 }

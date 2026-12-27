@@ -68,7 +68,8 @@ document.addEventListener("DOMContentLoaded", () => {
       ),
     );
     const report = document.getElementById("contrast-report");
-    report.className = r >= 4.5 ? "alert alert-success" : "alert alert-danger";
+    report.className = "alert";
+    report.dataset.tone = r >= 4.5 ? "success" : "danger";
     report.textContent =
       t(r >= 4.5 ? "کنتراست متن قابل قبول است." : "کنتراست متن ناکافی است.") +
       " " +

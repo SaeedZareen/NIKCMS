@@ -1,129 +1,85 @@
-/* DataTables 2's native Bootstrap 5 adapter: a compact work grid, not cards
-   pretending to be tables. Search/action controls form one toolbar. */
-.admin-app .table-responsive{overflow-x:auto}
-.admin-app .table-responsive:has(.dt-container){overflow:visible}
-.admin-app .dt-container{min-width:0;font-size:12px}
-.admin-app .dt-container>.row{margin-top:0!important;margin-bottom:8px;--tblr-gutter-x:8px}
-.admin-app .dt-container>.row:last-child{margin-bottom:0}
-.admin-app .dt-container>.row>.col-md,.admin-app .dt-container>.row>.col-md-auto,.admin-app .dt-container .dt-layout-full{min-width:0}
-.admin-app .dt-container .dt-layout-table{margin-block:0;overflow:visible}
-.admin-app .dt-container .dt-buttons{display:flex;flex-wrap:nowrap;gap:4px;width:auto;margin:0}
-.admin-app .dt-container .dt-buttons>.btn,.admin-app .dt-container .dt-buttons>.btn-group>.btn{
- min-height:30px;font-size:11.5px;line-height:1.5;padding:4px 8px;gap:4px;
- border-radius:4px!important;white-space:nowrap;margin:0;font-weight:400;
-}
-.admin-app .dt-container .dt-buttons .ti{font-size:14px}
-.admin-app .dt-container .dt-buttons>.btn:not(.btn-primary),.admin-app .dt-container .dt-buttons>.btn-group>.btn{
- --tblr-btn-color:#344357;--tblr-btn-bg:#fff;--tblr-btn-border-color:#dbe2ea;
-}
-.admin-app .dt-container .dt-search,.admin-app .dt-container .dt-length{display:flex;gap:6px;align-items:center;justify-content:flex-start;min-width:0}
-.admin-app .dt-container .dt-search input{width:218px;max-width:100%;margin-inline-start:0;min-height:30px;font-size:12px}
-.admin-app .dt-container .dt-length select{min-height:30px;font-size:12px;min-width:64px}
-.admin-app .dt-container .dt-search label,.admin-app .dt-container .dt-length label,.admin-app .dt-container .dt-info{font-size:12px;font-weight:400;color:#536477}
-.admin-app .dt-container .dt-info{padding:0!important}
-.admin-app .dt-container .dt-paging .pagination{margin:0;flex-wrap:wrap;justify-content:flex-end;gap:2px}
-.admin-app .dt-container .page-link{min-width:28px;height:28px;padding:3px 6px;font-size:12px;font-weight:400;line-height:1.5}
-.admin-app .dt-container .page-item.active .page-link{background:#e8f0fa;color:#245fa5;border-color:#ccdef3}
-.admin-app .dt-container table.table{margin:0!important;min-width:0;width:100%!important;border:1px solid #dfe5ec;border-collapse:separate;border-spacing:0;border-radius:4px;table-layout:auto}
-.admin-app .dt-container table.table thead th{padding:8px 11px;background:#f1f4f8;border-bottom:1px solid #dbe2ea;color:#35465c;font-size:12px;line-height:1.5;font-weight:500;letter-spacing:0;text-transform:none;text-align:start;white-space:normal}
-.admin-app .dt-container table.table tbody td{padding:6px 11px;border-bottom:1px solid #e6ebf0;color:#293748;font-size:12px;font-weight:400;line-height:1.5;text-align:start;vertical-align:middle;overflow-wrap:anywhere;min-height:34px}
-.admin-app .dt-container table.table tbody tr:last-child>td{border-bottom:0}
-.admin-app .dt-container table.table tbody tr:nth-child(even)>td{background:#fafbfd}
-.admin-app .dt-container table.table tbody tr:hover>td{background:#f0f5fb}
-.admin-app .dt-container table.table tbody td.ltr,.admin-app .dt-container table.table tbody td.dt-date{direction:ltr;unicode-bidi:isolate;text-align:start}
-.admin-app .dt-container table.table td.dt-date{white-space:nowrap;font-variant-numeric:tabular-nums}
-.admin-app .dt-container table.table td.dt-action-cell,.admin-app .dt-container table.table th.dt-action{text-align:center;min-width:58px}
-.admin-app .dt-container table.table td.dt-action-cell .btn,.admin-app .dt-container table.table td:has(.user-edit-trigger) .btn{min-height:28px;min-width:28px;padding:3px 6px}
-.admin-app .dt-container table.table .dt-status{white-space:nowrap}
-.admin-app .dt-container table.table .dt-status .badge{font-size:11px;font-weight:400;letter-spacing:0}
-.admin-app .dt-container .dt-grid-subtle{font-size:11px;color:#526477}
-.admin-app .dt-container .dt-button-collection{max-width:min(360px,90vw);border:1px solid #dbe2ea;background:#fff;border-radius:5px}
-.admin-app .dt-container .dt-button-collection .dropdown-menu{position:static;display:block;box-shadow:none;border:0;background:#fff}
-.admin-app .dt-container .dtr-details{width:100%;white-space:normal;display:grid;gap:6px}
-.admin-app .dt-container .dtr-details li{display:flex;flex-wrap:wrap;gap:5px;align-items:baseline}
-.admin-app .dt-container .dtr-title{color:#536477;font-weight:500}
-.admin-app .dt-container .dtr-data{min-width:0;overflow-wrap:anywhere}
-.admin-app .dt-container .dt-search input:focus-visible,.admin-app .dt-container button:focus-visible,.admin-app .dt-container th:focus-visible{outline:2px solid #245fa5;outline-offset:2px}
-.admin-app .dt-container .nik-table-filters .dt-layout-full{padding:8px;border:1px solid #dbe2ea;border-radius:4px;background:#fafbfd;display:block!important}
-.admin-app .dt-container .nik-table-filters .dtsb-searchBuilder{width:100%;min-width:0;margin:0;text-align:start;color:#293748}
-.admin-app .dt-container .nik-table-filters .dtsb-titleRow{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-.admin-app .dt-container .nik-table-filters .dtsb-title,.admin-app .dt-container .nik-table-filters .dtsb-titleRow{font-size:12px;font-weight:400}
-.admin-app .dt-container .nik-table-filters .dtsb-criteria{max-width:100%;min-width:0;align-items:center}
-.admin-app .dt-container .nik-table-filters .dtsb-criteria .form-select,.admin-app .dt-container .nik-table-filters .dtsb-criteria .form-control{min-height:30px;font-size:12px}
-.admin-app .dt-container .nik-table-filters.collapse:not(.show){display:none!important}
-.admin-app .dt-container .dt-audit-detail{max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;color:#536477}
-@media(min-width:1200px){
- .admin-app .dt-container .dt-layout-start{margin-inline-end:0!important}
-}
+/* Basecoat table components, only data-engine layout/overflow rules. */
+.table-container{width:100%;min-width:0}
+.table-container:has(.dt-container){overflow:visible}
+.dt-container{min-width:0;width:100%;font-size:12px}
+.nik-grid-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.nik-grid-actions{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.nik-grid-actions .btn{font-weight:400}
+.grid-menu-popover{min-width:148px}
+.grid-menu-popover [role=menuitem],.grid-menu-popover [role=menuitemcheckbox]{text-align:start;width:100%;font-size:12px}
+.dt-container .dt-search,.dt-container .dt-length{display:flex;align-items:center;gap:5px;min-width:0}
+.dt-container .dt-search label,.dt-container .dt-length label,.dt-container .dt-info{font-size:11px;color:var(--muted-foreground)}
+.dt-container .dt-search input{width:210px;max-width:100%}
+.dt-container .dt-length select{width:65px}
+.dt-container .dt-layout-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;margin-block:8px}
+.dt-container .dt-layout-row.dt-layout-table{display:block;margin-block:0}
+.dt-container .dt-layout-cell{min-width:0}
+.dt-container .dt-layout-full{width:100%}
+.dt-container .dt-layout-start{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dt-container .dt-layout-end{margin-inline-start:auto}
+.dt-container table.table{width:100%!important;min-width:0;border-collapse:collapse;table-layout:auto}
+.dt-container table.table thead th{font-size:12px;line-height:1.45;font-weight:500;white-space:normal;text-align:start;padding:7px 8px;vertical-align:middle;cursor:default}
+.dt-container table.table tbody td{font-size:12px;line-height:1.5;font-weight:400;padding:6px 8px;vertical-align:middle;overflow-wrap:anywhere;text-align:start}
+.dt-container table.table tbody tr:hover{background:var(--muted)}
+.dt-container table.table th.dt-ltr-head,.dt-container table.table td.ltr,.dt-container table.table td.dt-date{text-align:left}
+.dt-container table.table td.dt-date{direction:ltr;unicode-bidi:isolate;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dt-container table.table th.dt-status,.dt-container table.table td.dt-status,.dt-container table.table th.dt-action,.dt-container table.table td.dt-action-cell,.dt-container table.table th.dt-audit-detail-col,.dt-container table.table td.dt-audit-detail-col{text-align:center}
+.dt-container .dt-column-header{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0}
+.dt-container .dt-column-title{min-width:0}
+.dt-container .dt-column-order{display:inline-flex;flex-shrink:0;cursor:pointer;color:var(--muted-foreground)}
+.dt-container .sort-icon{width:13px;height:13px}
+.dt-container th[aria-sort=ascending] .sort-icon,.dt-container th[aria-sort=descending] .sort-icon{color:var(--primary)}
+.dt-container .dt-paging{display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end}
+.dt-container .dt-paging-button{min-width:25px;padding-inline:5px}
+.dt-container .dt-paging-button.current{border:1px solid var(--border)}
+.dt-container .dt-paging-button.disabled{opacity:.45}
+.dt-container .dtr-control{cursor:pointer}
+.dt-container .dtr-control:before{content:"";display:inline-block;width:12px;height:12px;background:var(--muted-foreground);mask-image:var(--chevron-down-icon);mask-position:center;mask-size:12px;mask-repeat:no-repeat;transform:rotate(-90deg);margin-inline-end:4px;vertical-align:middle}
+html[dir=rtl] .dt-container .dtr-control:before{transform:rotate(90deg)}
+.dt-container .dtr-expanded .dtr-control:before{transform:rotate(0)}
+.dt-container .dtr-details{display:grid;gap:5px;width:100%;padding:5px;list-style:none}
+.dt-container .dtr-details>li{display:flex;gap:5px;flex-wrap:wrap;align-items:baseline}
+.dt-container .dtr-title{color:var(--muted-foreground);font-weight:500}
+.dt-container .dtr-data{min-width:0;overflow-wrap:anywhere}
+.nik-table-filters{border:1px solid var(--border);border-radius:var(--radius);background:var(--card);padding:8px}
+.nik-table-filters .dtsb-searchBuilder{width:100%;min-width:0}
+.nik-table-filters .dtsb-titleRow{display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:6px}
+.nik-table-filters .dtsb-title{font-size:12px;color:var(--muted-foreground)}
+.nik-table-filters .dtsb-group{display:grid;gap:6px;min-width:0;margin-inline-start:5px}
+.nik-table-filters .dtsb-criteria{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0}
+.nik-table-filters .dtsb-criteria .select,.nik-table-filters .dtsb-criteria .input{min-width:0;width:auto;max-width:100%;flex:1}
+.nik-table-filters .dtsb-buttonContainer{display:flex;gap:4px}
+.nik-table-filters .dtsb-logicContainer{display:flex;gap:4px}
+.nik-table-filters .dtsb-joiner{font-size:11px;color:var(--muted-foreground)}
+.nik-table-filters .dtsb-add{justify-self:start}
+.nik-table-filters .dtsb-inputCont{min-width:0;display:flex;gap:5px;flex:1}
+.nik-table-filters .dtsb-greyscale{opacity:.55}
 @media(max-width:1199px){
- .admin-app .dt-container>.nik-grid-toolbar{display:grid;grid-template-columns:1fr;gap:6px}
- .admin-app .dt-container>.nik-grid-toolbar>.col-md-auto{width:100%;padding-inline:4px}
- .admin-app .dt-container .dt-buttons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
- .admin-app .dt-container .dt-buttons>.btn-group>.btn{width:100%}
- .admin-app .dt-container .dt-search input{width:100%;flex:1}
+ .nik-grid-toolbar{display:grid;grid-template-columns:1fr}
+ .nik-grid-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+ .nik-grid-actions .btn,.nik-grid-actions .dropdown-menu{width:100%;min-width:0;white-space:normal;height:auto}
+ .dt-container .dt-search input{width:100%;flex:1}
 }
 @media(max-width:767px){
- .admin-app .dt-container .dt-buttons{grid-template-columns:repeat(2,minmax(0,1fr))}
- .admin-app .dt-container .dt-buttons>.btn,.admin-app .dt-container .dt-buttons>.btn-group>.btn{min-height:34px}
- .admin-app .dt-container .dt-search input,.admin-app .dt-container .dt-length select{min-height:36px}
- .admin-app .dt-container table.table thead th,.admin-app .dt-container table.table tbody td{padding:7px 8px}
- .admin-app .dt-container .dt-paging .pagination{justify-content:center}
- .admin-app .dt-container .dt-info{text-align:center}
- .admin-app .dt-container .nik-table-filters .dtsb-criteria{display:flex;flex-wrap:wrap;gap:6px}
- .admin-app .dt-container .nik-table-filters .dtsb-criteria select,.admin-app .dt-container .nik-table-filters .dtsb-criteria input:not([type=hidden]){min-width:0;max-width:100%}
+ .nik-grid-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dt-container .dt-layout-row{flex-wrap:wrap;justify-content:center}
+ .dt-container .dt-layout-start,.dt-container .dt-layout-end{margin:0;justify-content:center}
+ .dt-container table.table tbody td,.dt-container table.table thead th{padding:7px 6px}
+ .dt-container table.table td.dt-date{white-space:normal;overflow-wrap:normal}
+ .dt-container #audit-grid .dt-audit-detail-col{white-space:nowrap;min-width:64px}
+ .dt-container #audit-grid th.dt-account{min-width:95px}
+ .dt-container #audit-grid td.dt-date{min-width:93px}
+ .dt-container table.table td.dt-action-cell>.btn{max-width:100%;white-space:normal}
 }
-/* Native table color variables prevent the framework's default dark hover
-   overlay from conflicting with the neutral zebra/hover surface. */
-.admin-app .dt-container table.table {
- --tblr-table-hover-bg:#f0f5fb;
- --tblr-table-striped-bg:#fafbfd;
- --tblr-table-accent-bg:transparent;
-}
-.admin-app .dt-container table.table tbody td{box-shadow:none}
-.admin-app .dt-container table.table tbody tr:hover>td{box-shadow:none}
-.admin-app .dt-container .dt-layout-start:has(.dt-info){gap:12px}
-.admin-app .dt-container .dt-layout-start:has(.dt-info) .dt-length{padding-inline-end:10px;border-inline-end:1px solid #e6ebf0}
-.admin-app .dt-container table.dataTable thead>tr>th span.dt-column-order::before,
-.admin-app .dt-container table.dataTable thead>tr>th span.dt-column-order::after{color:#60748b;opacity:.5}
-.admin-app .dt-container table.dataTable thead>tr>th.dt-ordering-asc span.dt-column-order::before,
-.admin-app .dt-container table.dataTable thead>tr>th.dt-ordering-desc span.dt-column-order::after{color:#245fa5;opacity:1}
-@media(max-width:767px){
- .admin-app .dt-container .dt-layout-start:has(.dt-info){display:flex;flex-direction:column;align-items:center;gap:6px}
- .admin-app .dt-container .dt-layout-start:has(.dt-info) .dt-length{padding:0;border:0}
-}
-/* DataTables' responsive indicator is an actual control; mirror it in RTL and
-   reserve a small logical margin so it never sits on top of a name. */
-.admin-app[dir=rtl] table.dataTable.dtr-inline.collapsed>tbody>tr>td.dtr-control:before,
-html[dir=rtl] .admin-app table.dataTable.dtr-inline.collapsed>tbody>tr>td.dtr-control:before{
- margin-inline-start:0;margin-inline-end:5px;border-left:0;border-right:7px solid #536477;border-top:4px solid transparent;border-bottom:4px solid transparent;
-}
-html[dir=rtl] .admin-app table.dataTable.dtr-inline.collapsed>tbody>tr.dtr-expanded>td.dtr-control:before{border-top:7px solid #536477;border-bottom:0;border-left:4px solid transparent;border-right:4px solid transparent}
-.admin-app .audit-detail-output{margin:0;padding:10px;border:1px solid #dbe2ea;border-radius:4px;background:#f6f8fb;color:#293748;white-space:pre-wrap;overflow-wrap:anywhere;max-height:60vh;overflow:auto;text-align:left;font-size:12px}
-@media(max-width:1199px){
- .admin-app .dt-container .dt-buttons>.btn,.admin-app .dt-container .dt-buttons>.btn-group,.admin-app .dt-container .dt-buttons>.btn-group>.btn{min-width:0;white-space:normal;overflow-wrap:anywhere}
- .admin-app .dt-container .dt-buttons>.btn,.admin-app .dt-container .dt-buttons>.btn-group>.btn{height:100%;justify-content:center}
-}
-@media(max-width:767px){
- .admin-app .dt-container .dt-buttons>.btn,.admin-app .dt-container .dt-buttons>.btn-group>.btn{padding-inline:6px;min-height:36px}
- .admin-app .dt-container table.table td.dt-action-cell .btn{white-space:normal;max-width:100%;overflow-wrap:anywhere}
-}
-/* Latin identifiers, email and UTC/local date strings are left-aligned even
-   under Persian headers; the headers share the exact same alignment. */
-.admin-app .dt-container table.table th.dt-ltr-head,
-.admin-app .dt-container table.table td.ltr,
-.admin-app .dt-container table.table td.dt-date{text-align:left}
-.admin-app .dt-container table.table th.dt-status,
-.admin-app .dt-container table.table td.dt-status{text-align:center}
-.admin-app .dt-container table.table th.dt-audit-detail-col,.admin-app .dt-container table.table td.dt-audit-detail-col{text-align:center}
-@media(max-width:767px){
- .admin-app .dt-container table.table td.dt-date{white-space:normal;overflow-wrap:normal}
- .admin-app .dt-container table.table td.dt-audit-detail-col .btn{white-space:normal}
-}
-/* Explicit Responsive breakpoints keep long identifiers and secondary data
-   in expandable row details on phones instead of squeezing five columns. */
-@media(max-width:767px){
- .admin-app .dt-container #audit-grid .dt-audit-detail-col{white-space:nowrap;min-width:64px}
- .admin-app .dt-container #audit-grid td.dt-audit-detail-col .btn{min-width:58px;white-space:nowrap;padding-inline:5px}
- .admin-app .dt-container #audit-grid th.dt-account{min-width:95px}
- .admin-app .dt-container #audit-grid td.dt-date{min-width:93px}
-}
+.dt-container table:not(.collapsed) .dtr-control:before{display:none}
+.dt-container th.dt-action .dt-column-order{display:none}
+.dt-container th.dt-action .dt-column-header{justify-content:center}
+.nik-table-filters .dtsb-buttonContainer{display:flex;flex-direction:row;gap:4px;align-items:center;flex-shrink:0}
+.nik-table-filters .dtsb-buttonContainer .btn{min-width:24px;padding-inline:5px}
+.nik-table-filters .dtsb-logicContainer{align-items:center;flex-shrink:0}
+.nik-table-filters .dtsb-criteria .btn{line-height:1.4;min-height:24px}
+/* Only long data is allowed to wrap if required. Secondary columns have an
+   explicit desktop breakpoint, and Basecoat's table stays within its card. */
+.dt-container table.table tbody td{white-space:normal}
+.dt-container table.table tbody td.dt-date{white-space:nowrap}
+@media(max-width:1199px){.dt-container table.table tbody td.dt-date{white-space:normal}}

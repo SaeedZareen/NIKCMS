@@ -88,11 +88,11 @@ jobs:
           git archive "$BASE_SHA" | tar -x -C "$RUNNER_TEMP/nikcms-baseline"
           test -f "$RUNNER_TEMP/nikcms-baseline/index.php"
           NIKCMS_BASELINE_DIR="$RUNNER_TEMP/nikcms-baseline" NIKCMS_TEST_ARTIFACTS=test-results/upgrade python -u tests/e2e.py
-      - name: Upgrade from installed 0.4.0
+      - name: Upgrade from installed 0.4.1
         if: github.event_name == 'pull_request' && matrix.php == '8.4'
         run: |
           mkdir -p "$RUNNER_TEMP/nikcms-installed"
-          git archive 215b63bacbdc29ef1d9800b2d53ce830990e1822 | tar -x -C "$RUNNER_TEMP/nikcms-installed"
+          git archive 983def72018832832f58bbe8811dd8a400098d35 | tar -x -C "$RUNNER_TEMP/nikcms-installed"
           (cd "$RUNNER_TEMP/nikcms-installed" && npm ci --ignore-scripts && python scripts/vendor.py)
           NIKCMS_BASELINE_DIR="$RUNNER_TEMP/nikcms-installed" NIKCMS_TEST_ARTIFACTS=test-results/upgrade-installed python -u tests/e2e.py
       - uses: actions/upload-artifact@v4

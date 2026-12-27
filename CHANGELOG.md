@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 — Basecoat only
+- Complete replacement of the prior frontend framework with native Basecoat UI 1.5.2, Mira style pack, local Tailwind compilation and real Lucide SVGs. No previous framework CSS, JavaScript, or icon font is loaded or packaged.
+- Real Basecoat sidebar, tabs, dropdowns, navigation menu, native dialogs/sheets, form controls, cards, badges and table surfaces. DataTables remains solely the data engine; its visible controls are Basecoat and no Bootstrap adapter is distributed.
+- Preserve the 35-route permission contract, 003 schema, multilingual content/white-label settings and offline cPanel deployment.
+
 ## 0.4.1 — Compact professional UI review
 - Unified 13px regular-weight administration, 12px labels, 32px desktop controls, restrained 18px page titles and a compact, light native sidebar.
 - Compact DataTables toolbar, aligned separate columns, logical RTL responsive control, row details, restrained zebra and header styling.
