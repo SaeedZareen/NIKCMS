@@ -52,3 +52,7 @@ body.public-app {
 .public-app h2{font-size:1.15em;font-weight:500;line-height:1.5}
 .public-app h3{font-size:1.05em;font-weight:500}
 @media(max-width:480px){.req-grid{grid-template-columns:1fr}.login-card,.install-card,.error-card{margin:12px auto}}
+
+/* Closed native Basecoat popovers must leave the focus order immediately,
+   including the short transition between desktop and mobile layouts. */
+.dropdown-menu [data-popover][aria-hidden=true]{visibility:hidden!important;pointer-events:none}
