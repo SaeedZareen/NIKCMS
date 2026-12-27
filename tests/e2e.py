@@ -31,6 +31,7 @@ with tempfile.TemporaryDirectory() as d:
  sess=Path(d)/'sessions';sess.mkdir()
  suffix=secrets.token_hex(4);dbname='cms_test_'+suffix;dbuser='cms_user_'+suffix;dbpw=secrets.token_hex(16)
  badname='cms_nonempty_'+suffix
+ db_account_host='127.0.0.1' if bundled else '%'
  dbsrv=subprocess.Popen([str(R/'sbin/mariadbd'),'--no-defaults','--basedir='+str(R),'--datadir='+str(dbdir),'--socket=','--pid-file='+str(Path(d)/'db.pid'),'--port='+str(dbport),'--bind-address=127.0.0.1','--skip-name-resolve','--innodb-buffer-pool-size=64M','--innodb-use-native-aio=0','--max-connections=30','--log-error='+str(dbdir/'server.log')],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL) if bundled else None
  def sql(statement):
   p=subprocess.run([str(R/'bin/mariadb') if bundled else (shutil.which('mariadb') or shutil.which('mysql') or 'mariadb'),'--no-defaults','--host=127.0.0.1','--port='+str(dbport),'--user=root','--protocol=tcp','-N','-e',statement],env=env,capture_output=True,text=True)
@@ -42,7 +43,7 @@ with tempfile.TemporaryDirectory() as d:
    try: print('DB',sql('SELECT VERSION()').strip());break
    except RuntimeError:time.sleep(.2)
   else:raise RuntimeError('database unavailable')
-  sql(f"CREATE DATABASE {dbname} CHARACTER SET utf8mb4;CREATE DATABASE {badname};CREATE TABLE {badname}.existing(id INT);CREATE USER '{dbuser}'@'127.0.0.1' IDENTIFIED BY '{dbpw}';GRANT ALL ON {dbname}.* TO '{dbuser}'@'127.0.0.1';GRANT ALL ON {badname}.* TO '{dbuser}'@'127.0.0.1';")
+  sql(f"CREATE DATABASE {dbname} CHARACTER SET utf8mb4;CREATE DATABASE {badname};CREATE TABLE {badname}.existing(id INT);CREATE USER '{dbuser}'@'{db_account_host}' IDENTIFIED BY '{dbpw}';GRANT ALL ON {dbname}.* TO '{dbuser}'@'{db_account_host}';GRANT ALL ON {badname}.* TO '{dbuser}'@'{db_account_host}';")
   log=open(artifacts/'php.log','w')
   psrv=subprocess.Popen([str(php),*php_args,'-d','session.save_path='+str(sess),'-S','127.0.0.1:18891','-t',str(work)],stdout=log,stderr=log)
   for _ in range(60):
@@ -427,6 +428,6 @@ with tempfile.TemporaryDirectory() as d:
    print('PASS: real MariaDB setup/empty DB protection, one-time token, login, owner users, settings/white label, draft/version/publish/restore/unpublish, role isolation, CSRF, stale revision, session invalidation, password change, protected files and responsive widths.')
  finally:
   if psrv:psrv.terminate();psrv.wait(timeout=10)
-  try:sql(f"DROP DATABASE IF EXISTS {dbname};DROP DATABASE IF EXISTS {badname};DROP USER IF EXISTS '{dbuser}'@'127.0.0.1';")
+  try:sql(f"DROP DATABASE IF EXISTS {dbname};DROP DATABASE IF EXISTS {badname};DROP USER IF EXISTS '{dbuser}'@'{db_account_host}';")
   except Exception:pass
   if dbsrv:dbsrv.terminate();dbsrv.wait(timeout=10)
