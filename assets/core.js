@@ -78,13 +78,16 @@ document.addEventListener("DOMContentLoaded",()=>{
   const menu=nav.querySelector(".site-desktop-nav>ul"),actions=nav.querySelector(".site-actions");
   if(!wrap||!brand||!menu||!actions)return;
   function adapt(){
-    nav.classList.remove("is-compact");
     const frame=nav.closest(".site-frame");
-    if(frame.clientWidth<1200)return;
+    if(frame.clientWidth<1200){nav.classList.add("is-compact");return;}
     const css=getComputedStyle(wrap),available=wrap.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight);
-    if(brand.getBoundingClientRect().width+menu.scrollWidth+actions.scrollWidth+32>available)nav.classList.add("is-compact");
+    nav.classList.add("is-measuring");
+    const needed=brand.getBoundingClientRect().width+menu.getBoundingClientRect().width+actions.scrollWidth+32;
+    nav.classList.remove("is-measuring");
+    nav.classList.toggle("is-compact",needed>available);
   }
   adapt();
-  if("ResizeObserver" in window)new ResizeObserver(adapt).observe(wrap);else window.addEventListener("resize",adapt);
+  if("ResizeObserver" in window){const observer=new ResizeObserver(adapt);observer.observe(wrap);observer.observe(nav.closest(".site-frame"));}
+  window.addEventListener("resize",adapt);
   document.fonts?.ready.then(adapt);
 });

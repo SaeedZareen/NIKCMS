@@ -88,3 +88,8 @@ html[dir=rtl] .dt-container .dtr-control:before{transform:rotate(90deg)}
  .dt-container table.table td.dt-action-cell .btn{max-width:min(100%,150px);min-width:0;height:auto;white-space:normal;overflow-wrap:anywhere;text-align:center;padding-block:4px}
  .dt-container table.table td.dt-action-cell,.dt-container table.table th.dt-action{max-width:150px;white-space:normal}
 }
+
+/* Keep temporary intrinsic column widths inside the real grid scroll region.
+   Responsive still hides secondary columns and exposes their details. */
+.dt-container .dt-layout-row.dt-layout-table{width:100%;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}
+.dt-container .dt-layout-row.dt-layout-table .dt-layout-cell{max-width:100%;min-width:0}

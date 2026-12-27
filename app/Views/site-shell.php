@@ -46,7 +46,7 @@ $ctaLink=function(string $class='site-accent-btn')use($cta,$ctaUrl,$lpPreview){i
 <div class="topbar-links"><?php foreach($visible($top['links']) as $row)$link($row);$localeMenu('topbar-language');?></div>
 </div></div><?php endif;?>
 <?php if($header['enabled']):?>
-<div class="site-navbar"><div class="site-wrap navbar-inner">
+<div class="site-navbar is-compact"><div class="site-wrap navbar-inner">
 <a class="site-brand" href="<?=e($lpPreview?url('admin/layout/preview',['mode'=>$previewMode??'desktop']):url())?>"><?php if($header['logo']!==''):?><img src="<?=e(url('layout/logo',['id'=>$header['logo']]+($lpPreview?['preview'=>'1']:(!empty($logoPreviewPublished)?['preview'=>'published']:[]))))?>" alt="<?=e($brand)?>"><?php else:?><strong class="font-medium"><?=e($brand)?></strong><?php endif;?></a>
 <button class="btn navbar-toggler" data-variant="ghost" data-size="icon" type="button" data-dialog-open="siteNav" aria-controls="siteNav" aria-label="<?=e(t('باز کردن منو'))?>"><?=ui_icon('menu')?></button>
 <div class="site-mobile-tools"><?php $localeMenu('mobile-language');$actionIcon($search,'search','جستجو');?></div>

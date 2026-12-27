@@ -541,6 +541,9 @@ with tempfile.TemporaryDirectory() as d:
    assert p.locator('#siteNav .site-mobile-list>.site-mobile-link, #siteNav .navbar-nav>.nav-item').count()==12
    for w in [320,390,768,1024,1200,1440,1920]:
     p.set_viewport_size({'width':w,'height':900})
+    if not p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'):
+     p.screenshot(path=str(artifacts/f'fail-long-menu-{w}.png'),full_page=False)
+     print('LONG MENU OVERFLOW',w,p.evaluate("()=>[...document.querySelectorAll('body *')].filter(e=>{let r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility==='visible'&&(r.left < -1 || r.right > innerWidth+1)&&!e.closest('[data-popover][aria-hidden=true]')}).map(e=>[e.tagName,e.className?.baseVal||e.className,e.getBoundingClientRect().left,e.getBoundingClientRect().right]).slice(0,50)"),flush=True)
     assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),('long-menu',w)
    close_mobile_menu();save_layout_fixture(original)
    print('PASS: custom 12-item long-label menu collapses without clipped/wrapped desktop row; original draft restored.')

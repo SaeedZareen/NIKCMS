@@ -149,3 +149,16 @@ html[dir=ltr] .site-main-grid.sidebar-left .site-sidebar{grid-column:1;grid-row:
  .layout-preview-body{padding:12px}
  .layout-preview-body .grid>div{grid-column:span 12}
 }
+
+/* Intrinsic measurement occurs out of flow, including on an already compact
+   header. This prevents a long translated menu ever expanding the document. */
+.site-navbar.is-measuring .site-desktop-nav,.site-navbar.is-measuring .site-actions{display:flex!important;position:fixed;inset:0 auto auto 0;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none}
+.site-navbar.is-measuring .site-desktop-nav>ul{flex:none}
+.site-navbar.is-measuring .site-actions>*{flex:none}
+.site-navbar:not(.is-measuring) .site-desktop-nav:not(:has([data-popover][aria-hidden=false])){overflow:clip;overflow-clip-margin:4px}
+.site-navbar.is-compact .navbar-inner{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+@container(max-width:1199px){.navbar-inner{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}}
+.site-mobile-nav>div{max-width:100vw;min-width:0;overflow-x:hidden}
+.site-mobile-list{min-width:0;max-width:100%}
+.site-mobile-list .btn{min-width:0;max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.5;text-align:start;padding-block:6px}
+.site-mobile-list .btn svg{flex-shrink:0}
