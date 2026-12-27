@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 — cPanel deployment and responsive corrections
+- Runtime files use a new content-addressed directory, with all relative dependencies retained. The installer refuses partial asset packages rather than mixing old and new UI files.
+- Package entries carry a release-specific timestamp; acceptance tests exercise the extracted FULL and UPDATE archives, not just the repository checkout.
+- Contain DataTables and translated navigation on narrow and resized viewports; preserve the Basecoat Mira design.
+
 ## 0.5.0 — Basecoat only
 - Complete replacement of the prior frontend framework with native Basecoat UI 1.5.2, Mira style pack, local Tailwind compilation and real Lucide SVGs. No previous framework CSS, JavaScript, or icon font is loaded or packaged.
 - Real Basecoat sidebar, tabs, dropdowns, navigation menu, native dialogs/sheets, form controls, cards, badges and table surfaces. DataTables remains solely the data engine; its visible controls are Basecoat and no Bootstrap adapter is distributed.

@@ -76,6 +76,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y mariadb-client
       - run: npm ci --ignore-scripts
       - run: python scripts/vendor.py
+      - run: python scripts/package.py
       - run: pip install -r tests/requirements.txt
       - run: python -m playwright install --with-deps chromium
       - run: python -u tests/e2e.py

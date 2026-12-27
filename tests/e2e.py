@@ -1,5 +1,6 @@
 import os,subprocess,tempfile,time,shutil,hashlib,secrets,re,json,base64
 from pathlib import Path
+from zipfile import ZipFile
 import httpx
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
@@ -22,7 +23,20 @@ baseline=Path(os.environ['NIKCMS_BASELINE_DIR']).resolve() if os.environ.get('NI
 expected_version=(root/'VERSION').read_text().strip()
 artifacts=Path(os.environ.get('NIKCMS_TEST_ARTIFACTS','test-results')).resolve();artifacts.mkdir(parents=True,exist_ok=True)
 with tempfile.TemporaryDirectory() as d:
- work=Path(d)/'app';shutil.copytree(baseline or root,work,ignore=shutil.ignore_patterns('tests','node_modules','.git','.github','dist','test-results','scripts','__pycache__'))
+ work=Path(d)/'app'
+ full_zip=root/'dist'/f'NIKCMS-v{expected_version}-cPanel.zip'
+ update_zip=root/'dist'/f'NIKCMS-v{expected_version}-UPDATE.zip'
+ assert full_zip.is_file() and update_zip.is_file(),'Build both cPanel packages before acceptance'
+ if baseline:
+  shutil.copytree(baseline,work,ignore=shutil.ignore_patterns('tests','node_modules','.git','.github','dist','test-results','scripts','__pycache__'))
+ else:
+  work.mkdir()
+  with ZipFile(full_zip) as archive:archive.extractall(work)
+  # A previous asset at the old URL is intentionally incompatible. A fresh
+  # browser and a cached browser must use the immutable release path instead.
+  (work/'assets/core.css').write_text('body{background:magenta!important}')
+  (work/'assets/tables.js').write_text('throw new Error("STALE UI LOADED")')
+
  token='test-only-'+secrets.token_urlsafe(16)
  if (work/'app/setup-token.php').exists():
   (work/'app/setup-token.php').write_text("<?php if(!defined('CORE_BOOT')){http_response_code(404);exit;} return '"+hashlib.sha256(token.encode()).hexdigest()+"';")
@@ -52,6 +66,13 @@ with tempfile.TemporaryDirectory() as d:
    except httpx.ConnectError:pass
    time.sleep(.15)
   else:raise RuntimeError('web server unavailable')
+  if not baseline:
+   admin_file=next((work/'assets/releases').glob('*/admin.css'))
+   held=admin_file.with_suffix('.hold');admin_file.rename(held)
+   try:
+    rr=httpx.get(url+'/index.php?r=install',trust_env=False)
+    assert rr.status_code==503 and 'بسته کامل رابط کاربری' in rr.text
+   finally:held.rename(admin_file)
   def csrf(r):
    return re.search(r'name="_csrf" value="([a-f0-9]+)"',r.text).group(1)
   setup={'site_name':'نیکسا پینت تست','display_name':'مدیر آزمون','username':'owner','email':'owner@example.test','password':'Owner-test-1234','password_confirm':'Owner-test-1234','db_host':'127.0.0.1','db_port':str(dbport),'db_name':dbname,'db_user':dbuser,'db_password':dbpw,'setup_code':token}
@@ -79,7 +100,8 @@ with tempfile.TemporaryDirectory() as d:
     except Exception:route.abort()
    ctx.route('https://cdn.jsdelivr.net/**',(lambda route:route.abort()) if os.environ.get('NO_CDN') else cdn)
    p=ctx.new_page();err=[];p.on('pageerror',lambda e:err.append(str(e)))
-   external=[]
+   external=[];bad_assets=[]
+   p.on('response',lambda r:bad_assets.append((r.url,r.status)) if '/assets/releases/' in r.url and r.status>=400 else None)
    if not baseline:
     def offline_route(route):
      uri=route.request.url
@@ -95,6 +117,16 @@ with tempfile.TemporaryDirectory() as d:
    assert (work/'storage/config.php').exists()
    if not (work/'app/setup-token.php').exists():assert not (work/'storage/setup-key.php').exists()
    def nav(route):p.goto(url+'/index.php?r='+route)
+   def deployed_ui():
+    expected_prefix='/assets/releases/'+expected_version+'-'
+    urls=p.evaluate("()=>[...document.querySelectorAll('link[rel=stylesheet],script[src]')].map(e=>new URL(e.href||e.src).pathname)")
+    assert urls and all(expected_prefix in u for u in urls),urls
+    assert p.evaluate("()=>getComputedStyle(document.querySelector('.admin-topbar')).display==='flex'")
+    assert p.evaluate("()=>getComputedStyle(document.querySelector('.admin-main')).minWidth==='0px'")
+    assert p.evaluate("()=>getComputedStyle(document.body).backgroundColor!=='rgb(255, 0, 255)'")
+    assert not bad_assets,bad_assets
+   if not baseline:deployed_ui()
+
    def bc():return p.locator('html').get_attribute('data-core-version')==expected_version
    def tab_panel(id):
     return p.locator('#'+id+'.tab-panel:not([hidden]), #'+id+'.show.active, #'+id+'.tab-pane.active')
@@ -421,11 +453,12 @@ with tempfile.TemporaryDirectory() as d:
    if baseline:
     tables=['cms_users','cms_settings','cms_entries','cms_revisions','cms_layout_state','cms_layout_revisions','cms_page_locales','cms_page_locale_revisions','cms_layout_locale_state','cms_layout_locale_revisions','cms_migrations']
     snapshots={t:sql(f'SELECT * FROM {dbname}.{t}') for t in tables};cfg=(work/'storage/config.php').read_bytes()
-    for part in ['app','assets','docs']:
-     shutil.copytree(root/part,work/part,dirs_exist_ok=True,ignore=shutil.ignore_patterns('setup-token.php'))
-    shutil.copy2(root/'index.php',work/'index.php');shutil.copy2(root/'VERSION',work/'VERSION');psrv.terminate();psrv.wait(timeout=10)
+    # The actual UPDATE archive is overlaid, without deleting the old assets
+    # or changing storage. This matches cPanel File Manager extraction.
+    with ZipFile(update_zip) as archive:archive.extractall(work)
+    psrv.terminate();psrv.wait(timeout=10)
     psrv=subprocess.Popen([str(php),*php_args,'-d','session.save_path='+str(sess),'-S','127.0.0.1:18891','-t',str(work)],stdout=log,stderr=log);time.sleep(.5)
-    nav('admin');assert p.locator('html').get_attribute('data-core-version')==expected_version
+    nav('admin');assert p.locator('html').get_attribute('data-core-version')==expected_version;deployed_ui()
     assert all(v==sql(f'SELECT * FROM {dbname}.{t}') for t,v in snapshots.items()),'upgrade changed persisted records'
     assert (work/'storage/config.php').read_bytes()==cfg
     print('PASS: actual baseline -> current overlay, persisted accounts/settings/layout/revisions unchanged, no schema migration.')
@@ -630,6 +663,8 @@ with tempfile.TemporaryDirectory() as d:
 
 
    assert not external,external
+   assert not bad_assets,bad_assets
+   print('PASS: packaged immutable assets, no stale unversioned CSS or JavaScript, and no asset HTTP failures.')
    print('PASS: all runtime assets loaded locally; no external HTTP requests.')
    browser.close()
    print('PASS: real MariaDB setup/empty DB protection, one-time token, login, owner users, settings/white label, draft/version/publish/restore/unpublish, role isolation, CSRF, stale revision, session invalidation, password change, protected files and responsive widths.')

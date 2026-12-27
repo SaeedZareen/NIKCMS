@@ -11,7 +11,7 @@ function url(string $route='',array $params=[]):string{
     if(!isset($params['lang'])&&class_exists('Core\Core\Locale')&&Core\Core\Locale::content()!==Core\Core\Locale::default())$params['lang']=Core\Core\Locale::content();
     return $p.($route!==''||$params?'?'.http_build_query(['r'=>$route]+$params,'','&',PHP_QUERY_RFC3986):'');
 }
-function asset(string $path):string{return base_path().'/assets/'.$path.'?v='.CORE_VERSION;}
+function asset(string $path):string{return base_path().'/assets/releases/'.CORE_ASSET_RELEASE.'/'.$path;}
 function redirect(string $route,array $params=[]):never{header('Location: '.url($route,$params),true,303);exit;}
 function csrf():string{if(empty($_SESSION['_csrf']))$_SESSION['_csrf']=bin2hex(random_bytes(32));return $_SESSION['_csrf'];}
 function csrf_field():string{return '<input type="hidden" name="_csrf" value="'.e(csrf()).'">';}

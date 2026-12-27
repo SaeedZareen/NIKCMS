@@ -2,7 +2,7 @@
 
 A lightweight, modular white-label CMS for multilingual websites on shared hosting. PHP 8.2+, PDO MySQL/MariaDB, Basecoat UI 1.5.2 (Mira) RTL/LTR, JavaScript. No Composer, npm, or SSH needed on the deployment server.
 
-**Status:** development foundation 0.5.0; the core is available, not a fully implemented product website.
+**Status:** development foundation 0.5.1; the core is available, not a fully implemented product website.
 
 ## Features
 - Owner/account roles, session authorization, audit and installation.
@@ -27,7 +27,7 @@ A lightweight, modular white-label CMS for multilingual websites on shared hosti
 4. Open `index.php?r=install`, enter the setup key, database details and a separate owner password. The installer uses a dedicated empty database and removes the setup key after successful setup.
 5. Sign in at `index.php?r=admin`. Public status is initially private.
 
-**Update:** back up site files and database, extract the UPDATE package, preserve `storage/`, document-root `.htaccess`, and the configured credentials. Never install again over existing data. The 003 schema remains unchanged, including updates from 0.4.0 and 0.4.1. Remove only the obsolete generated `assets/vendor/ui/` folder after the backup, before extracting the 0.5.0 UPDATE; do not remove `assets/vendor/fonts/` or `storage/`.
+**Update:** back up site files and database, extract the UPDATE package, preserve `storage/`, document-root `.htaccess`, and the configured credentials. Never install again over existing data. The 003 schema remains unchanged, including updates from 0.4.0 and 0.4.1. The complete package uses a new content-addressed physical path under `assets/releases/` for all runtime CSS, JS, icons and fonts. Do not remove any existing files before extracting; older assets are no longer referenced. Preserve `storage/`.
 
 ## Development
 - Run `npm ci --ignore-scripts` and `python scripts/vendor.py` to compile the sole Basecoat Mira stylesheet with local Tailwind CLI, and recreate pinned UI assets locally; use the complete cPanel package from CI, not a raw repository archive, for deployment. No build tool or internet connection is required by the deployed application.

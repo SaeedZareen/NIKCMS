@@ -5,6 +5,8 @@ from xml.etree import ElementTree as ET
 ROOT=Path(__file__).resolve().parents[1]
 NM=ROOT/'node_modules'
 DEST=ROOT/'assets/vendor/ui'
+RELEASES=ROOT/'assets/releases'
+if RELEASES.exists():shutil.rmtree(RELEASES)
 if DEST.exists():shutil.rmtree(DEST)
 DEST.mkdir(parents=True)
 manifest={}
@@ -74,3 +76,19 @@ for lc in ('fa','ar','ru','en-GB'):
 license('datatables.net-plugins')
 (DEST/'manifest.json').write_text(json.dumps(manifest,indent=2,sort_keys=True)+'\n')
 print(f'Vendored {len(manifest)} local assets ({sum((DEST/p).stat().st_size for p in manifest)/1024:.0f} KiB).')
+
+# Content-addressed physical directory: even host caches which ignore query
+# strings cannot mix an earlier CSS/JS build with today's PHP templates.
+assets=ROOT/'assets'
+runtime=sorted(p for p in assets.rglob('*') if p.is_file() and RELEASES not in p.parents)
+digest=hashlib.sha256()
+for p in runtime:
+    digest.update(p.relative_to(assets).as_posix().encode());digest.update(b'\0')
+    digest.update(hashlib.sha256(p.read_bytes()).digest())
+version=(ROOT/'VERSION').read_text().strip()
+release=version+'-'+digest.hexdigest()[:16]
+release_root=RELEASES/release
+for p in runtime:
+    q=release_root/p.relative_to(assets);q.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(p,q)
+(ROOT/'app/asset-release.php').write_text("<?php if(!defined('CORE_BOOT')){http_response_code(404);exit;} return '"+release+"';\n")
+print('Physical runtime release:',release)
