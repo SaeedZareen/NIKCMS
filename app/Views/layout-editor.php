@@ -1,9 +1,7 @@
 <?php if(!defined('CORE_BOOT')){http_response_code(404);exit;}
 $rev=(int)$state['current_revision'];$pub=$state['published_revision']===null?null:(int)$state['published_revision'];
 $data=$attempt??$state['payload'];$canEdit=$auth->can('layout.edit');$canPublish=$auth->can('layout.publish');
-$toggle=function($path,$label){echo '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="'.e(str_replace('.','-',$path)).'" data-bind="'.e($path).'"><label class="form-check-label" for="'.e(str_replace('.','-',$path)).'">'.e($label).'</label></div>';};
-$field=function($path,$label,$type='text',$help=''){ $id=str_replace('.','-',$path);echo '<div><label class="form-label" for="'.e($id).'">'.e($label).'</label>';if($type==='textarea')echo '<textarea class="form-control" rows="3" id="'.e($id).'" data-bind="'.e($path).'"></textarea>';else echo '<input type="'.e($type).'" class="form-control" id="'.e($id).'" data-bind="'.e($path).'">';if($help!=='')echo '<div class="form-text">'.e($help).'</div>';echo '</div>';};
-$links=function($path,$title,$limit,$nested=false){echo '<div class="link-section" data-list="'.e($path).'" data-limit="'.e($limit).'" data-nested="'.($nested?'1':'0').'"><div class="section-head"><h3>'.e($title).'</h3><button type="button" class="btn btn-outline-primary btn-sm add-link"><i aria-hidden="true" class="bi bi-plus-lg"></i> '.e(t('افزودن پیوند')).'</button></div><div class="link-list"></div><p class="form-text mb-0">'.e(t('پیوند بدون مقصد فقط در پیش نمایش نمایش داده می شود.')).'</p></div>';};
+$toggle=\Core\Ui\LayoutFields::toggle(...);$field=\Core\Ui\LayoutFields::field(...);$links=\Core\Ui\LayoutFields::links(...);
 ?>
 <div class="layout-status panel mb-3"><div class="d-flex flex-wrap gap-3 align-items-center justify-content-between"><div><div class="kicker"><?=e(t('چیدمان و منوها'))?></div><h2 class="mb-1"><?=e(t('قالب مشترک سایت'))?></h2><p class="text-secondary mb-0"><?=e(t('چیدمان سراسری با انتشار مستقل از محتوای صفحات.'))?></p></div><div class="d-flex flex-wrap gap-2"><span class="badge text-bg-light border"><?=e(t('پیش نویس'))?> <?=e($rev)?></span><span class="badge <?=$pub===null?'text-bg-secondary':'text-bg-success'?>"><?=$pub===null?t('منتشر نشده'):e(t('منتشر شده: ')).e($pub)?></span></div></div></div>
 <?php if(!empty($formError)):?><div class="alert alert-danger" role="alert"><?=e(t($formError))?><?php if($expected!==null&&$expected!==$rev):?> <?=e(t('برای جلوگیری از بازنویسی، صفحه را تازه کنید.'))?><?php endif;?> <?=e(t('در صورت انتخاب قبلی فایل لوگو، دوباره آن را انتخاب کنید.'))?></div><?php endif;?>
@@ -14,9 +12,13 @@ $links=function($path,$title,$limit,$nested=false){echo '<div class="link-sectio
 <form action="<?=e(url('admin/layout/save'))?>" method="post" enctype="multipart/form-data" id="layout-form" data-draft-form data-invalid="<?=!empty($formError)?'true':'false'?>">
 <?=csrf_field()?><input type="hidden" name="revision" value="<?=e($expected??$rev)?>"><input type="hidden" name="payload" id="layout-payload">
 <section class="panel layout-editor-panel">
-<div class="layout-tabbar"><ul class="nav nav-tabs" id="layout-tabs" role="tablist">
-<?php foreach(['header'=>['layout-sidebar-inset',t('هدر و منو')],'topbar'=>['window',t('نوار بالا')],'footer'=>['layout-text-window-reverse',t('فوتر')],'sidebar'=>['layout-sidebar',t('سایدبار')],'main'=>['arrows-fullscreen',t('ساختار صفحه')]] as $key=>[$icon,$label]):?>
-<li class="nav-item" role="presentation"><button class="nav-link <?=$key==='header'?'active':''?>" id="tab-<?=e($key)?>" data-bs-toggle="tab" data-bs-target="#pane-<?=e($key)?>" type="button" role="tab" aria-controls="pane-<?=e($key)?>" aria-selected="<?=$key==='header'?'true':'false'?>"><i aria-hidden="true" class="bi bi-<?=e($icon)?>"></i> <?=e($label)?></button></li><?php endforeach;?></ul></div>
+<div class="layout-tabbar"><?=\Core\Ui\Tabs::render([
+    ['id'=>'tab-header','pane'=>'pane-header','icon'=>'layout-sidebar-inset','label'=>t('هدر و منو')],
+    ['id'=>'tab-topbar','pane'=>'pane-topbar','icon'=>'window','label'=>t('نوار بالا')],
+    ['id'=>'tab-footer','pane'=>'pane-footer','icon'=>'layout-text-window-reverse','label'=>t('فوتر')],
+    ['id'=>'tab-sidebar','pane'=>'pane-sidebar','icon'=>'layout-sidebar','label'=>t('سایدبار')],
+    ['id'=>'tab-main','pane'=>'pane-main','icon'=>'arrows-fullscreen','label'=>t('ساختار صفحه')]
+], 'tab-header', '', 'layout-tabs')?></div>
 <fieldset id="layout-fields" <?=!$canEdit?'disabled':''?>>
 <div class="tab-content">
 <div class="tab-pane fade show active" id="pane-header" role="tabpanel" aria-labelledby="tab-header" tabindex="0">

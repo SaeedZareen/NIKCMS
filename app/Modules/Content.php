@@ -3,7 +3,7 @@ namespace Core\Modules;
 if(!defined('CORE_BOOT')){http_response_code(404);exit;}
 use PDO;
 use Core\Core\{Auth,Audit,ContentStore,PageStore,Locale,HttpError,Router,Settings,View,LayoutStore};
-final class Content {
+final class Content implements Module {
     private PageStore $store;private LayoutStore $layout;
     public function __construct(PDO $db,private Settings $settings,private Auth $auth,Audit $audit){$this->store=new PageStore($db,$audit);$this->layout=new LayoutStore($db,$audit);}
     private function admin(string $template,array $data=[],string $title=''):void{View::show($template,$data,$title,$this->settings,$this->auth,true);}
@@ -22,20 +22,20 @@ final class Content {
         $r->add('GET','admin/pages/preview',function(){$entry=$this->store->get(qparam('id'));View::show('public-page',['entry'=>$entry,'preview'=>true,'logoPreviewPublished'=>true,'siteLayout'=>$this->layout->published(),'layoutTargets'=>$this->layout->publicTargets(),'layoutPage'=>true],Locale::forContent('پیش نمایش: ').$entry['title'],$this->settings,$this->auth,false,true);},'content.view');
     }
     private function save():void{
-        $id=param('id');$target=$id!==''?'admin/pages/edit':'admin/pages/new';$params=$id!==''?['id'=>$id]:[];
-        try{[$title,$payload]=ContentStore::formPayload();$id=$this->store->save($id!==''?$id:null,(int)param('revision','0'),$title,$payload,$this->actor());flash('پیش نویس ذخیره شد.');redirect('admin/pages/edit',['id'=>$id]);}
+        $id=param('id');$revision=0;$target=$id!==''?'admin/pages/edit':'admin/pages/new';$params=$id!==''?['id'=>$id]:[];
+        try{$revision=\Core\Http\Input::revision('revision','0');[$title,$payload]=ContentStore::formPayload();$id=$this->store->save($id!==''?$id:null,$revision,$title,$payload,$this->actor());flash('پیش نویس ذخیره شد.');redirect('admin/pages/edit',['id'=>$id]);}
         catch(HttpError $e){
             // Preserve submitted inputs on validation errors, do not discard work.
             $entry=$id!==''&&valid_uuid($id)?$this->store->translationDraft($id):null;
             $attempt=['title'=>param('title'),'slug'=>param('slug'),'body'=>param('body'),'seo_title'=>param('seo_title'),'seo_description'=>param('seo_description')];
-            http_response_code($e->status);$this->admin('page-edit',['entry'=>$entry,'history'=>$entry?$this->store->history($id):[],'variants'=>$entry?$this->store->variants($id):[],'attempt'=>$attempt,'expected'=>(int)param('revision','0'),'formError'=>$e->getMessage()],'ویرایش صفحه');
+            http_response_code($e->status);$this->admin('page-edit',['entry'=>$entry,'history'=>$entry?$this->store->history($id):[],'variants'=>$entry?$this->store->variants($id):[],'attempt'=>$attempt,'expected'=>$revision,'formError'=>$e->getMessage()],'ویرایش صفحه');
         }
     }
     private function publish(bool $on):void{
-        $id=param('id');try{$this->store->publish($id,(int)param('revision'),$this->actor(),$on);flash($on?'صفحه منتشر شد.':'انتشار صفحه لغو شد.');}catch(HttpError $e){flash($e->getMessage(),'danger');}redirect('admin/pages/edit',['id'=>$id]);
+        $id=param('id');try{$this->store->publish($id,\Core\Http\Input::revision(),$this->actor(),$on);flash($on?'صفحه منتشر شد.':'انتشار صفحه لغو شد.');}catch(HttpError $e){flash($e->getMessage(),'danger');}redirect('admin/pages/edit',['id'=>$id]);
     }
     private function restore():void{
-        $id=param('id');try{$this->store->restore($id,(int)param('revision'),(int)param('from'),$this->actor());flash('نسخه قبلی به عنوان پیش نویس جدید بازیابی شد.');}catch(HttpError $e){flash($e->getMessage(),'danger');}redirect('admin/pages/edit',['id'=>$id]);
+        $id=param('id');try{$this->store->restore($id,\Core\Http\Input::revision(),\Core\Http\Input::revision('from'),$this->actor());flash('نسخه قبلی به عنوان پیش نویس جدید بازیابی شد.');}catch(HttpError $e){flash($e->getMessage(),'danger');}redirect('admin/pages/edit',['id'=>$id]);
     }
     private function home():void{
         $online=$this->settings->get('public_status')==='public';

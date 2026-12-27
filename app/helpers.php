@@ -20,8 +20,8 @@ function csrf_verify():void{
 }
 function flash(string $text,string $type='success'):void{$_SESSION['_flash']=['text'=>t($text),'type'=>$type];}
 function pull_flash():?array{$f=$_SESSION['_flash']??null;unset($_SESSION['_flash']);return $f;}
-function param(string $key,string $default=''):string{$v=$_POST[$key]??$default;if(!is_string($v))throw new Core\Core\HttpError(400,'ورودی نامعتبر است.');return $v;}
-function qparam(string $key,string $default=''):string{$v=$_GET[$key]??$default;if(!is_string($v))throw new Core\Core\HttpError(400,'ورودی نامعتبر است.');return $v;}
+function param(string $key,string $default=''):string{return Core\Http\Input::post($key,$default);}
+function qparam(string $key,string $default=''):string{return Core\Http\Input::query($key,$default);}
 function normalize(string $v):string{return trim(strtr($v,array_combine(preg_split('//u','۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',-1,PREG_SPLIT_NO_EMPTY),str_split('01234567890123456789'))+["\u{200C}"=>' ',"\u{0647}\u{0654}"=>'ه',"\u{06C0}"=>'ه']));}
 function validate_text(string $v,int $min,int $max,string $label):string{$v=normalize($v);if(!mb_check_encoding($v,'UTF-8')||mb_strlen($v)<$min||mb_strlen($v)>$max)throw new Core\Core\HttpError(422,t('مقدار {field} معتبر نیست.',['{field}'=>t($label)]));return $v;}
 function validate_password(string $v):string{if(strlen($v)<12||strlen($v)>72||str_contains($v,"\0"))throw new Core\Core\HttpError(422,'رمز عبور باید 12 تا 72 بایت باشد.');return $v;}

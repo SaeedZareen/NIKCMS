@@ -5,10 +5,12 @@ import hashlib, re
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "dist"
 OUT.mkdir(exist_ok=True)
-VERSION = re.search(r"define\('CORE_VERSION','([^']+)'\)", (ROOT/"index.php").read_text()).group(1)
-allowed = [ROOT / "index.php", ROOT / "README.md"]
+VERSION = (ROOT / 'VERSION').read_text().strip()
+assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', VERSION)
+allowed = [ROOT / "index.php", ROOT / "README.md", ROOT / "VERSION"]
 for folder in ("app", "assets", "docs"):
     allowed.extend(p for p in (ROOT / folder).rglob("*") if p.is_file())
+hashes=[]
 for update in (False, True):
     files = allowed.copy()
     if not update:
@@ -27,4 +29,7 @@ for update in (False, True):
         assert a.testzip() is None
         assert ("storage/index.php" in a.namelist()) == (not update)
         assert not any(n.startswith("storage/") for n in a.namelist()) if update else True
-    print(hashlib.sha256(path.read_bytes()).hexdigest(), path.name)
+    digest=hashlib.sha256(path.read_bytes()).hexdigest()
+    hashes.append(f"{digest}  {path.name}")
+    print(digest,path.name)
+(OUT / "SHA256SUMS").write_text("\n".join(hashes)+"\n")

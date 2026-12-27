@@ -2,7 +2,7 @@
 
 A lightweight, modular white-label CMS for multilingual websites on shared hosting. PHP 8.2+, PDO MySQL/MariaDB, Bootstrap 5 RTL/LTR, JavaScript. No Composer, npm, or SSH needed on the deployment server.
 
-**Status:** development baseline 0.3.1; the core is available, not a fully implemented product website.
+**Status:** development foundation 0.4.0; the core is available, not a fully implemented product website.
 
 ## Features
 - Owner/account roles, session authorization, audit and installation.

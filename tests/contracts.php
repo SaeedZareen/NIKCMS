@@ -1,0 +1,71 @@
+<?php
+declare(strict_types=1);
+define('CORE_BOOT',true);
+define('CORE_ROOT',dirname(__DIR__));
+define('CORE_VERSION',trim(file_get_contents(CORE_ROOT.'/VERSION')));
+require CORE_ROOT.'/app/bootstrap.php';
+use Core\Http\{Input, Request};
+use Core\Core\{HttpError, Router, Theme, Locale};
+use Core\Ui\Tabs;
+function expect(bool $condition,string $message):void{
+    if(!$condition)throw new RuntimeException($message);
+}
+function fails(callable $fn,int $status):void{
+    try{$fn();}catch(HttpError $e){expect($e->status===$status,'Unexpected status');return;}
+    throw new RuntimeException('Unexpected acceptance');
+}
+expect(Input::revisionValue('0')===0&&Input::revisionValue('123')===123,'Revision parsing');
+foreach(['','-1','1x','1.2','001','1000000000'] as $x)fails(fn()=>Input::revisionValue($x),422);
+fails(fn()=>Input::text(['title'=>['invalid']],'title'),400);
+fails(fn()=>Input::boolean('not-bool'),422);
+expect(!Input::boolean('0')&&Input::boolean('1'),'Boolean contract');
+expect(Request::normalizeRoute('/admin/pages/')==='admin/pages','Route normalization');
+fails(fn()=>Request::normalizeRoute('../secret'),404);
+$r=new Router();$called=false;
+$r->add('GET','page',function()use(&$called){$called=true;});
+$r->add('POST','admin/pages/save',fn()=>null,'content.edit');
+expect($r->manifest()===['GET page'=>null,'POST admin/pages/save'=>'content.edit'],'Permission manifest');
+$r->run('GET','page/paint',null);expect($called&&$_GET['slug']==='paint','Pretty route');
+fails(fn()=> $r->run('GET','admin/pages/save',null),405);
+try{$r->add('GET','page',fn()=>null);throw new RuntimeException('duplicate accepted');}catch(LogicException){}
+try{$r->add('GET','invalid',fn()=>null,'typo.permission');throw new RuntimeException('permission accepted');}catch(LogicException){}
+$tabs=Tabs::render([['id'=>'tab-a','pane'=>'pane-a','icon'=>'grid','label'=>'<script>']], 'tab-a');
+expect(str_contains($tabs,'&lt;script&gt;')&&!str_contains($tabs,'<script>')&&str_contains($tabs,'aria-selected="true"'),'Safe Bootstrap tab');
+expect(Theme::ratio('#FFFFFF','#000000')===21.0,'WCAG ratio');
+expect(Theme::fg('#C9A227')==='#000000','Gold foreground');
+expect(count(Locale::languages())===4,'Locale registry');
+foreach([Core\Modules\Content::class,Core\Modules\Layout::class,Core\Modules\Admin\AuthModule::class,Core\Modules\Admin\DashboardModule::class,Core\Modules\Admin\SettingsModule::class,Core\Modules\Admin\AccountsModule::class] as $module)expect(is_subclass_of($module,Core\Modules\Module::class),'Module contract: '.$module);
+echo "PASS: input, route, permission manifest, UI escaping, theme contrast, locale registry contracts.\n";
+
+// Register the actual module graph without opening a DB. The module constructors
+// must remain side-effect-free; database reads happen in route handlers only.
+if(class_exists(PDO::class)) {
+    $stub=new class extends PDO { public function __construct(){} };
+    $settings=(new ReflectionClass(Core\Core\Settings::class))->newInstanceWithoutConstructor();
+    $auth=(new ReflectionClass(Core\Core\Auth::class))->newInstanceWithoutConstructor();
+    $audit=(new ReflectionClass(Core\Core\Audit::class))->newInstanceWithoutConstructor();
+    $context=new Core\Application\Context($stub,$settings,$auth,$audit,'fixture');
+    $router=new Router();
+    Core\Core\Registry::register($router,$context);
+    $expected=[
+        'GET login'=>null,'POST login'=>null,'POST logout'=>'profile.manage',
+        'GET admin/profile'=>'profile.manage','POST admin/profile'=>'profile.manage',
+        'GET admin'=>'dashboard.view','GET admin/audit'=>'audit.view','GET admin/system'=>'system.view',
+        'GET admin/settings'=>'settings.view','POST admin/settings'=>'settings.manage',
+        'GET admin/theme'=>'settings.view','POST admin/theme'=>'settings.manage',
+        'GET admin/languages'=>'settings.view','POST admin/languages'=>'settings.manage',
+        'GET admin/users'=>'users.view','POST admin/users/create'=>'users.manage','POST admin/users/update'=>'users.manage',
+        'GET '=>null,'GET page'=>null,'GET admin/pages'=>'content.view','GET admin/pages/new'=>'content.edit',
+        'GET admin/pages/edit'=>'content.view','GET admin/pages/translate'=>'content.edit','POST admin/pages/save'=>'content.edit',
+        'POST admin/pages/publish'=>'content.publish','POST admin/pages/unpublish'=>'content.publish','POST admin/pages/restore'=>'content.edit',
+        'GET admin/pages/preview'=>'content.view',
+        'GET admin/layout'=>'layout.view','POST admin/layout/save'=>'layout.edit','POST admin/layout/publish'=>'layout.publish',
+        'POST admin/layout/unpublish'=>'layout.publish','POST admin/layout/restore'=>'layout.edit','GET admin/layout/preview'=>'layout.view',
+        'GET layout/logo'=>null,
+    ];
+    $actual=$router->manifest();ksort($actual);ksort($expected);
+    expect($actual===$expected,'Route/permission manifest changed without an explicit contract update');
+    echo "PASS: actual module graph registers ".count($actual)." routes, preserving the authorization contract.\n";
+} else {
+    throw new RuntimeException('PDO must be loaded for module contract test');
+}

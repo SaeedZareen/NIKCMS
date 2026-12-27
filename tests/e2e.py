@@ -19,7 +19,7 @@ print(subprocess.check_output([str(php),'-v'],text=True).splitlines()[0])
 chrome=(repo/'niksa-test-runtime/chrome/runtime/usr/lib/chromium/chromium-headless-shell').resolve() if bundled else None
 url='http://127.0.0.1:18891';dbport=18890 if bundled else int(os.environ.get('NIKCMS_TEST_DB_PORT','3306'))
 baseline=Path(os.environ['NIKCMS_BASELINE_DIR']).resolve() if os.environ.get('NIKCMS_BASELINE_DIR') else (repo/'corecms-v0.3' if os.environ.get('REF_UPGRADE') else None)
-expected_version=re.search(r"define\('CORE_VERSION','([^']+)'\)",(root/'index.php').read_text()).group(1)
+expected_version=(root/'VERSION').read_text().strip()
 artifacts=Path(os.environ.get('NIKCMS_TEST_ARTIFACTS','test-results')).resolve();artifacts.mkdir(parents=True,exist_ok=True)
 with tempfile.TemporaryDirectory() as d:
  work=Path(d)/'app';shutil.copytree(baseline or root,work,ignore=shutil.ignore_patterns('tests','node_modules','.git','.github','dist','test-results','scripts','__pycache__'))
@@ -146,6 +146,13 @@ with tempfile.TemporaryDirectory() as d:
    for cookie in ctx.cookies():owner_http.cookies.set(cookie['name'],cookie['value'])
    assert owner_http.post('/index.php?r=admin/pages/publish',data={'_csrf':'wrong','id':entry_id,'revision':'3'}).status_code==403
    # Stale revision cannot overwrite draft, typed HTML is escaped.
+   if expected_version.startswith('0.4.') and not baseline:
+    before=sql(f'SELECT current_revision FROM {dbname}.cms_entries WHERE id="{entry_id}"')
+    malformed=owner_http.post('/index.php?r=admin/pages/save',data={'_csrf':owner_csrf,'id':entry_id,'revision':'1x','title':'invalid','slug':'core-test','body':'wrong','seo_title':'','seo_description':''})
+    # On a legacy baseline, the stricter boundary is exercised after the overlay in a fresh run.
+    if not baseline:
+     assert malformed.status_code==422,(malformed.status_code,malformed.text[:150])
+     assert before==sql(f'SELECT current_revision FROM {dbname}.cms_entries WHERE id="{entry_id}"')
    r=owner_http.post('/index.php?r=admin/pages/save',data={'_csrf':owner_csrf,'id':entry_id,'revision':'1','title':'stale','slug':'core-test','body':'wrong','seo_title':'','seo_description':''})
    assert r.status_code==409,r.text[:200]
    r=owner_http.post('/index.php?r=admin/pages/save',data={'_csrf':owner_csrf,'id':'','revision':'0','title':'duplicate','slug':'core-test','body':'wrong','seo_title':'','seo_description':''})
@@ -278,7 +285,7 @@ with tempfile.TemporaryDirectory() as d:
     snapshots={t:sql(f'SELECT * FROM {dbname}.{t}') for t in tables};cfg=(work/'storage/config.php').read_bytes()
     for part in ['app','assets','docs']:
      shutil.copytree(root/part,work/part,dirs_exist_ok=True,ignore=shutil.ignore_patterns('setup-token.php'))
-    shutil.copy2(root/'index.php',work/'index.php');psrv.terminate();psrv.wait(timeout=10)
+    shutil.copy2(root/'index.php',work/'index.php');shutil.copy2(root/'VERSION',work/'VERSION');psrv.terminate();psrv.wait(timeout=10)
     psrv=subprocess.Popen([str(php),*php_args,'-d','session.save_path='+str(sess),'-S','127.0.0.1:18891','-t',str(work)],stdout=log,stderr=log);time.sleep(.5)
     nav('admin');assert p.locator('html').get_attribute('data-core-version')==expected_version
     assert all(v==sql(f'SELECT * FROM {dbname}.{t}') for t,v in snapshots.items()),'upgrade changed persisted records'

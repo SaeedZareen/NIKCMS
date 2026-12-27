@@ -4,6 +4,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish tested release from main (no deployment)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -27,6 +32,7 @@ jobs:
         with:
           node-version: '22'
       - run: python scripts/check.py
+      - run: php tests/contracts.php
   acceptance:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -77,9 +83,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/nikcms-baseline"
           git archive "$BASE_SHA" | tar -x -C "$RUNNER_TEMP/nikcms-baseline"
-          if test -f "$RUNNER_TEMP/nikcms-baseline/index.php"; then
-            NIKCMS_BASELINE_DIR="$RUNNER_TEMP/nikcms-baseline" NIKCMS_TEST_ARTIFACTS=test-results/upgrade python -u tests/e2e.py
-          fi
+          test -f "$RUNNER_TEMP/nikcms-baseline/index.php"
+          NIKCMS_BASELINE_DIR="$RUNNER_TEMP/nikcms-baseline" NIKCMS_TEST_ARTIFACTS=test-results/upgrade python -u tests/e2e.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -98,4 +103,26 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: cpanel-packages
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release && github.ref == 'refs/heads/main'
+    needs: [quality, acceptance, packages]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cpanel-packages
+          path: dist
+      - name: Validate and publish version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          (cd dist && sha256sum -c SHA256SUMS)
+          gh release create "v$version" --target "$GITHUB_SHA" --title "NIKCMS $version" --generate-notes dist/*.zip dist/SHA256SUMS
