@@ -1,5 +1,5 @@
 <?php if(!defined('CORE_BOOT')){http_response_code(404);exit;} ?>
-<section class="install-card panel">
+<section class="install-card card"><div class="card-body">
 <div class="kicker">CORE CMS · <?=e(CORE_VERSION)?></div><h1><?=e(t('راه اندازی اولیه سامانه'))?></h1>
 <p class="text-secondary"><?=e(t('پیش از شروع، یک دیتابیس خالی و یک کاربر متصل به آن در cPanel بسازید. این فرم فقط یک بار قابل تکمیل است.'))?></p>
 <div class="req-grid"><?php foreach($requirements as $label=>$ok):?><div class="req"><span><?=e(t($label))?></span><span class="badge <?=$ok?'text-bg-success':'text-bg-danger'?>"><?=$ok?t('آماده'):t('نیازمند بررسی')?></span></div><?php endforeach;?></div>
@@ -24,4 +24,4 @@
 <button class="btn btn-primary w-100" type="submit"><?=e(t('راه اندازی هسته CMS'))?></button>
 </form>
 <?php endif;?>
-</section>
+</div></section>

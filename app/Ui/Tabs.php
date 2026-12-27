@@ -20,7 +20,7 @@ final class Tabs
             if(isset($ids[$tab['id']])||isset($panes[$tab['pane']]))throw new \LogicException('Duplicate tab component');
             $ids[$tab['id']]=true;$panes[$tab['pane']]=true;
             $selected=$active===$tab['id'];$found=$found||$selected;
-            $output.='<li class="nav-item" role="presentation"><button type="button" class="nav-link'.($selected?' active':'').'" id="'.e($tab['id']).'" role="tab" data-bs-toggle="tab" data-bs-target="#'.e($tab['pane']).'" aria-controls="'.e($tab['pane']).'" aria-selected="'.($selected?'true':'false').'"><i class="bi bi-'.e($tab['icon']).'" aria-hidden="true"></i> '.e($tab['label']).'</button></li>';
+            $output.='<li class="nav-item" role="presentation"><button type="button" class="nav-link'.($selected?' active':'').'" id="'.e($tab['id']).'" role="tab" data-bs-toggle="tab" data-bs-target="#'.e($tab['pane']).'" aria-controls="'.e($tab['pane']).'" aria-selected="'.($selected?'true':'false').'"><i class="ti ti-'.e($tab['icon']).'" aria-hidden="true"></i> '.e($tab['label']).'</button></li>';
         }
         if(!$found)throw new \LogicException('Tab set has no active tab');
         return $output.'</ul>';

@@ -46,8 +46,8 @@ document.addEventListener(
     const tab = document.querySelector(
       '[data-bs-target="#' + CSS.escape(pane.id) + '"]',
     );
-    if (tab && window.bootstrap) {
-      bootstrap.Tab.getOrCreateInstance(tab).show();
+    if (tab && window.tabler) {
+      tabler.Tab.getOrCreateInstance(tab).show();
       requestAnimationFrame(() => field.focus());
     }
   },

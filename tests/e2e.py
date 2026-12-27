@@ -79,6 +79,14 @@ with tempfile.TemporaryDirectory() as d:
     except Exception:route.abort()
    ctx.route('https://cdn.jsdelivr.net/**',(lambda route:route.abort()) if os.environ.get('NO_CDN') else cdn)
    p=ctx.new_page();err=[];p.on('pageerror',lambda e:err.append(str(e)))
+   external=[]
+   if not baseline:
+    def offline_route(route):
+     uri=route.request.url
+     if uri.startswith(('http://','https://')) and not uri.startswith(url+'/'):
+      external.append(uri);route.abort()
+     else:route.continue_()
+    ctx.route('**/*',offline_route)
    p.goto(url+'/index.php?r=install')
    for k,v in setup.items():p.locator('[name="'+k+'"]').fill(v)
    p.get_by_role('button',name='راه اندازی هسته CMS').click();p.get_by_role('heading',name='ورود به پنل مدیریت').wait_for()
@@ -87,18 +95,80 @@ with tempfile.TemporaryDirectory() as d:
    assert (work/'storage/config.php').exists()
    if not (work/'app/setup-token.php').exists():assert not (work/'storage/setup-key.php').exists()
    def nav(route):p.goto(url+'/index.php?r='+route)
+   def eventually(expr,seconds=8):
+    until=time.monotonic()+seconds
+    while time.monotonic()<until:
+     if p.evaluate(expr):return
+     time.sleep(.15)
+    p.screenshot(path=str(artifacts/'fail-poll.png'),full_page=False)
+    raise AssertionError('Condition not met: '+expr)
    def layout(name):
     for w in ([320,390,768,1024,1440,1920] if p.locator('html').get_attribute('data-core-version')!=expected_version else [320,390,575,768,991,992,1024,1199,1200,1440,1920]):
      p.set_viewport_size({'width':w,'height':900})
      result=p.evaluate("""() => {let bad=[];if(document.documentElement.scrollWidth>innerWidth+1)bad.push('page overflow');for(const b of document.querySelectorAll('.btn,.nav-item')){let r=b.getBoundingClientRect();if(r.width&&r.height&&(b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1))bad.push(b.textContent)}return bad;}""")
+     if result:p.screenshot(path=str(artifacts / ('fail-'+name+'-'+str(w)+'.png')),full_page=True);print(p.evaluate("""()=>[...document.querySelectorAll('.btn,.nav-item')].filter(e=>e.clientHeight&&e.clientWidth&&(e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1)).map(e=>[e.textContent.trim(),e.clientWidth,e.scrollWidth,e.clientHeight,e.scrollHeight,getComputedStyle(e).overflow])"""))
      assert not result,(name,w,result)
     p.set_viewport_size({'width':1440,'height':1000})
+   if not baseline:assert p.locator('.nikcms-sidebar a[aria-current=page]').filter(visible=True).get_attribute('href').endswith('r=admin')
    layout('dashboard');p.screenshot(path=str(artifacts / 'corecms-dashboard.png'),full_page=True);p.set_viewport_size({'width':390,'height':844});p.screenshot(path=str(artifacts / 'corecms-dashboard-mobile.png'),full_page=True);p.set_viewport_size({'width':1440,'height':1000})
    nav('admin/users');
    if p.locator('#user-tab-create').count():p.locator('#user-tab-create').click()
    p.get_by_role('heading',name='تعریف کاربر').wait_for();layout('users')
    p.locator('#display_name').fill('ویرایشگر آزمون');p.locator('#username').fill('editor');p.locator('#email').fill('editor@example.test');p.locator('#role').select_option('editor');p.locator('#password').fill('Editor-test-1234');p.get_by_role('button',name='ایجاد کاربر').click()
    p.get_by_text('ویرایشگر آزمون',exact=True).wait_for()
+   if not baseline:
+    p.locator('#accounts-grid_wrapper').wait_for()
+    assert not p.locator('#accounts-grid-filters').is_visible()
+    search=p.locator('#accounts-grid_wrapper .dt-search input')
+    search.fill('ویرایشگر آزمون')
+    eventually("DataTable.isDataTable('#accounts-grid') && new DataTable('#accounts-grid',{retrieve:true}).rows({search:'applied'}).count()===1")
+    search.fill('')
+    eventually("new DataTable('#accounts-grid',{retrieve:true}).rows({search:'applied'}).count()===2")
+    # Real CSV and Excel buttons and SearchBuilder; no network.
+    p.locator('#accounts-grid_wrapper .buttons-collection').last.click()
+    with p.expect_download() as dl:
+     p.locator('.dt-button-collection .buttons-csv').click()
+    fn=Path(d)/'accounts.csv';dl.value.save_as(fn)
+    csv=fn.read_text(encoding='utf-8-sig');assert 'ویرایشگر آزمون' in csv and 'عملیات' not in csv
+    p.locator('#accounts-grid_wrapper .buttons-collection').last.click()
+    with p.expect_download() as dl:
+     p.locator('.dt-button-collection .buttons-excel').click()
+    import zipfile
+    xlsx=Path(d)/'accounts.xlsx';dl.value.save_as(xlsx)
+    with zipfile.ZipFile(xlsx) as workbook:assert 'xl/worksheets/sheet1.xml' in workbook.namelist()
+    p.locator('.dt-button-collection').wait_for(state='hidden');p.screenshot(path=str(artifacts/'accounts-grid-desktop.png'),full_page=False);p.locator('#accounts-grid_wrapper .nik-grid-filter').click()
+    p.locator('.dtsb-add').first.wait_for();p.locator('.dtsb-add').first.click();p.wait_for_timeout(250);p.screenshot(path=str(artifacts/'accounts-filter-desktop.png'),full_page=False)
+    p.locator('.dtsb-data').first.select_option(label='نام')
+    p.locator('.dtsb-condition').first.select_option('contains')
+    p.locator('.dtsb-value').first.fill('ویرایشگر')
+    eventually("new DataTable('#accounts-grid',{retrieve:true}).rows({search:'applied'}).count()===1")
+    p.locator('#accounts-grid_wrapper .nik-grid-filter').click()
+    p.locator('#accounts-grid-filters').wait_for(state='hidden')
+    p.get_by_role('button',name='بازنشانی جدول',exact=True).click()
+    eventually("new DataTable('#accounts-grid',{retrieve:true}).rows({search:'applied'}).count()===2")
+    # Column visibility controls and native reorder extension.
+    p.get_by_role('button',name='ستون ها',exact=True).click()
+    p.locator('.dt-button-collection .buttons-columnVisibility').filter(has_text='نقش').click()
+    assert p.evaluate("!new DataTable('#accounts-grid',{retrieve:true}).column(2).visible()")
+    p.locator('.dt-button-background').click(position={'x':5,'y':5});p.locator('.dt-button-collection').wait_for(state='hidden')
+    p.get_by_role('button',name='بازنشانی جدول',exact=True).click()
+    assert p.evaluate("new DataTable('#accounts-grid',{retrieve:true}).column(2).visible()")
+    p.evaluate("new DataTable('#accounts-grid',{retrieve:true}).colReorder.move(2,1)")
+    assert p.evaluate("new DataTable('#accounts-grid',{retrieve:true}).colReorder.order()[1]===2")
+    p.get_by_role('button',name='بازنشانی جدول',exact=True).click()
+    for w in [390,320]:
+     p.set_viewport_size({'width':w,'height':844})
+     p.evaluate("new DataTable('#accounts-grid',{retrieve:true}).columns.adjust().responsive.recalc()")
+     p.wait_for_timeout(300)
+     assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),('grid',w)
+     assert p.locator('#accounts-grid .user-edit-trigger').first.is_visible()
+     if w==390:p.screenshot(path=str(artifacts/'accounts-grid-mobile.png'),full_page=False)
+     if p.evaluate("new DataTable('#accounts-grid',{retrieve:true}).responsive.hasHidden()"):
+      p.locator('#accounts-grid tbody tr').first.locator('.dtr-control').first.click()
+      p.locator('#accounts-grid .dtr-details').first.wait_for()
+      p.locator('#accounts-grid tbody tr').first.locator('.dtr-control').first.click()
+    p.set_viewport_size({'width':1440,'height':1000})
+    print('PASS: DataTables real search, CSV and XLSX export, SearchBuilder criterion, column visibility and reorder; mobile details.')
    nav('admin/settings');layout('settings')
    p.locator('#site_name').fill('نیکسا پینت');p.locator('#panel_name').fill('مدیریت نیکسا');p.locator('#site_tagline').fill('آزمون هسته مستقل');
    p.locator('#public_status').select_option('public');p.get_by_role('button',name='ذخیره تنظیمات').click();p.get_by_role('status').filter(has_text='تنظیمات ذخیره شد').wait_for()
@@ -355,7 +425,11 @@ with tempfile.TemporaryDirectory() as d:
    nav('admin&ui=fa&lang=fa')
    print('PASS: theme contrast rejection, selectable fonts, four administration locales, 220 editor widths, three separate page/layout translations, published language alternatives and disable/enable preservation.')
    # Deactivate editor and confirm session invalidation.
-   nav('admin/users');p.locator('details summary',has_text='تنظیم حساب').click();p.locator('select[name=active]').select_option('0');p.get_by_role('button',name='ذخیره',exact=True).click();p.get_by_text('حساب کاربر ذخیره شد.',exact=True).wait_for()
+   nav('admin/users');
+   if p.locator('.user-edit-trigger').count():
+    p.locator('.user-edit-trigger').first.click();p.locator('#accountModal.show').wait_for()
+   else:p.locator('details summary',has_text='تنظیم حساب').click()
+   p.locator('select[name=active]').select_option('0');p.get_by_role('button',name='ذخیره',exact=True).click();p.get_by_text('حساب کاربر ذخیره شد.',exact=True).wait_for()
    assert ep.goto(url+'/index.php?r=admin').url.endswith('r=login')
    nav('admin/profile');layout('profile');p.locator('#old_password').fill(setup['password']);p.locator('#password').fill('Owner-changed-5678');p.locator('#password_confirm').fill('Owner-changed-5678');p.get_by_role('button',name='تغییر رمز').click();p.get_by_text('رمز عبور تغییر کرد.',exact=True).wait_for()
    # Acceptance gates: real Bootstrap mobile offcanvas, invalid cross-tab form,
@@ -373,8 +447,8 @@ with tempfile.TemporaryDirectory() as d:
    def symmetry(selector,expected):
     rows=p.locator(selector).evaluate_all("""els=>{let rows={};for(const e of els){const r=e.getBoundingClientRect();if(r.width&&r.height){const y=Math.round(r.y);rows[y]=(rows[y]||0)+1}}return Object.values(rows)}""")
     assert rows==expected,(selector,rows,expected)
-   nav('admin');p.set_viewport_size({'width':1024,'height':900});symmetry('.module-grid .module-card',[2,2,2]);symmetry('.metrics .metric',[4])
-   p.set_viewport_size({'width':390,'height':844});symmetry('.metrics .metric',[2,2])
+   nav('admin');p.set_viewport_size({'width':1024,'height':900});symmetry('.module-grid .module-card',[2,2,2]);symmetry('.metric',[2,2])
+   p.set_viewport_size({'width':390,'height':844});symmetry('.metric',[2,2])
    nav('admin/layout');symmetry('#layout-tabs>.nav-item',[1,1,1,1,1])
    p.set_viewport_size({'width':1440,'height':1000});symmetry('#layout-tabs>.nav-item',[5])
    # Stress: an arbitrary 12-item multilingual menu must collapse as a unit,
@@ -431,6 +505,8 @@ with tempfile.TemporaryDirectory() as d:
     print('AXE 104 route-locale-width checks; findings:',len(findings),flush=True)
     assert not findings,findings
    print('PASS: responsive offcanvas, tab invalid-focus, keyboard, exact row symmetry.')
+   assert not external,external
+   print('PASS: all runtime assets loaded locally; no external HTTP requests.')
    browser.close()
    print('PASS: real MariaDB setup/empty DB protection, one-time token, login, owner users, settings/white label, draft/version/publish/restore/unpublish, role isolation, CSRF, stale revision, session invalidation, password change, protected files and responsive widths.')
  finally:

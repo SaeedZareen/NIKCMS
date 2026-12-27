@@ -5,6 +5,8 @@
 - HTTP Request/Input/Runtime/Route boundaries. Separate installation, migration gate and error responder.
 - Typed composition context and module contract; split administration into authentication, dashboard, settings and accounts modules. Account persistence and transaction handling in a service.
 - Preserve all 35 registered routes and permission declarations; validate revision integers and boolean inputs exactly.
+- Unified native Tabler UI 1.8.6 (Bootstrap 5), four locales, full local Tabler icon font, responsive sidebar, modals, cards and forms.
+- DataTables 2.3.8 with SearchBuilder, Responsive, ColReorder and Buttons; copy, CSV, Excel and print. Runtime dependencies bundled with integrity manifest.
 - Shared Bootstrap tab and bound form component implementations. Existing draft, locale, design and layout contracts retained, unchanged database schema 003.
 - Real CI matrix, explicit Pull Request upgrade regression, access control contract test, deterministic checksums, release only by explicit main-branch dispatch after all gates pass, Dependabot suggestions.
 - Local installation key remains per deployment; no fixed setup secret in Git.

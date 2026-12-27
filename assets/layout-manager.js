@@ -40,11 +40,11 @@ document.addEventListener("DOMContentLoaded", () => {
     return x;
   };
   const iconBtn = (icon, title, fn) => {
-    const b = el("button", "btn btn-sm btn-outline-secondary icon-control");
+    const b = el("button", "btn btn-sm btn-icon btn-outline-secondary icon-control");
     b.type = "button";
     b.title = title;
     b.setAttribute("aria-label", title);
-    b.append(el("i", "bi bi-" + icon));
+    b.append(el("i", "ti ti-" + icon));
     b.addEventListener("click", fn);
     return b;
   };
@@ -139,12 +139,12 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!Array.isArray(arr)) throw Error("bad list");
     host.replaceChildren();
     arr.forEach((row, index) => {
-      const card = el("div", "menu-row");
+      const card = el("div", "card card-sm menu-row");
       card.dataset.id = row.id;
       const line = el("div", "menu-row-main");
       const handle = el("span", "drag-handle");
       handle.title = t("جابجایی با کشیدن");
-      handle.append(el("i", "bi bi-grip-vertical"));
+      handle.append(el("i", "ti ti-grip-vertical"));
       const label = el("input", "form-control");
       label.type = "text";
       label.dir = contentDir;
@@ -166,7 +166,7 @@ document.addEventListener("DOMContentLoaded", () => {
       up.disabled = index === 0;
       const down = iconBtn("chevron-down", t("انتقال به پایین"), () => move(1));
       down.disabled = index === arr.length - 1;
-      const remove = iconBtn("trash3", t("حذف پیوند"), () => {
+      const remove = iconBtn("trash", t("حذف پیوند"), () => {
         arr.splice(index, 1);
         dirty();
         renderAllLists();
@@ -192,12 +192,12 @@ document.addEventListener("DOMContentLoaded", () => {
           t("گروه زیرمنو"),
         );
         groupLabel.htmlFor = group.id;
-        groupField.append(el("i", "bi bi-folder2-open"), groupLabel, group);
+        groupField.append(el("i", "ti ti-folder-open"), groupLabel, group);
         card.append(groupField);
       }
       if (nested) {
         if (!Array.isArray(row.children)) row.children = [];
-        const wrap = el("div", "menu-children");
+        const wrap = el("div", "list-group menu-children");
         const heading = el(
           "div",
           "d-flex align-items-center justify-content-between gap-2",

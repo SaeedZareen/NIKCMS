@@ -1,0 +1,59 @@
+/* Native DataTables BS5 controls, Tabler card/table surface. Keep toolbar
+   4 across on desktop and a deliberate 2×2 on mobile (no orphan buttons). */
+.table-responsive {overflow:visible}
+.table-responsive:has(.dt-container) {overflow:visible}
+.dt-container {min-width:0}
+.dt-container .dt-layout-row {margin-block:.75rem}
+.dt-container .dt-layout-table {margin-block:0}
+.dt-container .dt-layout-row .dt-layout-cell {min-width:0}
+.dt-container .dt-buttons {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem;width:100%;max-width:760px;margin:0}
+.dt-container .dt-buttons>.btn {white-space:normal;min-width:0;border-radius:var(--tblr-border-radius)!important;margin:0;gap:.35rem}
+.dt-container .dt-buttons>.btn:not(.btn-primary) {--tblr-btn-color:var(--tblr-body-color);--tblr-btn-bg:var(--tblr-bg-surface);--tblr-btn-border-color:var(--tblr-border-color)}
+.dt-container .dt-buttons .ti {font-size:1.05rem}
+.dt-container .dt-search input,.dt-container .dt-length select {min-height:36px}
+.dt-container .dt-search input {max-width:100%;margin-inline-start:.5rem}
+.dt-container .dt-search,.dt-container .dt-length {display:flex;gap:.5rem;align-items:center;justify-content:flex-end;min-width:0}
+.dt-container .dt-length {justify-content:flex-start}
+.dt-container .dt-paging .pagination {flex-wrap:wrap;justify-content:flex-end}
+.dt-container table.table {margin:0!important;min-width:0}
+.dt-container table td,.dt-container table th {vertical-align:middle}
+.dt-container table th.dt-action,.dt-container table td:has(.user-edit-trigger) {text-align:center;min-width:60px}
+.dt-container td, .dt-container th {overflow-wrap:anywhere}
+.dt-container .dt-layout-table>div {min-width:0}
+.dt-container .dt-layout-table {overflow-x:clip}
+.dt-container .dt-layout-table:has(.dropdown-menu.show) {overflow:visible}
+.dt-container .dt-button-collection {max-width:min(420px,90vw);border:1px solid var(--tblr-border-color);background:var(--tblr-bg-surface);border-radius:var(--tblr-border-radius)}
+.dt-container .dtr-details {width:100%;white-space:normal}
+.dt-container .dtr-details li {display:flex;flex-wrap:wrap;gap:.5rem}
+.dt-container .dtr-data {min-width:0;overflow-wrap:anywhere}
+.dt-container .dt-search input:focus-visible,.dt-container button:focus-visible,.dt-container th:focus-visible {outline:2px solid var(--tblr-primary);outline-offset:2px}
+@media(max-width:767px){
+ .dt-container .dt-buttons {grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}
+ .dt-container .dt-layout-row {gap:.5rem}
+ .dt-container .dt-search,.dt-container .dt-length {justify-content:flex-start}
+ .dt-container .dt-paging .pagination{justify-content:center}
+ .dt-container .dt-search input {flex:1;min-width:0}
+ .dt-container .dt-info {text-align:center}
+}
+.table-responsive:not(:has(.dt-container)){overflow-x:auto}
+.dt-container .dt-buttons>.btn-group>.btn {width:100%;min-width:0;white-space:normal;border-radius:var(--tblr-border-radius)!important}
+.dt-container .dt-button-collection .dropdown-menu {position:static;display:block;box-shadow:none;border:0;background:var(--tblr-bg-surface)}
+.dt-container .dt-buttons>.btn,.dt-container .dt-buttons>.btn-group>.btn {height:100%;min-height:36px}
+.dt-container .dt-layout-full {justify-content:flex-start!important}
+.dt-container .dt-buttons {max-width:none;justify-content:stretch}
+.dt-container .nik-table-filters .dt-layout-cell {
+ padding:.75rem;
+ border:1px solid var(--tblr-border-color);
+ border-radius:var(--tblr-border-radius);
+ background:var(--tblr-bg-surface);
+}
+.dt-container .nik-table-filters .dtsb-searchBuilder {width:100%;min-width:0;margin:0}
+.dt-container .nik-table-filters .dtsb-titleRow {display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.dt-container .nik-table-filters .dtsb-criteria {max-width:100%;min-width:0}
+@media (max-width:575px){
+ .dt-container .nik-table-filters .dtsb-criteria {display:flex;flex-wrap:wrap;gap:.5rem}
+ .dt-container .nik-table-filters .dtsb-criteria select,.dt-container .nik-table-filters .dtsb-criteria input:not([type=hidden]) {min-width:0;max-width:100%}
+}
+/* DataTables assigns display:flex to layout rows; keep native collapse hidden
+   until the real Tabler Collapse control expands it. */
+.dt-container .nik-table-filters.collapse:not(.show){display:none!important}

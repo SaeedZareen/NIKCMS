@@ -16,7 +16,15 @@ final class View {
         $direction=Locale::direction();$language=Locale::active();
         $user=$auth?->user();$flash=pull_flash();$route=Router::requested();
         extract($data,EXTR_SKIP);
-        ob_start();require $file;$body=ob_get_clean();
+        // Template-local variables must never overwrite routing, locale, theme, user
+        // or other shell state. Render the body in its own local scope.
+        $renderBody=static function(string $templateFile,array $variables):string {
+            extract($variables,EXTR_SKIP);
+            ob_start();
+            try { require $templateFile; return (string)ob_get_clean(); }
+            catch(\Throwable $e) { ob_end_clean(); throw $e; }
+        };
+        $body=$renderBody($file,get_defined_vars());
         if($noindex)header('X-Robots-Tag: noindex, nofollow');
         require CORE_ROOT.'/app/Views/layout.php';
     }

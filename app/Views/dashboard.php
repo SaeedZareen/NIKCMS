@@ -1,5 +1,53 @@
-<?php if(!defined('CORE_BOOT')){http_response_code(404);exit;} ?>
-<div class="welcome panel"><div><h2><?=e(t('خوش آمدید،'))?> <?=e($user['display_name'])?></h2><p><?=e(t('هسته مدیریت'))?> <?=e($site)?> <?=e(t('آماده است. ماژول های بعدی بدون تغییر مسیر نصب به همین ساختار اضافه خواهند شد.'))?></p></div><span class="badge text-bg-success"><?=e(t('هسته فعال'))?></span></div>
-<div class="metrics" data-count="<?=$usersCount!==null?4:3?>"><div class="panel metric"><span><i class="bi bi-file-earmark-text" aria-hidden="true"></i> <?=e(t('صفحات'))?></span><strong><?=e($total)?></strong></div><div class="panel metric"><span><i class="bi bi-check2-circle" aria-hidden="true"></i> <?=e(t('منتشر شده'))?></span><strong><?=e($published)?></strong></div><?php if($usersCount!==null):?><div class="panel metric"><span><i class="bi bi-people" aria-hidden="true"></i> <?=e(t('کاربران فعال'))?></span><strong><?=e($usersCount)?></strong></div><?php endif;?><div class="panel metric"><span><i class="bi bi-globe2" aria-hidden="true"></i> <?=e(t('وضعیت سایت'))?></span><strong class="metric-text"><?=$settings->get('public_status')==='public'?t('قابل مشاهده'):t('خصوصی')?></strong></div></div>
-<div class="panel"><div class="section-head"><h2><?=e(t('ماژول های موجود'))?></h2><span class="muted"><?=e(t('نسخه'))?> <?=e(CORE_VERSION)?></span></div><div class="module-grid"><?php foreach($modules as $m):?><div class="module-card"><span><?=e(t($m['label']))?></span><small class="ltr"><?=e($m['version'])?></small></div><?php endforeach;?></div></div>
-<div class="panel mt-3"><h2><?=e(t('مرحله بعدی'))?></h2><p class="mb-0 text-secondary"><?=e(t('صفحه ساز بلوکی و مدل های محتوایی در مرحله بعد روی هسته چندزبانه توسعه پیدا می کنند.'))?></p></div>
+<?php if(!defined('CORE_BOOT')){http_response_code(404);exit;}
+use Core\Core\Registry;
+$metrics=[['file-description','primary','صفحات',$total],['circle-check','success','منتشر شده',$published]];
+if($usersCount!==null)$metrics[]=['users','azure','کاربران فعال',$usersCount];
+$metrics[]=['world','purple','وضعیت سایت',$settings->get('public_status')==='public'?t('قابل مشاهده'):t('خصوصی')];
+$modules=[
+ ['admin/pages','file-description','صفحات پایه','content.view'],
+ ['admin/layout','layout-dashboard','چیدمان و منوها','layout.view'],
+ ['admin/theme','palette','ظاهر و تایپوگرافی','settings.view'],
+ ['admin/languages','language','زبان ها','settings.view'],
+ ['admin/users','users','کاربران و نقش ها','users.view'],
+ ['admin/system','server','وضعیت سیستم','system.view']
+];
+$modules=array_values(array_filter($modules,fn($m)=>$auth->can($m[3])));
+?>
+<div class="row row-deck row-cards mb-3">
+    <?php foreach($metrics as [$icon,$color,$label,$value]):?>
+        <div class="<?=count($metrics)===4?'col-6 col-xl-3':'col-12 col-md-4'?>">
+            <div class="card metric">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="avatar bg-<?=e($color)?>-lt"><i class="ti ti-<?=e($icon)?> icon" aria-hidden="true"></i></span>
+                        <div class="min-w-0">
+                            <div class="text-secondary small"><?=e(t($label))?></div>
+                            <div class="<?=is_int($value)?'h2':'h4'?> mb-0 fw-semibold"><?=e($value)?></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    <?php endforeach;?>
+</div>
+<div class="card mb-3">
+    <div class="card-header">
+        <h2 class="card-title"><?=e(t('ماژول های موجود'))?></h2>
+        <div class="card-actions"><span class="badge bg-secondary-lt" dir="ltr">v<?=e(CORE_VERSION)?></span></div>
+    </div>
+    <div class="card-body">
+        <div class="row row-cards module-grid" data-count="<?=count($modules)?>">
+            <?php foreach($modules as [$moduleRoute,$icon,$label,$permission]):?>
+            <div class="col-12 col-sm-6 <?=count($modules)===6?'col-xl-4':''?> module-col">
+                <a class="card card-link card-link-pop h-100 module-card" href="<?=e(url($moduleRoute))?>">
+                    <div class="card-body d-flex align-items-center gap-3">
+                        <span class="avatar bg-blue-lt"><i class="ti ti-<?=e($icon)?> icon" aria-hidden="true"></i></span>
+                        <span class="fw-semibold flex-fill"><?=e(t($label))?></span>
+                        <i class="ti ti-chevron-<?=\Core\Core\Locale::direction()==='rtl'?'left':'right'?> icon text-secondary" aria-hidden="true"></i>
+                    </div>
+                </a>
+            </div>
+            <?php endforeach;?>
+        </div>
+    </div>
+</div>

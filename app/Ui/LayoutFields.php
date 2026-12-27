@@ -24,6 +24,6 @@ final class LayoutFields
     }
     public static function links(string $path,string $title,int $limit,bool $nested=false):void{
         self::id($path);
-        echo '<div class="link-section" data-list="'.e($path).'" data-limit="'.e($limit).'" data-nested="'.($nested?'1':'0').'"><div class="section-head"><h3>'.e($title).'</h3><button type="button" class="btn btn-outline-primary btn-sm add-link"><i aria-hidden="true" class="bi bi-plus-lg"></i> '.e(t('افزودن پیوند')).'</button></div><div class="link-list"></div><p class="form-text mb-0">'.e(t('پیوند بدون مقصد فقط در پیش نمایش نمایش داده می شود.')).'</p></div>';
+        echo '<div class="link-section" data-list="'.e($path).'" data-limit="'.e($limit).'" data-nested="'.($nested?'1':'0').'"><div class="section-head"><h3>'.e($title).'</h3><button type="button" class="btn btn-outline-primary btn-sm add-link"><i aria-hidden="true" class="ti ti-plus"></i> '.e(t('افزودن پیوند')).'</button></div><div class="link-list"></div><p class="form-text mb-0">'.e(t('پیوند بدون مقصد فقط در پیش نمایش نمایش داده می شود.')).'</p></div>';
     }
 }

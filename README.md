@@ -1,6 +1,6 @@
 # NIKCMS
 
-A lightweight, modular white-label CMS for multilingual websites on shared hosting. PHP 8.2+, PDO MySQL/MariaDB, Bootstrap 5 RTL/LTR, JavaScript. No Composer, npm, or SSH needed on the deployment server.
+A lightweight, modular white-label CMS for multilingual websites on shared hosting. PHP 8.2+, PDO MySQL/MariaDB, Tabler UI (Bootstrap 5) RTL/LTR, JavaScript. No Composer, npm, or SSH needed on the deployment server.
 
 **Status:** development foundation 0.4.0; the core is available, not a fully implemented product website.
 
@@ -8,7 +8,8 @@ A lightweight, modular white-label CMS for multilingual websites on shared hosti
 - Owner/account roles, session authorization, audit and installation.
 - Content drafts, revisions, publication and restoration; independent locale content.
 - Configurable design tokens and fonts, a layout manager for header, topbar, navigation, footer and sidebars.
-- Persian, Arabic, English and Russian; real RTL/LTR Bootstrap components.
+- Persian, Arabic, English and Russian; real RTL/LTR Tabler/Bootstrap components.
+- Advanced DataTables grids: search, conditions, sorting, paging, columns, responsive detail rows, CSV/Excel/copy/print. All runtime assets are served locally.
 - NIKSA Paint layout preset; unset destinations remain unpublished.
 
 ## Installation
@@ -29,6 +30,7 @@ A lightweight, modular white-label CMS for multilingual websites on shared hosti
 **Update:** back up site files and database, extract the UPDATE package, preserve `storage/`, document-root `.htaccess`, and the configured credentials. Never install again over existing data. The 003 schema is unchanged for the 0.3.x development baseline.
 
 ## Development
+- Run `npm ci --ignore-scripts` and `python scripts/vendor.py` to recreate pinned UI assets locally; use the complete cPanel package from CI, not a raw repository archive, for deployment. No build tool or internet connection is required by the deployed application.
 - Main is the reviewed baseline; development happens in feature branches and pull requests.
 - CI runs syntax, integration/browser acceptance, accessibility and release packaging checks.
 - See [architecture](docs/ARCHITECTURE-FA.txt) and [design contract](docs/DESIGN-SYSTEM-FA.md).

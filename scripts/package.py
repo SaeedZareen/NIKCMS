@@ -8,6 +8,13 @@ OUT.mkdir(exist_ok=True)
 VERSION = (ROOT / 'VERSION').read_text().strip()
 assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', VERSION)
 allowed = [ROOT / "index.php", ROOT / "README.md", ROOT / "VERSION"]
+# Package is installation-ready, never distribute a partially built UI.
+import json
+bundle=ROOT/'assets/vendor/ui'
+manifest=json.loads((bundle/'manifest.json').read_text())
+assert len(manifest)>=90
+for n,metadata in manifest.items():
+    assert hashlib.sha256((bundle/n).read_bytes()).hexdigest()==metadata['sha256'], n
 for folder in ("app", "assets", "docs"):
     allowed.extend(p for p in (ROOT / folder).rglob("*") if p.is_file())
 hashes=[]

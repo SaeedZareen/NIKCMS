@@ -1,5 +1,5 @@
 <?php if(!defined('CORE_BOOT')){http_response_code(404);exit;} ?>
-<section class="panel public-card">
+<section class="card public-card"><div class="card-body">
 <div class="kicker">CORE CMS · <?=e(CORE_VERSION)?></div><h1><?=e(t('ارتقای ساختار دیتابیس'))?></h1>
 <p><?=e(t('نسخه فعلی'))?> <b class="ltr"><?=e($currentVersion)?></b> <?=e(t('به'))?> <b class="ltr"><?=e($targetVersion)?></b> <?=e(t('ارتقا پیدا می کند. اطلاعات نصب، کاربران و صفحات حفظ می شوند.'))?></p>
 <div class="alert alert-warning"><?=e(t('قبل از ادامه از فایل ها و دیتابیس اختصاصی سایت در cPanel بکاپ بگیرید. انتشار سایت تا پایان ارتقا متوقف است.'))?></div>
@@ -10,4 +10,4 @@
 </form>
 <?php else:?><a class="btn btn-primary" href="<?=e(url('login'))?>"><?=e(t('ورود مالک سامانه'))?></a><?php endif;?>
 <?php if($user):?><form class="mt-3" action="<?=e(url('logout'))?>" method="post"><?=csrf_field()?><button class="btn btn-outline-secondary"><?=e(t('خروج از حساب'))?></button></form><?php endif;?>
-</section>
+</div></section>
