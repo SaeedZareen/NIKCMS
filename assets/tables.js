@@ -37,7 +37,9 @@
   wrapper.querySelectorAll(".dtsb-searchBuilder input:not([type=hidden])").forEach(el=>{el.classList.add("input");if(!el.hasAttribute("aria-label"))el.setAttribute("aria-label",t("فیلتر پیشرفته"));});
   wrapper.querySelectorAll(".dtsb-searchBuilder button").forEach(el=>{el.classList.add("btn");el.dataset.size="sm";el.dataset.variant="outline";});
   wrapper.querySelectorAll("th:not(.dt-action) .dt-column-order").forEach(el=>{
-    if(!el.querySelector("svg"))el.append(window.CMS_ICON("chevrons-up-down","sort-icon"));
+    const sort=el.closest("th")?.getAttribute("aria-sort");
+    const icon=sort==="ascending"?"chevron-up":sort==="descending"?"chevron-down":"chevrons-up-down";
+    if(el.dataset.sortIcon!==icon){el.dataset.sortIcon=icon;el.querySelector("svg")?.remove();el.append(window.CMS_ICON(icon,"sort-icon"));}
   });
  }
  function initTable(table){

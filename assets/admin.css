@@ -109,3 +109,7 @@
 .admin-app .field{gap:4px}
 .admin-app .field>.label{margin-bottom:0}
 .admin-app .card:has(.dropdown-menu),.admin-app .card:has(.combobox){overflow:visible}
+
+/* Explicit AA contrast for the small Mira group labels and unselected tabs. */
+.admin-app .sidebar [role=group]>h3{color:var(--muted-foreground)}
+.admin-app .tabs > [role=tablist]>[role=tab][aria-selected=false]{color:var(--muted-foreground)}
