@@ -1,0 +1,101 @@
+name: NIKCMS CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nikcms-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_mysql, fileinfo
+          coverage: none
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python scripts/check.py
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.4']
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: nikcms-ci-fixture-only
+          MARIADB_ROOT_HOST: '%'
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      NIKCMS_TEST_DB_PASSWORD: nikcms-ci-fixture-only
+      NIKCMS_TEST_DB_PORT: ${{ job.services.mariadb.ports[3306] }}
+      NO_CDN: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_mysql, mbstring, fileinfo, session
+          coverage: none
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y mariadb-client
+      - run: npm ci --ignore-scripts
+      - run: pip install -r tests/requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: python -u tests/e2e.py
+      - name: Upgrade from pull request base
+        if: github.event_name == 'pull_request' && matrix.php == '8.2'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/nikcms-baseline"
+          git archive "$BASE_SHA" | tar -x -C "$RUNNER_TEMP/nikcms-baseline"
+          if test -f "$RUNNER_TEMP/nikcms-baseline/index.php"; then
+            NIKCMS_BASELINE_DIR="$RUNNER_TEMP/nikcms-baseline" NIKCMS_TEST_ARTIFACTS=test-results/upgrade python -u tests/e2e.py
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-php-${{ matrix.php }}
+          path: test-results/
+  packages:
+    runs-on: ubuntu-latest
+    needs: [quality, acceptance]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python scripts/package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cpanel-packages
+          path: dist/*.zip

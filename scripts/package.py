@@ -1,0 +1,30 @@
+"""Generate reproducible cPanel packages; do not include private storage or test/dev files."""
+from pathlib import Path
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+import hashlib, re
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "dist"
+OUT.mkdir(exist_ok=True)
+VERSION = re.search(r"define\('CORE_VERSION','([^']+)'\)", (ROOT/"index.php").read_text()).group(1)
+allowed = [ROOT / "index.php", ROOT / "README.md"]
+for folder in ("app", "assets", "docs"):
+    allowed.extend(p for p in (ROOT / folder).rglob("*") if p.is_file())
+for update in (False, True):
+    files = allowed.copy()
+    if not update:
+        files += [ROOT / ".htaccess", ROOT / "storage/.htaccess", ROOT / "storage/index.php"]
+    path = OUT / f"NIKCMS-v{VERSION}-{'UPDATE' if update else 'cPanel'}.zip"
+    with ZipFile(path, "w", ZIP_DEFLATED, compresslevel=9) as archive:
+        for f in sorted(files):
+            assert not f.is_symlink()
+            rel = f.relative_to(ROOT).as_posix()
+            assert rel not in {"app/setup-token.php","storage/config.php","storage/setup-key.php"}
+            info = ZipInfo(rel, date_time=(2020,1,1,0,0,0))
+            info.compress_type = ZIP_DEFLATED
+            info.external_attr = (0o100644 << 16)
+            archive.writestr(info, f.read_bytes())
+    with ZipFile(path) as a:
+        assert a.testzip() is None
+        assert ("storage/index.php" in a.namelist()) == (not update)
+        assert not any(n.startswith("storage/") for n in a.namelist()) if update else True
+    print(hashlib.sha256(path.read_bytes()).hexdigest(), path.name)

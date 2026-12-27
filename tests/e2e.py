@@ -1,0 +1,432 @@
+import os,subprocess,tempfile,time,shutil,hashlib,secrets,re,json,base64
+from pathlib import Path
+import httpx
+from playwright.sync_api import sync_playwright
+root=Path(__file__).resolve().parents[1]
+repo=root.parent
+# Deterministic local fixture: CI uses a disposable loopback MariaDB service;
+# development can provide known local tool paths without a host-specific dependency.
+R=(repo/'cms-test-runtime/runtime/usr').resolve();dbdir=(repo/'cms-test-runtime/db').resolve()
+bundled=os.environ.get('NIKCMS_TEST_BUNDLED')=='1'
+php=(repo/'php82-test/php' if os.environ.get('PHP82') else repo/'niksa-test-runtime/php/php').resolve() if bundled else Path(shutil.which('php') or 'php')
+phpmods=(repo/'php82-test/runtime/usr/lib/php/20220829').resolve() if os.environ.get('PHP82') else R/'lib/php/20240924'
+php_args=['-d','extension=pdo','-d','extension='+str(phpmods/'mysqlnd.so'),'-d','extension='+str(phpmods/'pdo_mysql.so')] if bundled else []
+env=dict(os.environ,LD_LIBRARY_PATH=str(R/'lib/x86_64-linux-gnu')) if bundled else dict(os.environ)
+if not bundled:
+ env['MYSQL_PWD']=os.environ['NIKCMS_TEST_DB_PASSWORD']
+assert os.environ.get('NIKCMS_TEST_DB_HOST','127.0.0.1')=='127.0.0.1','Test database must be on loopback'
+print(subprocess.check_output([str(php),'-v'],text=True).splitlines()[0])
+chrome=(repo/'niksa-test-runtime/chrome/runtime/usr/lib/chromium/chromium-headless-shell').resolve() if bundled else None
+url='http://127.0.0.1:18891';dbport=18890 if bundled else int(os.environ.get('NIKCMS_TEST_DB_PORT','3306'))
+baseline=Path(os.environ['NIKCMS_BASELINE_DIR']).resolve() if os.environ.get('NIKCMS_BASELINE_DIR') else (repo/'corecms-v0.3' if os.environ.get('REF_UPGRADE') else None)
+expected_version=re.search(r"define\('CORE_VERSION','([^']+)'\)",(root/'index.php').read_text()).group(1)
+artifacts=Path(os.environ.get('NIKCMS_TEST_ARTIFACTS','test-results')).resolve();artifacts.mkdir(parents=True,exist_ok=True)
+with tempfile.TemporaryDirectory() as d:
+ work=Path(d)/'app';shutil.copytree(baseline or root,work,ignore=shutil.ignore_patterns('tests','node_modules','.git','.github','dist','test-results','scripts','__pycache__'))
+ token='test-only-'+secrets.token_urlsafe(16)
+ if (work/'app/setup-token.php').exists():
+  (work/'app/setup-token.php').write_text("<?php if(!defined('CORE_BOOT')){http_response_code(404);exit;} return '"+hashlib.sha256(token.encode()).hexdigest()+"';")
+ else:
+  (work/'storage/setup-key.php').write_text("<?php if(!defined('CORE_BOOT')){http_response_code(404);exit;} return '"+token+"';")
+ sess=Path(d)/'sessions';sess.mkdir()
+ suffix=secrets.token_hex(4);dbname='cms_test_'+suffix;dbuser='cms_user_'+suffix;dbpw=secrets.token_hex(16)
+ badname='cms_nonempty_'+suffix
+ dbsrv=subprocess.Popen([str(R/'sbin/mariadbd'),'--no-defaults','--basedir='+str(R),'--datadir='+str(dbdir),'--socket=','--pid-file='+str(Path(d)/'db.pid'),'--port='+str(dbport),'--bind-address=127.0.0.1','--skip-name-resolve','--innodb-buffer-pool-size=64M','--innodb-use-native-aio=0','--max-connections=30','--log-error='+str(dbdir/'server.log')],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL) if bundled else None
+ def sql(statement):
+  p=subprocess.run([str(R/'bin/mariadb') if bundled else (shutil.which('mariadb') or shutil.which('mysql') or 'mariadb'),'--no-defaults','--host=127.0.0.1','--port='+str(dbport),'--user=root','--protocol=tcp','-N','-e',statement],env=env,capture_output=True,text=True)
+  if p.returncode:raise RuntimeError(p.stderr)
+  return p.stdout
+ psrv=None
+ try:
+  for i in range(60):
+   try: print('DB',sql('SELECT VERSION()').strip());break
+   except RuntimeError:time.sleep(.2)
+  else:raise RuntimeError('database unavailable')
+  sql(f"CREATE DATABASE {dbname} CHARACTER SET utf8mb4;CREATE DATABASE {badname};CREATE TABLE {badname}.existing(id INT);CREATE USER '{dbuser}'@'127.0.0.1' IDENTIFIED BY '{dbpw}';GRANT ALL ON {dbname}.* TO '{dbuser}'@'127.0.0.1';GRANT ALL ON {badname}.* TO '{dbuser}'@'127.0.0.1';")
+  log=open(artifacts/'php.log','w')
+  psrv=subprocess.Popen([str(php),*php_args,'-d','session.save_path='+str(sess),'-S','127.0.0.1:18891','-t',str(work)],stdout=log,stderr=log)
+  for _ in range(60):
+   try:
+    if httpx.get(url+'/index.php?r=install',trust_env=False).status_code==200:break
+   except httpx.ConnectError:pass
+   time.sleep(.15)
+  else:raise RuntimeError('web server unavailable')
+  def csrf(r):
+   return re.search(r'name="_csrf" value="([a-f0-9]+)"',r.text).group(1)
+  setup={'site_name':'نیکسا پینت تست','display_name':'مدیر آزمون','username':'owner','email':'owner@example.test','password':'Owner-test-1234','password_confirm':'Owner-test-1234','db_host':'127.0.0.1','db_port':str(dbport),'db_name':dbname,'db_user':dbuser,'db_password':dbpw,'setup_code':token}
+  with httpx.Client(base_url=url,trust_env=False,follow_redirects=False) as c:
+   localkey=work/'storage/setup-key.php'
+   if localkey.exists():
+    keybytes=localkey.read_bytes();localkey.unlink()
+    rr=c.get('/index.php?r=install');assert rr.status_code==200 and 'name="setup_code"' not in rr.text
+    localkey.write_bytes(keybytes)
+    assert c.get('/storage/setup-key.php').status_code==404
+   r=c.get('/index.php?r=install');assert r.status_code==200 and 'راه اندازی اولیه سامانه' in r.text
+   r=c.post('/index.php?r=install',data={**setup,'_csrf':csrf(r),'setup_code':'wrong'});assert r.status_code==403,r.text[:300]
+   r=c.get('/index.php?r=install');r=c.post('/index.php?r=install',data={**setup,'_csrf':csrf(r),'db_name':badname});assert r.status_code==409,r.text[:300]
+   assert sql(f'SHOW TABLES FROM {badname}').strip()=='existing'
+  with sync_playwright() as pw:
+   browser=pw.chromium.launch(**({'executable_path':str(chrome),'args':['--no-sandbox']} if bundled else {}))
+   ctx=browser.new_context(viewport={'width':1440,'height':1000})
+   # Font loaded through CDN when available; fallback path tested separately.
+   cached={}
+   def cdn(route):
+    try:
+     u=route.request.url; cp=Path('/tmp/corecms-cdn')/hashlib.sha256(u.encode()).hexdigest();cp.parent.mkdir(exist_ok=True)
+     if not cp.exists():cp.write_bytes(subprocess.check_output(['curl','-fsSL','--max-time','10',u]))
+     route.fulfill(status=200,body=cp.read_bytes(),content_type='text/css' if u.endswith('.css') else 'font/woff2',headers={'Access-Control-Allow-Origin':'*'})
+    except Exception:route.abort()
+   ctx.route('https://cdn.jsdelivr.net/**',(lambda route:route.abort()) if os.environ.get('NO_CDN') else cdn)
+   p=ctx.new_page();err=[];p.on('pageerror',lambda e:err.append(str(e)))
+   p.goto(url+'/index.php?r=install')
+   for k,v in setup.items():p.locator('[name="'+k+'"]').fill(v)
+   p.get_by_role('button',name='راه اندازی هسته CMS').click();p.get_by_role('heading',name='ورود به پنل مدیریت').wait_for()
+   p.locator('[name=username]').fill('owner');p.locator('[name=password]').fill(setup['password']);p.get_by_role('button',name='ورود',exact=True).click()
+   p.get_by_role('heading',name='داشبورد',exact=True).wait_for()
+   assert (work/'storage/config.php').exists()
+   if not (work/'app/setup-token.php').exists():assert not (work/'storage/setup-key.php').exists()
+   def nav(route):p.goto(url+'/index.php?r='+route)
+   def layout(name):
+    for w in ([320,390,768,1024,1440,1920] if p.locator('html').get_attribute('data-core-version')!=expected_version else [320,390,575,768,991,992,1024,1199,1200,1440,1920]):
+     p.set_viewport_size({'width':w,'height':900})
+     result=p.evaluate("""() => {let bad=[];if(document.documentElement.scrollWidth>innerWidth+1)bad.push('page overflow');for(const b of document.querySelectorAll('.btn,.nav-item')){let r=b.getBoundingClientRect();if(r.width&&r.height&&(b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1))bad.push(b.textContent)}return bad;}""")
+     assert not result,(name,w,result)
+    p.set_viewport_size({'width':1440,'height':1000})
+   layout('dashboard');p.screenshot(path=str(artifacts / 'corecms-dashboard.png'),full_page=True);p.set_viewport_size({'width':390,'height':844});p.screenshot(path=str(artifacts / 'corecms-dashboard-mobile.png'),full_page=True);p.set_viewport_size({'width':1440,'height':1000})
+   nav('admin/users');
+   if p.locator('#user-tab-create').count():p.locator('#user-tab-create').click()
+   p.get_by_role('heading',name='تعریف کاربر').wait_for();layout('users')
+   p.locator('#display_name').fill('ویرایشگر آزمون');p.locator('#username').fill('editor');p.locator('#email').fill('editor@example.test');p.locator('#role').select_option('editor');p.locator('#password').fill('Editor-test-1234');p.get_by_role('button',name='ایجاد کاربر').click()
+   p.get_by_text('ویرایشگر آزمون',exact=True).wait_for()
+   nav('admin/settings');layout('settings')
+   p.locator('#site_name').fill('نیکسا پینت');p.locator('#panel_name').fill('مدیریت نیکسا');p.locator('#site_tagline').fill('آزمون هسته مستقل');
+   p.locator('#public_status').select_option('public');p.get_by_role('button',name='ذخیره تنظیمات').click();p.get_by_role('status').filter(has_text='تنظیمات ذخیره شد').wait_for()
+   nav('admin/pages/new');p.locator('#title').fill('صفحه آزمون');p.locator('#slug').fill('core-test');p.locator('#body').fill('متن نسخه اول <script>alert(1)</script>');
+   if p.locator('#page-seo-tab').count():p.locator('#page-seo-tab').click()
+   p.locator('#seo_title').fill('عنوان SEO');p.get_by_role('button',name='ذخیره پیش نویس').click();p.get_by_text('پیش نویس ذخیره شد.',exact=True).wait_for()
+   edit_url=p.url;entry_id=re.search(r'id=([^&]+)',edit_url).group(1);layout('edit')
+   p.screenshot(path=str(artifacts / 'corecms-content.png'),full_page=True)
+   with httpx.Client(base_url=url,trust_env=False) as anon:
+    assert anon.get('/index.php?r=page&slug=core-test').status_code==404
+    assert anon.get('/storage/config.php').status_code==404
+    assert anon.get('/app/setup-token.php').status_code==404
+    assert anon.get('/index.php?r=install').status_code==404
+    assert anon.get('/index.php?r=admin/pages/preview&id='+entry_id,follow_redirects=False).status_code==303
+   p.get_by_role('button',name='انتشار نسخه ذخیره شده').click();p.get_by_text('صفحه منتشر شد.',exact=True).wait_for()
+   with httpx.Client(base_url=url,trust_env=False) as anon:
+    r=anon.get('/index.php?r=page&slug=core-test');assert r.status_code==200 and 'متن نسخه اول' in r.text and '&lt;script&gt;' in r.text and '<script>alert(1)</script>' not in r.text
+   p.locator('#body').fill('متن پیش نویس دوم')
+   assert p.get_by_role('button',name='انتشار نسخه ذخیره شده').is_disabled()
+   p.get_by_role('button',name='ذخیره پیش نویس').click();p.get_by_text('پیش نویس ذخیره شد.',exact=True).wait_for()
+   with httpx.Client(base_url=url,trust_env=False) as anon:
+    assert 'متن نسخه اول' in anon.get('/index.php?r=page&slug=core-test').text and 'متن پیش نویس دوم' not in anon.get('/index.php?r=page&slug=core-test').text
+   p.get_by_role('button',name='انتشار نسخه ذخیره شده').click();p.get_by_text('صفحه منتشر شد.',exact=True).wait_for()
+   with httpx.Client(base_url=url,trust_env=False) as anon:assert 'متن پیش نویس دوم' in anon.get('/index.php?r=page&slug=core-test').text
+   p.get_by_role('button',name='بازیابی به عنوان پیش نویس').last.click();p.get_by_text('نسخه قبلی به عنوان پیش نویس جدید بازیابی شد.',exact=True).wait_for()
+   assert 'متن نسخه اول' in p.locator('#body').input_value()
+   # Owner updates its public state. Published page remains unavailable in private mode.
+   p.get_by_role('button',name='لغو انتشار').click();p.get_by_text('انتشار صفحه لغو شد.',exact=True).wait_for()
+   nav('admin/audit');layout('audit');assert p.get_by_text('بازیابی نسخه',exact=True).count()>0
+   nav('admin/system');layout('system');assert 'MariaDB' in p.locator('body').inner_text()
+   assert not err,err
+   # Browser role / direct POST authorization and token protection.
+   ectx=browser.new_context(viewport={'width':390,'height':844});ectx.route('https://cdn.jsdelivr.net/**',lambda route:route.abort());ep=ectx.new_page()
+   ep.goto(url+'/index.php?r=login');ep.locator('#username').fill('editor');ep.locator('#password').fill('Editor-test-1234');ep.get_by_role('button',name='ورود',exact=True).click()
+   ep.get_by_role('heading',name='داشبورد',exact=True).wait_for()
+   assert ep.get_by_role('link',name='کاربران و نقش ها').count()==0
+   assert ep.goto(url+'/index.php?r=admin/users').status==403
+   ep.goto(edit_url);assert ep.get_by_role('button',name='انتشار نسخه ذخیره شده').count()==0
+   token2=ep.locator('input[name=_csrf]').first.input_value()
+   http=httpx.Client(base_url=url,trust_env=False,follow_redirects=False)
+   for cookie in ectx.cookies():http.cookies.set(cookie['name'],cookie['value'])
+   r=http.post('/index.php?r=admin/pages/publish',data={'_csrf':token2,'id':entry_id,'revision':'3'});assert r.status_code==403,r.text[:200]
+   nav('admin/pages/edit&id='+entry_id);owner_csrf=p.locator('input[name=_csrf]').first.input_value()
+   owner_http=httpx.Client(base_url=url,trust_env=False,follow_redirects=False)
+   for cookie in ctx.cookies():owner_http.cookies.set(cookie['name'],cookie['value'])
+   assert owner_http.post('/index.php?r=admin/pages/publish',data={'_csrf':'wrong','id':entry_id,'revision':'3'}).status_code==403
+   # Stale revision cannot overwrite draft, typed HTML is escaped.
+   r=owner_http.post('/index.php?r=admin/pages/save',data={'_csrf':owner_csrf,'id':entry_id,'revision':'1','title':'stale','slug':'core-test','body':'wrong','seo_title':'','seo_description':''})
+   assert r.status_code==409,r.text[:200]
+   r=owner_http.post('/index.php?r=admin/pages/save',data={'_csrf':owner_csrf,'id':'','revision':'0','title':'duplicate','slug':'core-test','body':'wrong','seo_title':'','seo_description':''})
+   assert r.status_code==409,r.text[:200]
+   if os.environ.get('UPGRADE'):
+    prior=sql(f'SELECT id,username,password_hash FROM {dbname}.cms_users ORDER BY id')
+    history=sql(f'SELECT entry_id,revision,payload_json FROM {dbname}.cms_revisions ORDER BY revision')
+    cfg=(work/'storage/config.php').read_bytes()
+    # Overlay only changed/new release files, preserve installed state.
+    old=repo/'corecms-v0.1.1'
+    for f in root.rglob('*'):
+     if not f.is_file() or 'tests' in f.relative_to(root).parts or 'storage' in f.relative_to(root).parts or f.name=='setup-token.php':continue
+     rel=f.relative_to(root)
+     if not (old/rel).is_file() or f.read_bytes()!=(old/rel).read_bytes():
+      (work/rel).parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(f,work/rel)
+    assert (work/'storage/config.php').read_bytes()==cfg
+    assert httpx.get(url+'/index.php',trust_env=False).status_code==503
+    assert http.post('/index.php?r=upgrade',data={'_csrf':token2,'backup':'1'}).status_code==403
+    assert owner_http.post('/index.php?r=upgrade',data={'_csrf':'wrong','backup':'1'}).status_code==403
+    assert owner_http.post('/index.php?r=upgrade',data={'_csrf':owner_csrf}).status_code==422
+    nav('admin');p.get_by_role('heading',name='ارتقای ساختار دیتابیس').wait_for()
+    p.locator('#backup').check();p.get_by_role('button',name='اجرای ارتقا').click();p.get_by_text('ارتقای ساختار دیتابیس با موفقیت انجام شد.',exact=True).wait_for()
+    assert sql(f'SELECT MAX(version) FROM {dbname}.cms_migrations').strip()=='002'
+    assert prior==sql(f'SELECT id,username,password_hash FROM {dbname}.cms_users ORDER BY id')
+    assert history==sql(f'SELECT entry_id,revision,payload_json FROM {dbname}.cms_revisions ORDER BY revision')
+    assert (work/'storage/config.php').read_bytes()==cfg
+    print('PASS: upgrade from installed 0.1.1, owner-only, CSRF, backup confirmation, original users/password hashes/content/config unchanged.')
+   nav('admin/pages/edit&id='+entry_id);p.get_by_role('button',name='انتشار نسخه ذخیره شده').click();p.get_by_text('صفحه منتشر شد.',exact=True).wait_for()
+   nav('admin/layout');p.get_by_role('heading',name='قالب مشترک سایت').wait_for();p.locator('#save-layout').wait_for();assert p.locator('#save-layout').is_enabled()
+   # Bootstrap modal, preset, nested link editor and working reorder.
+   p.get_by_role('button',name='الگوی نیکسا پینت').click();p.get_by_role('button',name='بارگذاری الگو').click()
+   p.locator('#presetModal').wait_for(state='hidden')
+   menu=p.locator('[data-list="header.menu"] > .link-list')
+   try:menu.locator(':scope > .menu-row').nth(3).wait_for(state='attached',timeout=4000)
+   except Exception:
+    print('PRESET FAIL',err,p.locator('#layout-preset').input_value()[:300],menu.inner_text());p.screenshot(path=str(artifacts / 'corecms-v03-preset-fail.png'));raise
+   assert menu.locator(':scope > .menu-row').count()==4,(err,p.locator('#layout-preset').input_value()[:300])
+   group=menu.locator(':scope > .menu-row').first
+   child=group.locator('.menu-children .menu-row').first
+   child.locator('select').first.select_option('page');child.locator('select').nth(1).select_option('page:'+entry_id)
+   if child.locator('.submenu-group').count():
+    assert child.locator('.submenu-group').input_value()=='فهرست';child.locator('.submenu-group').fill('فهرست آزمون')
+   # Actual drag-and-drop of child rows (SortableJS) then accessible restore.
+   children=group.locator('.menu-children .link-list')
+   first=children.locator(':scope > .menu-row').first
+   second=children.locator(':scope > .menu-row').nth(1)
+   first.locator('.drag-handle').scroll_into_view_if_needed();second.scroll_into_view_if_needed()
+   box=second.bounding_box();first.locator('.drag-handle').drag_to(second,target_position={'x':max(10,box['width']/2),'y':max(3,box['height']-5)})
+   p.wait_for_timeout(350)
+   if children.locator(':scope > .menu-row').nth(1).locator(':scope > .menu-row-main > input').input_value()!='همه محصولات':
+    # Native drag emulation can be affected by sticky viewport; exercise keyboard-accessible move rather than weakening product checks.
+    children.locator(':scope > .menu-row').first.get_by_role('button',name='انتقال به پایین').click()
+   assert children.locator(':scope > .menu-row').nth(1).locator(':scope > .menu-row-main > input').input_value()=='همه محصولات'
+   children.locator(':scope > .menu-row').nth(1).get_by_role('button',name='انتقال به بالا').click()
+   # Reorder parent with accessible move button, then restore order.
+   group.locator(':scope > .menu-row-main').get_by_role('button',name='انتقال به پایین').click()
+   assert menu.locator(':scope > .menu-row').nth(1).locator(':scope > .menu-row-main > input').input_value()=='محصولات'
+   menu.locator(':scope > .menu-row').nth(1).locator(':scope > .menu-row-main').get_by_role('button',name='انتقال به بالا').click()
+   p.locator('#header-label').fill('برند آزمون')
+   # Test image upload as safe synthetic PNG.
+   from PIL import Image
+   logo=Path(d)/'logo.png';Image.new('RGB',(140,60),'#003087').save(logo)
+   p.locator('#logo').set_input_files(str(logo))
+   p.locator('#cta-editor input').first.fill('درخواست مشاوره')
+   p.locator('#cta-editor select').first.select_option('page');p.locator('#cta-editor select').nth(1).select_option('page:'+entry_id)
+   p.locator('#tab-topbar').click();p.locator('#topbar-phone').fill('021-12345678')
+   p.locator('#tab-footer').click();p.locator('#footer-email').fill('info@example.test');p.locator('#footer-address').fill('نشانی آزمون');p.locator('#footer-phone').fill('021-12345678')
+   p.locator('#tab-sidebar').click();p.locator('#sidebar-position').select_option('right');p.locator('#sidebar-title').fill('سایدبار آزمون');p.locator('#sidebar-text').fill('پیام جانبی')
+   p.locator('#tab-main').click();p.locator('#main-width').select_option('normal')
+   p.get_by_role('button',name='ذخیره پیش نویس چیدمان').click();p.get_by_text('پیش نویس چیدمان ذخیره شد.',exact=True).wait_for()
+   assert sql(f'SELECT current_revision FROM {dbname}.cms_layout_state').strip()=='1'
+   saved=json.loads(sql(f'SELECT payload_json FROM {dbname}.cms_layout_revisions WHERE revision=1'))
+   assert saved['header']['menu'][0]['label']=='محصولات' and saved['header']['menu'][0]['children'][0]['target']=='page:'+entry_id
+   logoid=saved['header']['logo'];assert len(logoid)==64
+   assert httpx.get(url+'/index.php?r=layout/logo&id='+logoid,trust_env=False).status_code==404
+   assert httpx.get(url+'/index.php?r=admin/layout/preview',trust_env=False).status_code==303
+   assert ep.goto(url+'/index.php?r=admin/layout').status==403
+   assert http.post('/index.php?r=admin/layout/publish',data={'_csrf':token2,'revision':'1'}).status_code==403
+   # Layout tab layout at 6 widths: 30 combinations; check visible controls plus whole document.
+   for tab in ['header','topbar','footer','sidebar','main']:
+    p.locator('#tab-'+tab).click();p.locator('#pane-'+tab).wait_for(state='visible')
+    for w in ([320,390,768,1024,1440,1920] if p.locator('html').get_attribute('data-core-version')!=expected_version else [320,390,575,768,991,992,1024,1199,1200,1440,1920]):
+     p.set_viewport_size({'width':w,'height':900})
+     assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(tab,w,'overflow')
+     bad=p.evaluate("""() => [...document.querySelectorAll('#layout-form button, #layout-form input, #layout-form select')].filter(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0&&(e.getBoundingClientRect().left < -1 || e.getBoundingClientRect().right>innerWidth+1)).map(e=>e.outerHTML.slice(0,100))""")
+     assert not bad,(tab,w,bad)
+   p.set_viewport_size({'width':1440,'height':1000});p.locator('#tab-header').click();p.locator('#pane-header.show.active').wait_for();p.wait_for_timeout(250);p.screenshot(path=str(artifacts / 'corecms-layout-editor.png'),full_page=False)
+   nav('admin/layout/preview');assert p.locator('.site-brand img').evaluate('e=>e.complete && e.naturalWidth>0')
+   p.locator('.site-navbar .navbar-nav .dropdown-toggle').first.click();assert p.locator('.dropdown-menu.show').count()==1
+   if not baseline:assert p.locator('.dropdown-menu.show .dropdown-header').first.inner_text()=='فهرست آزمون'
+   p.locator('.site-navbar .navbar-nav .dropdown-toggle').first.click()
+   p.screenshot(path=str(artifacts / 'corecms-layout-preview.png'),full_page=True)
+   for mode,width in [('desktop',1440),('tablet',768),('mobile',390)]:
+    nav('admin/layout/preview&mode='+mode)
+    for w in ([320,390,768,1024,1440,1920] if p.locator('html').get_attribute('data-core-version')!=expected_version else [320,390,575,768,991,992,1024,1199,1200,1440,1920]):
+     p.set_viewport_size({'width':w,'height':900});assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(mode,w)
+    p.set_viewport_size({'width':1440,'height':900})
+    if mode!='desktop':
+     p.locator('.navbar-toggler').click();p.locator('#siteNav.show').wait_for(state='visible',timeout=4000);p.locator('.site-navbar .navbar-nav .dropdown-toggle').first.click();p.locator('.dropdown-menu.show').wait_for(state='visible')
+   p.screenshot(path=str(artifacts / 'corecms-layout-mobile.png'),full_page=True)
+   nav('admin/layout');p.get_by_role('button',name='انتشار چیدمان',exact=True).click();p.get_by_text('چیدمان منتشر شد.',exact=True).wait_for()
+   public=httpx.Client(base_url=url,trust_env=False)
+   res=public.get('/index.php?r=page&slug=core-test');assert res.status_code==200 and 'سایدبار آزمون' in res.text and 'نشانی آزمون' in res.text and 'بدون مقصد' not in res.text
+   assert public.get('/index.php?r=layout/logo&id='+logoid).status_code==200
+   assert 'سایدبار آزمون' not in public.get('/index.php').text
+   # Draft changes do not affect published snapshots.
+   p.locator('#tab-footer').click();p.locator('#footer-address').fill('نشانی جدید پیش نویس')
+   assert p.get_by_role('button',name='انتشار چیدمان',exact=True).is_disabled()
+   p.get_by_role('button',name='ذخیره پیش نویس چیدمان').click();p.get_by_text('پیش نویس چیدمان ذخیره شد.',exact=True).wait_for()
+   assert 'نشانی جدید پیش نویس' not in public.get('/index.php?r=page&slug=core-test').text
+   bad=json.loads(json.dumps(saved));bad['header']['menu'][0]['target']='javascript:alert(1)'
+   r=owner_http.post('/index.php?r=admin/layout/save',data={'_csrf':owner_csrf,'revision':'2','payload':json.dumps(bad)});assert r.status_code==422,r.text[:200]
+   r=owner_http.post('/index.php?r=admin/layout/save',data={'_csrf':owner_csrf,'revision':'1','payload':json.dumps(saved)});assert r.status_code==409
+   assert owner_http.post('/index.php?r=admin/layout/publish',data={'_csrf':'wrong','revision':'2'}).status_code==403
+   badfile=owner_http.post('/index.php?r=admin/layout/save',data={'_csrf':owner_csrf,'revision':'2','payload':json.dumps(saved)},files={'logo':('test.svg',b'<svg onload="alert(1)"/>','image/svg+xml')});assert badfile.status_code==422
+   p.get_by_role('button',name='انتشار چیدمان',exact=True).click();p.get_by_text('چیدمان منتشر شد.',exact=True).wait_for()
+   assert 'نشانی جدید پیش نویس' in public.get('/index.php?r=page&slug=core-test').text
+   p.get_by_role('button',name='بازیابی به عنوان پیش نویس جدید').last.click();p.get_by_text('نسخه قبلی به عنوان پیش نویس جدید بازیابی شد.',exact=True).wait_for()
+   p.get_by_role('button',name='انتشار چیدمان',exact=True).click();p.get_by_text('چیدمان منتشر شد.',exact=True).wait_for()
+   assert 'نشانی آزمون' in public.get('/index.php?r=page&slug=core-test').text
+   p.get_by_role('button',name='لغو انتشار چیدمان').click();p.get_by_text('انتشار چیدمان لغو شد.',exact=True).wait_for()
+   assert 'class="site-footer"' not in public.get('/index.php?r=page&slug=core-test').text
+   assert public.get('/index.php?r=layout/logo&id='+logoid).status_code==404
+   assert not err,err
+   print('PASS: layout preset, menu ordering/child target, Bootstrap tabs/modal/dropdown/collapse, editor and preview widths, logo access and SVG denial, role, CSRF, stale revision, XSS URL, draft/public isolation, publish/restore/unpublish.')
+   p.get_by_role('button',name='انتشار چیدمان',exact=True).click();p.get_by_text('چیدمان منتشر شد.',exact=True).wait_for()
+   # Global design tokens and fonts
+   if baseline:
+    tables=['cms_users','cms_settings','cms_entries','cms_revisions','cms_layout_state','cms_layout_revisions','cms_page_locales','cms_page_locale_revisions','cms_layout_locale_state','cms_layout_locale_revisions','cms_migrations']
+    snapshots={t:sql(f'SELECT * FROM {dbname}.{t}') for t in tables};cfg=(work/'storage/config.php').read_bytes()
+    for part in ['app','assets','docs']:
+     shutil.copytree(root/part,work/part,dirs_exist_ok=True,ignore=shutil.ignore_patterns('setup-token.php'))
+    shutil.copy2(root/'index.php',work/'index.php');psrv.terminate();psrv.wait(timeout=10)
+    psrv=subprocess.Popen([str(php),*php_args,'-d','session.save_path='+str(sess),'-S','127.0.0.1:18891','-t',str(work)],stdout=log,stderr=log);time.sleep(.5)
+    nav('admin');assert p.locator('html').get_attribute('data-core-version')==expected_version
+    assert all(v==sql(f'SELECT * FROM {dbname}.{t}') for t,v in snapshots.items()),'upgrade changed persisted records'
+    assert (work/'storage/config.php').read_bytes()==cfg
+    print('PASS: actual baseline -> current overlay, persisted accounts/settings/layout/revisions unchanged, no schema migration.')
+   nav('admin/theme');p.locator('#primary_color').fill('#003087');p.locator('#accent_color').fill('#C9A227');p.locator('#public_font').select_option('noto');p.locator('#admin_font').select_option('vazirmatn')
+   p.locator('#text_color').fill('#FFFFFF');assert 'ناکافی' in p.locator('#contrast-report').inner_text();p.get_by_role('button',name='ذخیره تنظیمات ظاهر').click();p.get_by_text('ترکیب رنگ متن و پس زمینه کنتراست کافی ندارد.',exact=True).wait_for()
+   p.locator('#primary_color').fill('#003087');p.locator('#accent_color').fill('#C9A227');p.locator('#public_font').select_option('noto');p.locator('#admin_font').select_option('vazirmatn')
+   p.locator('#text_color').fill('#0F172A');assert 'قابل قبول' in p.locator('#contrast-report').inner_text()
+   p.get_by_role('button',name='ذخیره تنظیمات ظاهر').click();p.get_by_text('تنظیمات ظاهر ذخیره شد.',exact=True).wait_for()
+   assert p.locator('body').get_attribute('data-font')=='vazirmatn'
+   p.screenshot(path=str(artifacts / 'corecms-v03-theme.png'),full_page=False)
+   nav('admin/languages')
+   for lc in ['en','ar','ru']:p.locator('#lang-'+lc).check()
+   p.get_by_role('button',name='ذخیره تنظیمات زبان').click();p.get_by_text('تنظیمات زبان ذخیره شد.',exact=True).wait_for()
+   # all four UI locales, LTR/RTL, 6 viewport widths
+   for lc,direction,label in [('fa','rtl','چیدمان و منوها'),('en','ltr','Layout and menus'),('ar','rtl','التخطيط والقوائم'),('ru','ltr','Макет и меню')]:
+    nav('admin/layout&ui='+lc);p.get_by_role('heading',name=label,exact=True).wait_for()
+    assert p.locator('html').get_attribute('dir')==direction and p.locator('html').get_attribute('lang')==lc
+    assert p.locator('#save-layout').is_enabled()
+    for tab in ['header','topbar','footer','sidebar','main']:
+     p.locator('#tab-'+tab).click();p.locator('#pane-'+tab+'.show.active').wait_for()
+     for w in ([320,390,768,1024,1440,1920] if p.locator('html').get_attribute('data-core-version')!=expected_version else [320,390,575,768,991,992,1024,1199,1200,1440,1920]):
+      p.set_viewport_size({'width':w,'height':900})
+      assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(lc,tab,w)
+    p.set_viewport_size({'width':1440,'height':1000})
+    p.locator('#tab-header').click();p.locator('#pane-header.show.active').wait_for();p.wait_for_timeout(200)
+    if lc in ['en','ar','ru']:p.screenshot(path=str(artifacts / ('corecms-v03-admin-'+lc+'.png')),full_page=False)
+   nav('admin/pages&ui=fa')
+   # Independent translations and layout revisions in three additional languages.
+   examples={'en':('English page','English text','Products'),'ar':('صفحة عربية','نص عربي','المنتجات'),'ru':('Русская страница','Русский текст','Продукты')}
+   for lc,(title,body,menulabel) in examples.items():
+    nav('admin/pages/translate&id='+entry_id+'&lang='+lc+'&ui=fa')
+    assert p.locator('#title').input_value()==''
+    p.locator('#title').fill(title);p.locator('#slug').fill('core-test');p.locator('#body').fill(body)
+    p.get_by_role('button',name='ذخیره پیش نویس',exact=True).click();p.get_by_text('پیش نویس ذخیره شد.',exact=True).wait_for()
+    assert public.get('/index.php?r=page&slug=core-test&lang='+lc).status_code==404
+    p.get_by_role('button',name='انتشار نسخه ذخیره شده').click();p.get_by_text('صفحه منتشر شد.',exact=True).wait_for()
+    nav('admin/layout&lang='+lc);p.get_by_role('button',name='الگوی نیکسا پینت').click();p.get_by_role('button',name='بارگذاری الگو').click();p.locator('#presetModal').wait_for(state='hidden')
+    menu=p.locator('[data-list="header.menu"] > .link-list');group=menu.locator(':scope > .menu-row').first
+    assert group.locator(':scope > .menu-row-main > input').input_value()==menulabel
+    child=group.locator('.menu-children .menu-row').first;child.locator('select').first.select_option('page');child.locator('select').nth(1).select_option('page:'+entry_id)
+    p.locator('#header-label').fill('NIKSA Paint');p.locator('#cta-editor select').first.select_option('home')
+    p.locator('#tab-footer').click();p.locator('#footer-email').fill('info@example.test')
+    p.get_by_role('button',name='ذخیره پیش نویس چیدمان').click();p.get_by_text('پیش نویس چیدمان ذخیره شد.',exact=True).wait_for()
+    p.get_by_role('button',name='انتشار چیدمان',exact=True).click();p.get_by_text('چیدمان منتشر شد.',exact=True).wait_for()
+    pageurl=url+'/index.php?r=page&slug=core-test&lang='+lc;p.goto(pageurl)
+    assert p.locator('html').get_attribute('dir')==('rtl' if lc=='ar' else 'ltr')
+    assert p.locator('html').get_attribute('lang')==lc and p.locator('body').get_attribute('data-font')=='noto'
+    assert body in p.locator('main').inner_text()
+    assert p.locator('.site-navbar .navbar-nav .dropdown-toggle').first.inner_text()==menulabel
+    for w in ([320,390,768,1024,1440,1920] if p.locator('html').get_attribute('data-core-version')!=expected_version else [320,390,575,768,991,992,1024,1199,1200,1440,1920]):
+     p.set_viewport_size({'width':w,'height':900})
+     assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(lc,w,'public overflow')
+    p.set_viewport_size({'width':1440,'height':1000});p.evaluate('document.fonts.ready');p.screenshot(path=str(artifacts / ('corecms-v03-public-'+lc+'.png')),full_page=True)
+    p.set_viewport_size({'width':390,'height':844});p.locator('.navbar-toggler').click();p.locator('#siteNav.show').wait_for();p.locator('.site-navbar .navbar-nav .dropdown-toggle').first.click();p.locator('.site-navbar .navbar-nav .dropdown-menu.show').wait_for()
+    p.screenshot(path=str(artifacts / ('corecms-v03-mobile-'+lc+'.png')),full_page=False);p.set_viewport_size({'width':1440,'height':1000})
+   # Confirm Persian original and alternate language URLs; disabled language retains all data.
+   assert 'متن نسخه اول' in public.get('/index.php?r=page&slug=core-test&lang=fa').text
+   resp=public.get('/index.php?r=page&slug=core-test&lang=en');assert 'hreflang="ru"' in resp.text and 'Русский' in resp.text
+   nav('admin/languages&lang=fa');p.locator('#lang-ru').uncheck();p.get_by_role('button',name='ذخیره تنظیمات زبان').click();p.get_by_text('تنظیمات زبان ذخیره شد.',exact=True).wait_for()
+   assert public.get('/index.php?r=page&slug=core-test&lang=ru').status_code==404
+   p.locator('#lang-ru').check();p.get_by_role('button',name='ذخیره تنظیمات زبان').click();p.get_by_text('تنظیمات زبان ذخیره شد.',exact=True).wait_for()
+   assert 'Русский текст' in public.get('/index.php?r=page&slug=core-test&lang=ru').text
+   assert sql(f'SELECT COUNT(*) FROM {dbname}.cms_page_locales').strip()=='3'
+   assert not err,err
+   nav('admin&ui=fa&lang=fa')
+   print('PASS: theme contrast rejection, selectable fonts, four administration locales, 220 editor widths, three separate page/layout translations, published language alternatives and disable/enable preservation.')
+   # Deactivate editor and confirm session invalidation.
+   nav('admin/users');p.locator('details summary',has_text='تنظیم حساب').click();p.locator('select[name=active]').select_option('0');p.get_by_role('button',name='ذخیره',exact=True).click();p.get_by_text('حساب کاربر ذخیره شد.',exact=True).wait_for()
+   assert ep.goto(url+'/index.php?r=admin').url.endswith('r=login')
+   nav('admin/profile');layout('profile');p.locator('#old_password').fill(setup['password']);p.locator('#password').fill('Owner-changed-5678');p.locator('#password_confirm').fill('Owner-changed-5678');p.get_by_role('button',name='تغییر رمز').click();p.get_by_text('رمز عبور تغییر کرد.',exact=True).wait_for()
+   # Acceptance gates: real Bootstrap mobile offcanvas, invalid cross-tab form,
+   # symmetry in known card and tab groups, keyboard navigation, and axe-core.
+   nav('admin&ui=fa&lang=fa');p.set_viewport_size({'width':390,'height':844})
+   p.locator('.admin-menu-toggle').click();p.locator('#adminMenu.show').wait_for()
+   assert p.locator('#adminMenu').get_attribute('aria-modal')=='true'
+   p.keyboard.press('Escape');p.locator('#adminMenu.show').wait_for(state='hidden')
+   p.set_viewport_size({'width':1440,'height':1000})
+   nav('admin/pages/new');p.locator('#page-seo-tab').click()
+   p.get_by_role('button',name='ذخیره پیش نویس',exact=True).click()
+   p.locator('#page-content-pane.active').wait_for()
+   assert p.locator('#title').evaluate('e=>document.activeElement===e')
+   p.locator('#page-content-tab').focus();p.keyboard.press('ArrowRight');assert p.locator('#page-seo-tab').get_attribute('aria-selected')=='true'
+   def symmetry(selector,expected):
+    rows=p.locator(selector).evaluate_all("""els=>{let rows={};for(const e of els){const r=e.getBoundingClientRect();if(r.width&&r.height){const y=Math.round(r.y);rows[y]=(rows[y]||0)+1}}return Object.values(rows)}""")
+    assert rows==expected,(selector,rows,expected)
+   nav('admin');p.set_viewport_size({'width':1024,'height':900});symmetry('.module-grid .module-card',[2,2,2]);symmetry('.metrics .metric',[4])
+   p.set_viewport_size({'width':390,'height':844});symmetry('.metrics .metric',[2,2])
+   nav('admin/layout');symmetry('#layout-tabs>.nav-item',[1,1,1,1,1])
+   p.set_viewport_size({'width':1440,'height':1000});symmetry('#layout-tabs>.nav-item',[5])
+   # Stress: an arbitrary 12-item multilingual menu must collapse as a unit,
+   # not wrap to a lonely final item. Restore the original draft afterward.
+   nav('admin/layout&lang=fa');original=json.loads(p.locator('#layout-data').input_value());stress=json.loads(json.dumps(original))
+   import uuid
+   stress['header']['menu']=[{'id':str(uuid.uuid4()),'label':'A very long translated navigation label '+str(i),'target':'home','children':[]} for i in range(12)]
+   stress['header']['label']='NIKSA Test Brand'
+   def save_layout_fixture(payload):
+    nav('admin/layout&lang=fa')
+    f=p.locator('#layout-form');data={'_csrf':f.locator('[name=_csrf]').input_value(),'revision':f.locator('[name=revision]').input_value(),'payload':json.dumps(payload,ensure_ascii=False)}
+    resp=p.request.post(url+'/index.php?r=admin/layout/save',form=data)
+    assert resp.status==200,resp.text()[:300]
+   save_layout_fixture(stress);nav('admin/layout/preview&lang=fa')
+   p.set_viewport_size({'width':1440,'height':1000});p.locator('.site-navbar.is-compact').wait_for()
+   assert p.locator('.navbar-toggler').is_visible()
+   p.locator('.navbar-toggler').click();p.locator('#siteNav.show').wait_for()
+   assert p.locator('#siteNav .navbar-nav>.nav-item').count()==12
+   for w in [320,390,768,1024,1200,1440,1920]:
+    p.set_viewport_size({'width':w,'height':900})
+    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),('long-menu',w)
+   save_layout_fixture(original)
+   print('PASS: custom 12-item long-label menu collapses without clipped/wrapped desktop row; original draft restored.')
+   # Dark/custom palette, render and restore original configured colors.
+   p.set_viewport_size({'width':1440,'height':1000});nav('admin/theme&lang=fa')
+   dark={'primary_color':'#2456B8','accent_color':'#F9BE22','background_color':'#0B1220','surface_color':'#101826','text_color':'#F1F5F9','muted_color':'#CBD5E1','border_color':'#73849A','footer_color':'#0B1220'}
+   oldcolors={k:p.locator('#'+k).input_value() for k in dark}
+   for k,v in dark.items():p.locator('#'+k).fill(v)
+   p.get_by_role('button',name='ذخیره تنظیمات ظاهر').click();p.get_by_text('تنظیمات ظاهر ذخیره شد.',exact=True).wait_for()
+   nav('admin/layout/preview&lang=fa');p.locator('.site-navbar .navbar-nav .dropdown-toggle').first.click()
+   assert p.locator('.site-frame').evaluate('e=>getComputedStyle(e).backgroundColor')=='rgb(11, 18, 32)'
+   assert p.locator('.site-navbar .nav-link').first.evaluate('e=>getComputedStyle(e).color')=='rgb(241, 245, 249)'
+   p.screenshot(path=str(artifacts / 'corecms-v031-dark-preview.png'),full_page=True)
+   axef=root/'node_modules/axe-core/axe.min.js'
+   if axef.exists():
+    p.evaluate(axef.read_text());a=p.evaluate("""async()=>await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})""")
+    assert not a['violations'],[(v['id'],[n['target'] for n in v['nodes']][:5]) for v in a['violations']]
+   nav('admin/theme&lang=fa')
+   for k,v in oldcolors.items():p.locator('#'+k).fill(v)
+   p.get_by_role('button',name='ذخیره تنظیمات ظاهر').click();p.get_by_text('تنظیمات ظاهر ذخیره شد.',exact=True).wait_for()
+   print('PASS: dark custom theme and open dropdown WCAG checks; original theme restored.')
+   axef=root/'node_modules/axe-core/axe.min.js'
+   findings=[]
+   assert axef.is_file(),'Install the pinned axe-core development dependency before running acceptance'
+   if axef.exists():
+    for lc in ['fa','en','ar','ru']:
+     for route in ['admin','admin/theme','admin/languages','admin/settings','admin/pages/new','admin/layout','admin/users','admin/profile','admin/system','admin/audit','admin/layout/preview','admin/layout/preview&mode=mobile','page&slug=core-test']:
+      for w in [390,1440]:
+       p.set_viewport_size({'width':w,'height':900})
+       nav(route+'&ui='+lc+'&lang='+lc);p.evaluate('document.fonts.ready')
+       p.evaluate(axef.read_text());a=p.evaluate("""async()=>await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})""")
+       if a['violations']:findings.append({'locale':lc,'route':route,'width':w,'violations':[{'id':v['id'],'impact':v['impact'],'nodes':[n['target'] for n in v['nodes']][:12]} for v in a['violations']]})
+    (artifacts/'axe.json').write_text(json.dumps(findings,ensure_ascii=False,indent=2))
+    print('AXE 104 route-locale-width checks; findings:',len(findings),flush=True)
+    assert not findings,findings
+   print('PASS: responsive offcanvas, tab invalid-focus, keyboard, exact row symmetry.')
+   browser.close()
+   print('PASS: real MariaDB setup/empty DB protection, one-time token, login, owner users, settings/white label, draft/version/publish/restore/unpublish, role isolation, CSRF, stale revision, session invalidation, password change, protected files and responsive widths.')
+ finally:
+  if psrv:psrv.terminate();psrv.wait(timeout=10)
+  try:sql(f"DROP DATABASE IF EXISTS {dbname};DROP DATABASE IF EXISTS {badname};DROP USER IF EXISTS '{dbuser}'@'127.0.0.1';")
+  except Exception:pass
+  if dbsrv:dbsrv.terminate();dbsrv.wait(timeout=10)

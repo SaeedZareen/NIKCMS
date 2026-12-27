@@ -1,0 +1,20 @@
+# Private, deployment-specific files (never commit).
+/storage/*
+!/storage/.htaccess
+!/storage/index.php
+/app/setup-token.php
+/.env
+/.env.*
+!/.env.example
+*.sql
+*.sqlite
+*.log
+*.zip
+*.tar.gz
+/vendor/
+/node_modules/
+/.pytest_cache/
+__pycache__/
+test-results/
+dist/
+.DS_Store

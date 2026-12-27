@@ -1,0 +1,26 @@
+Third-party components bundled locally
+======================================
+Bootstrap RTL CSS + Bootstrap JavaScript bundle 5.3.8 (MIT):
+https://github.com/twbs/bootstrap/tree/v5.3.8
+https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js
+Bootstrap Icons font + CSS 1.13.1 (MIT):
+https://github.com/twbs/icons/tree/v1.13.1
+https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css
+SortableJS 1.15.6 (MIT):
+https://github.com/SortableJS/Sortable/tree/1.15.6
+https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js
+Vazirmatn v33.003 WOFF2 is vendored from the official release (OFL). Noto Sans and Noto Sans Arabic variable webfonts are vendored from Google Fonts (OFL), with Unicode subsets and fallback system fonts. Bootstrap 5.3.8 LTR CSS is distributed alongside its RTL build. No CDN is required.
+No runtime package manager. Review upstream releases and advisories for future updates.
+Licenses are provided adjacent to the local vendor assets. The Bootstrap CSS
+license applies to both CSS and JS distribution; bundle includes Popper.
+b9048c83571ab73da54395b6b307219f9eb9c5447f4f8edb17a069eb0f19465a  bootstrap.rtl.min.css
+e4fd49181388c48ec5040bd3fe66f57c29c8e67fcd8502b3354b96ec7ab47cc7  vendor/bootstrap.bundle.min.js
+a5d6387a32ca3baec4d02336b5b3edab50c9dd518355576a011ea3dd9c1d884e  vendor/bootstrap-icons/bootstrap-icons.min.css
+f55513b7b591cb84a3b87ff0e34ea24d4831d6fedc22e54b911ca64b5b544a15  vendor/bootstrap-icons/fonts/bootstrap-icons.woff
+6c75710364a1ca5604267716f6d28997b26319fdb078cf11e0b42ab66ff2ea61  vendor/bootstrap-icons/fonts/bootstrap-icons.woff2
+6d0a831fc19b4bae851797ad3393157e861afb7862459c11226359b27e2c4337  vendor/sortablejs/Sortable.min.js
+
+Development/QA only (not shipped as runtime dependencies):
+- axe-core 4.10.3 (MPL-2.0), official npm package, automated WCAG rules. License in separate QA bundle.
+- Prettier 3.6.2 (MIT) for project-owned CSS and JS source formatting; third-party assets untouched.
+- Playwright Python with Chromium Headless Shell, local MariaDB 11.8.9, PHP 8.2/8.4.

@@ -1,0 +1,9 @@
+{
+  "name": "nikcms-dev",
+  "private": true,
+  "description": "Development-only QA tools; not required by the PHP application",
+  "devDependencies": {
+    "axe-core": "4.10.3",
+    "prettier": "3.6.2"
+  }
+}
