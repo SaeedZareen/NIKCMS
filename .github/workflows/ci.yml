@@ -41,13 +41,13 @@ jobs:
           MARIADB_ROOT_PASSWORD: nikcms-ci-fixture-only
           MARIADB_ROOT_HOST: '%'
         ports:
-          - 3306/tcp
+          - 3306:3306
         options: >-
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=10s --health-timeout=5s --health-retries=10
     env:
       NIKCMS_TEST_DB_PASSWORD: nikcms-ci-fixture-only
-      NIKCMS_TEST_DB_PORT: ${{ job.services.mariadb.ports[3306] }}
+      NIKCMS_TEST_DB_PORT: '3306'
       NO_CDN: '1'
     steps:
       - uses: actions/checkout@v4
