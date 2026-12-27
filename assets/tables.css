@@ -41,13 +41,13 @@
 .dt-container .dt-buttons>.btn,.dt-container .dt-buttons>.btn-group>.btn {height:100%;min-height:36px}
 .dt-container .dt-layout-full {justify-content:flex-start!important}
 .dt-container .dt-buttons {max-width:none;justify-content:stretch}
-.dt-container .nik-table-filters .dt-layout-cell {
+.dt-container .nik-table-filters .dt-layout-full {
  padding:.75rem;
  border:1px solid var(--tblr-border-color);
  border-radius:var(--tblr-border-radius);
  background:var(--tblr-bg-surface);
 }
-.dt-container .nik-table-filters .dtsb-searchBuilder {width:100%;min-width:0;margin:0}
+.dt-container .nik-table-filters .dtsb-searchBuilder {width:100%;min-width:0;margin:0;text-align:start}
 .dt-container .nik-table-filters .dtsb-titleRow {display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
 .dt-container .nik-table-filters .dtsb-criteria {max-width:100%;min-width:0}
 @media (max-width:575px){

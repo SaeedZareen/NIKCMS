@@ -75,8 +75,9 @@
         const dt=this.api();
         const wrapper=dt.table().container();
         wrapper.querySelector(".dt-search input")?.setAttribute("aria-label",t("جستجو در جدول"));
-        const builder=dt.searchBuilder.container()?.[0];
-        const filters=builder?.closest(".dt-layout-row");
+        const builder=wrapper.querySelector(".dtsb-searchBuilder");
+        // Bootstrap 5 adapter emits .row, not the default .dt-layout-row.
+        const filters=builder?.closest(".row");
         if(filters){
           filters.id=table.id+"-filters";
           filters.classList.add("collapse","nik-table-filters");

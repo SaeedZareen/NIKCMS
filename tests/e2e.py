@@ -118,6 +118,7 @@ with tempfile.TemporaryDirectory() as d:
    p.get_by_text('ویرایشگر آزمون',exact=True).wait_for()
    if not baseline:
     p.locator('#accounts-grid_wrapper').wait_for()
+    p.locator('#accounts-grid-filters').wait_for(state='attached')
     assert not p.locator('#accounts-grid-filters').is_visible()
     search=p.locator('#accounts-grid_wrapper .dt-search input')
     search.fill('ویرایشگر آزمون')
@@ -137,7 +138,7 @@ with tempfile.TemporaryDirectory() as d:
     xlsx=Path(d)/'accounts.xlsx';dl.value.save_as(xlsx)
     with zipfile.ZipFile(xlsx) as workbook:assert 'xl/worksheets/sheet1.xml' in workbook.namelist()
     p.locator('.dt-button-collection').wait_for(state='hidden');p.screenshot(path=str(artifacts/'accounts-grid-desktop.png'),full_page=False);p.locator('#accounts-grid_wrapper .nik-grid-filter').click()
-    p.locator('.dtsb-add').first.wait_for();p.locator('.dtsb-add').first.click();p.wait_for_timeout(250);p.screenshot(path=str(artifacts/'accounts-filter-desktop.png'),full_page=False)
+    p.locator('#accounts-grid-filters').wait_for(state='visible');p.locator('.dtsb-add').first.wait_for();p.locator('.dtsb-add').first.click();p.wait_for_timeout(250);p.screenshot(path=str(artifacts/'accounts-filter-desktop.png'),full_page=False)
     p.locator('.dtsb-data').first.select_option(label='نام')
     p.locator('.dtsb-condition').first.select_option('contains')
     p.locator('.dtsb-value').first.fill('ویرایشگر')
