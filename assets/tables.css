@@ -119,3 +119,11 @@ html[dir=rtl] .admin-app table.dataTable.dtr-inline.collapsed>tbody>tr.dtr-expan
  .admin-app .dt-container table.table td.dt-date{white-space:normal;overflow-wrap:normal}
  .admin-app .dt-container table.table td.dt-audit-detail-col .btn{white-space:normal}
 }
+/* Explicit Responsive breakpoints keep long identifiers and secondary data
+   in expandable row details on phones instead of squeezing five columns. */
+@media(max-width:767px){
+ .admin-app .dt-container #audit-grid .dt-audit-detail-col{white-space:nowrap;min-width:64px}
+ .admin-app .dt-container #audit-grid td.dt-audit-detail-col .btn{min-width:58px;white-space:nowrap;padding-inline:5px}
+ .admin-app .dt-container #audit-grid th.dt-account{min-width:95px}
+ .admin-app .dt-container #audit-grid td.dt-date{min-width:93px}
+}

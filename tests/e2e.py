@@ -216,6 +216,16 @@ with tempfile.TemporaryDirectory() as d:
    # Owner updates its public state. Published page remains unavailable in private mode.
    p.get_by_role('button',name='لغو انتشار').click();p.get_by_text('انتشار صفحه لغو شد.',exact=True).wait_for()
    nav('admin/audit');layout('audit');assert p.get_by_text('بازیابی نسخه',exact=True).count()>0
+   if not baseline:
+    p.set_viewport_size({'width':390,'height':844})
+    p.evaluate("new DataTable('#audit-grid',{retrieve:true}).columns.adjust().responsive.recalc()")
+    p.wait_for_timeout(200)
+    assert not p.locator('#audit-grid thead th.dt-secondary').is_visible()
+    assert p.locator('#audit-grid thead th.dt-audit-detail-col').is_visible()
+    p.locator('#audit-grid tbody tr').first.locator('.dtr-control').first.click()
+    p.locator('#audit-grid .dtr-details').first.wait_for()
+    p.locator('#audit-grid tbody tr').first.locator('.dtr-control').first.click()
+    p.set_viewport_size({'width':1440,'height':1000})
    if p.locator('#audit-detail-modal').count():
     p.locator('#audit-grid [data-bs-target="#audit-detail-modal"]').first.click()
     p.locator('#audit-detail-modal.show').wait_for()
