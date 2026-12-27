@@ -683,10 +683,13 @@ with tempfile.TemporaryDirectory() as d:
      nav('admin/users&ui='+lc);p.locator('#user-tab-permissions').click();verify_geometry('users-permissions',lc,w)
      p.screenshot(path=str(artifacts/f'review-{lc}-users-permissions-{w}.png'),full_page=False)
      p.locator('#user-tab-create').click();verify_geometry('users-create',lc,w)
+     p.screenshot(path=str(artifacts/f'review-{lc}-users-create-{w}.png'),full_page=False)
      nav('admin/pages/new&ui='+lc);p.locator('#page-seo-tab').click();verify_geometry('page-seo',lc,w)
+     p.screenshot(path=str(artifacts/f'review-{lc}-page-seo-{w}.png'),full_page=False)
      nav('admin/layout&ui='+lc)
      for tab in ['topbar','footer','sidebar','main']:
       p.locator('#tab-'+tab).click();verify_geometry('layout-'+tab,lc,w)
+      p.screenshot(path=str(artifacts/f'review-{lc}-layout-{tab}-{w}.png'),full_page=False)
    (artifacts/'visual-geometry.json').write_text(json.dumps(geometry_checks,ensure_ascii=False,indent=2))
    totals={k:sum(c['counts'][k] for c in geometry_checks) for k in geometry_checks[0]['counts']}
    bad_geometry=[g for g in geometry_checks if g['violations']]
@@ -734,6 +737,13 @@ with tempfile.TemporaryDirectory() as d:
     print('PASS: real print output escapes cell and title HTML.')
 
 
+   # Include the populated multi-page fixture in the final persisted report
+   # and ensure an aggregated geometry failure at this later step is fatal.
+   (artifacts/'visual-geometry.json').write_text(json.dumps(geometry_checks,ensure_ascii=False,indent=2))
+   final_geometry_errors=[g for g in geometry_checks if g['violations']]
+   assert not final_geometry_errors,[(g['route'],g['locale'],g['width'],g['violations'][:10]) for g in final_geometry_errors]
+   final_totals={k:sum(c['counts'][k] for c in geometry_checks) for k in geometry_checks[0]['counts']}
+   print('PASS: final rendered geometry',len(geometry_checks),final_totals,flush=True)
    assert not external,external
    assert not bad_assets,bad_assets
    print('PASS: packaged immutable assets, no stale unversioned CSS or JavaScript, and no asset HTTP failures.')
