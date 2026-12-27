@@ -15,6 +15,7 @@ manifest=json.loads((bundle/'manifest.json').read_text())
 assert len(manifest)>=25
 assert "basecoat-mira.css" in manifest and "basecoat.min.js" in manifest and "lucide.svg" in manifest
 assert not any("tabler" in n.lower() or "bootstrap" in n.lower() for n in manifest)
+assert not any("tabler" in p.name.lower() or "bootstrap" in p.name.lower() for p in (ROOT/"assets").rglob("*") if p.is_file())
 for n,metadata in manifest.items():
     assert hashlib.sha256((bundle/n).read_bytes()).hexdigest()==metadata['sha256'], n
 for folder in ("app", "assets", "docs"):
