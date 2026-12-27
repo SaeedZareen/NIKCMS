@@ -52,7 +52,7 @@
       stateLoadCallback:() => {
         try { return JSON.parse(sessionStorage.getItem(tableStateKey(table)) || "null"); } catch (_) { return null; }
       },
-      columnDefs:[{targets:".dt-action",orderable:false,searchable:false,responsivePriority:1},{targets:".dt-key",responsivePriority:1},{targets:".dt-secondary",responsivePriority:10001},{targets:".dt-status",responsivePriority:3},{targets:".dt-account",responsivePriority:4},{targets:".dt-role",responsivePriority:5}],
+      columnDefs:[{targets:".dt-action",orderable:false,searchable:false,responsivePriority:1},{targets:".dt-key",responsivePriority:1},{targets:".dt-secondary",responsivePriority:10001},{targets:".dt-status",responsivePriority:3},{targets:".dt-account",responsivePriority:4},{targets:".dt-role",responsivePriority:5},{targets:".dt-audit-detail-col",responsivePriority:2}],
       searchBuilder:{columns:":not(.dt-action)"},
       layout:{
         top2Start:"search",

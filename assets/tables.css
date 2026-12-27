@@ -114,3 +114,8 @@ html[dir=rtl] .admin-app table.dataTable.dtr-inline.collapsed>tbody>tr.dtr-expan
 .admin-app .dt-container table.table td.dt-date{text-align:left}
 .admin-app .dt-container table.table th.dt-status,
 .admin-app .dt-container table.table td.dt-status{text-align:center}
+.admin-app .dt-container table.table th.dt-audit-detail-col,.admin-app .dt-container table.table td.dt-audit-detail-col{text-align:center}
+@media(max-width:767px){
+ .admin-app .dt-container table.table td.dt-date{white-space:normal;overflow-wrap:normal}
+ .admin-app .dt-container table.table td.dt-audit-detail-col .btn{white-space:normal}
+}
