@@ -3,6 +3,7 @@ declare(strict_types=1);
 define('CORE_BOOT',true);
 define('CORE_ROOT',dirname(__DIR__));
 define('CORE_VERSION',trim(file_get_contents(CORE_ROOT.'/VERSION')));
+define('CORE_ASSET_RELEASE',require CORE_ROOT.'/app/asset-release.php');
 require CORE_ROOT.'/app/bootstrap.php';
 use Core\Http\{Input, Request};
 use Core\Core\{HttpError, Router, Theme, Locale};
@@ -30,7 +31,8 @@ fails(fn()=> $r->run('GET','admin/pages/save',null),405);
 try{$r->add('GET','page',fn()=>null);throw new RuntimeException('duplicate accepted');}catch(LogicException){}
 try{$r->add('GET','invalid',fn()=>null,'typo.permission');throw new RuntimeException('permission accepted');}catch(LogicException){}
 $tabs=Tabs::render([['id'=>'tab-a','pane'=>'pane-a','icon'=>'grid','label'=>'<script>']], 'tab-a');
-expect(str_contains($tabs,'&lt;script&gt;')&&!str_contains($tabs,'<script>')&&str_contains($tabs,'aria-selected="true"'),'Safe Bootstrap tab');
+expect(str_contains($tabs,'&lt;script&gt;')&&!str_contains($tabs,'<script>')&&str_contains($tabs,'aria-selected="true"'),'Safe Basecoat tab');
+expect(str_contains(asset('admin.css'),'/assets/releases/'.CORE_ASSET_RELEASE.'/admin.css')&&is_file(CORE_ROOT.'/assets/releases/'.CORE_ASSET_RELEASE.'/admin.css'),'Physical asset release');
 expect(Theme::ratio('#FFFFFF','#000000')===21.0,'WCAG ratio');
 expect(Theme::fg('#C9A227')==='#000000','Gold foreground');
 expect(count(Locale::languages())===4,'Locale registry');
