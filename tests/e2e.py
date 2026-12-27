@@ -109,13 +109,20 @@ with tempfile.TemporaryDirectory() as d:
       external.append(uri);route.abort()
      else:route.continue_()
     ctx.route('**/*',offline_route)
+   bootstrap_geometry=[]
+   def check_bootstrap_geometry(route,w):
+    if baseline:return
+    p.evaluate('document.fonts.ready')
+    result=p.evaluate((root/'tests/visual-contract.js').read_text())
+    bootstrap_geometry.append({'route':route,'locale':'fa','width':w,**result})
+    assert not result['violations'],(route,w,result['violations'])
    p.goto(url+'/index.php?r=install')
-   p.evaluate('document.fonts.ready');p.screenshot(path=str(artifacts/'install-desktop.png'),full_page=False)
-   p.set_viewport_size({'width':390,'height':900});p.screenshot(path=str(artifacts/'install-mobile.png'),full_page=True);p.set_viewport_size({'width':1440,'height':1000})
+   p.evaluate('document.fonts.ready');check_bootstrap_geometry('install',1440);p.screenshot(path=str(artifacts/'install-desktop.png'),full_page=False)
+   p.set_viewport_size({'width':390,'height':900});check_bootstrap_geometry('install',390);p.screenshot(path=str(artifacts/'install-mobile.png'),full_page=True);p.set_viewport_size({'width':1440,'height':1000})
    for k,v in setup.items():p.locator('[name="'+k+'"]').fill(v)
    p.get_by_role('button',name='راه اندازی هسته CMS').click();p.get_by_role('heading',name='ورود به پنل مدیریت').wait_for()
-   p.evaluate('document.fonts.ready');p.screenshot(path=str(artifacts/'login-desktop.png'),full_page=False)
-   p.set_viewport_size({'width':390,'height':900});p.screenshot(path=str(artifacts/'login-mobile.png'),full_page=False);p.set_viewport_size({'width':1440,'height':1000})
+   p.evaluate('document.fonts.ready');check_bootstrap_geometry('login',1440);p.screenshot(path=str(artifacts/'login-desktop.png'),full_page=False)
+   p.set_viewport_size({'width':390,'height':900});check_bootstrap_geometry('login',390);p.screenshot(path=str(artifacts/'login-mobile.png'),full_page=False);p.set_viewport_size({'width':1440,'height':1000})
    p.locator('[name=username]').fill('owner');p.locator('[name=password]').fill(setup['password']);p.get_by_role('button',name='ورود',exact=True).click()
    p.get_by_role('heading',name='داشبورد',exact=True).wait_for()
    assert (work/'storage/config.php').exists()
@@ -611,7 +618,7 @@ with tempfile.TemporaryDirectory() as d:
    p.get_by_role('button',name='ذخیره تنظیمات ظاهر').click();p.get_by_text('تنظیمات ظاهر ذخیره شد.',exact=True).wait_for()
    print('PASS: dark custom theme and open dropdown WCAG checks; original theme restored.')
    visual=(root/'tests/visual-contract.js').read_text()
-   geometry_checks=[]
+   geometry_checks=list(bootstrap_geometry)
    def verify_geometry(route,lc,w):
     p.evaluate('document.fonts.ready')
     p.wait_for_function("()=>[...document.querySelectorAll('table[data-nik-grid]')].filter(e=>e.getBoundingClientRect().width>0).every(e=>e.closest('.dt-container')?.querySelector('.nik-grid-toolbar'))")
@@ -627,7 +634,7 @@ with tempfile.TemporaryDirectory() as d:
    nav('admin/pages&ui=fa&lang=fa')
    row=p.locator('#pages-grid tbody tr').filter(has=p.locator('a[href*="id='+entry_id+'"]')).first
    row.get_by_role('link',name='مشاهده / ویرایش').click()
-   p.locator('#title').wait_for();assert p.locator('input[name=id]').input_value()==entry_id
+   p.locator('#title').wait_for();assert p.locator('form[data-draft-form] input[name=id]').input_value()==entry_id
    nav('admin/pages&ui=fa&lang=fa')
    row=p.locator('#pages-grid tbody tr').filter(has=p.locator('a[href*="id='+entry_id+'"]')).first
    row.get_by_role('link',name='پیش نمایش').click()
@@ -648,8 +655,7 @@ with tempfile.TemporaryDirectory() as d:
         bad_controls=p.evaluate("()=>[...document.querySelectorAll('main .btn, main .label, main .input, main select.select')].filter(e=>e.getBoundingClientRect().width>1&&e.getBoundingClientRect().height>1&&getComputedStyle(e).visibility==='visible'&&(parseFloat(getComputedStyle(e).fontSize)>13.1 || parseFloat(getComputedStyle(e).fontWeight)>500)).map(e=>[e.className,getComputedStyle(e).fontSize,getComputedStyle(e).fontWeight])")
         assert not bad_controls,(route,lc,w,bad_controls)
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),(route,lc,w,'route overflow')
-       if route.startswith('admin') and '/preview' not in route:
-        verify_geometry(route,lc,w)
+       verify_geometry(route,lc,w)
        p.screenshot(path=str(artifacts/('review-'+lc+'-'+re.sub('[^a-z0-9]+','-',route)+'-'+str(w)+'.png')),full_page=False)
        # Sweep narrow, laptop and wide sizes without changing the route; this
        # also exercises live resizing rather than only clean page navigation.
@@ -658,7 +664,7 @@ with tempfile.TemporaryDirectory() as d:
          p.set_viewport_size({'width':extra,'height':900})
          p.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
          assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(route,lc,extra,'resize overflow')
-         if route.startswith('admin') and '/preview' not in route:verify_geometry(route,lc,extra)
+         verify_geometry(route,lc,extra)
          if extra in [1024,1920] and lc in ['fa','en']:
           p.screenshot(path=str(artifacts/('review-'+lc+'-'+re.sub('[^a-z0-9]+','-',route)+'-'+str(extra)+'.png')),full_page=False)
         p.set_viewport_size({'width':w,'height':900})
