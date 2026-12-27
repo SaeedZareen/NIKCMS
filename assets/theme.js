@@ -58,9 +58,9 @@ document.addEventListener("DOMContentLoaded", () => {
           : "Vazirmatn, Noto Sans Arabic, sans-serif",
     }[f];
     sample.style.fontSize = {
-      compact: "14px",
-      standard: "16px",
-      large: "18px",
+      compact: "13px",
+      standard: "14px",
+      large: "16px",
     }[document.getElementById("type_scale").value];
     const r = Math.min(
       ...["text_color", "muted_color"].flatMap((k) =>

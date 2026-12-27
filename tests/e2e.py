@@ -401,9 +401,9 @@ with tempfile.TemporaryDirectory() as d:
     assert (work/'storage/config.php').read_bytes()==cfg
     print('PASS: actual baseline -> current overlay, persisted accounts/settings/layout/revisions unchanged, no schema migration.')
    nav('admin/theme');p.locator('#primary_color').fill('#003087');p.locator('#accent_color').fill('#C9A227');p.locator('#public_font').select_option('noto');p.locator('#admin_font').select_option('vazirmatn')
-   p.locator('#text_color').fill('#FFFFFF');assert 'ناکافی' in p.locator('#contrast-report').inner_text();p.get_by_role('button',name='ذخیره تنظیمات ظاهر').click();p.get_by_text('ترکیب رنگ متن و پس زمینه کنتراست کافی ندارد.',exact=True).wait_for()
+   p.locator('#text_color').fill('#FFFFFF');p.locator('#contrast-report').filter(has_text='ناکافی').wait_for();p.get_by_role('button',name='ذخیره تنظیمات ظاهر').click();p.get_by_text('ترکیب رنگ متن و پس زمینه کنتراست کافی ندارد.',exact=True).wait_for()
    p.locator('#primary_color').fill('#003087');p.locator('#accent_color').fill('#C9A227');p.locator('#public_font').select_option('noto');p.locator('#admin_font').select_option('vazirmatn')
-   p.locator('#text_color').fill('#0F172A');assert 'قابل قبول' in p.locator('#contrast-report').inner_text()
+   p.locator('#text_color').fill('#0F172A');assert p.locator('#text_color').input_value().lower()=='#0f172a';p.locator('#contrast-report').filter(has_text='قابل قبول').wait_for()
    p.get_by_role('button',name='ذخیره تنظیمات ظاهر').click();p.get_by_text('تنظیمات ظاهر ذخیره شد.',exact=True).wait_for()
    assert p.locator('body').get_attribute('data-font')=='vazirmatn'
    p.screenshot(path=str(artifacts / 'corecms-v03-theme.png'),full_page=False)
