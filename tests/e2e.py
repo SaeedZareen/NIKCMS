@@ -179,12 +179,14 @@ with tempfile.TemporaryDirectory() as d:
     p.set_viewport_size({'width':1440,'height':1000})
     print('PASS: DataTables real search, CSV and XLSX export, SearchBuilder criterion, column visibility and reorder; mobile details.')
    nav('admin/settings');layout('settings')
-   if p.locator('#timezone + button.combobox-toggle').count():
+   if not baseline:
+    p.locator('#timezone + button.combobox-toggle').wait_for()
     p.locator('#timezone + button.combobox-toggle').click()
     p.locator('.combobox-menu.show .combobox-search-input').fill('Asia/Tehran')
     p.locator('.combobox-menu.show .dropdown-item').filter(has_text='Asia/Tehran').click()
     assert p.locator('#timezone').input_value()=='Asia/Tehran'
     p.screenshot(path=str(artifacts/'corecms-settings-compact.png'),full_page=False)
+    print('PASS: native searchable timezone combobox, selected value bound to real form field.')
 
    p.locator('#site_name').fill('نیکسا پینت');p.locator('#panel_name').fill('مدیریت نیکسا');p.locator('#site_tagline').fill('آزمون هسته مستقل');
    p.locator('#public_status').select_option('public');p.get_by_role('button',name='ذخیره تنظیمات').click();p.get_by_role('status').filter(has_text='تنظیمات ذخیره شد').wait_for()

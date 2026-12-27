@@ -239,3 +239,24 @@
 .admin-app .combobox-toggle{width:100%;text-align:start;font-weight:400}
 .admin-app .combobox-menu{max-width:min(100%,550px);font-size:12px}
 .admin-app .combobox-menu .dropdown-item{min-height:28px;padding-block:4px;font-size:12px}
+/* One clean action palette. Keep Tabler hover/focus/disabled behavior, without
+   glossy gradients or heavy borders that make low-code forms visually noisy. */
+.admin-app .btn-primary {
+ --tblr-btn-bg:#245fa5;--tblr-btn-border-color:#245fa5;--tblr-btn-color:#fff;
+ --tblr-btn-hover-bg:#1e518e;--tblr-btn-hover-border-color:#1e518e;--tblr-btn-hover-color:#fff;
+ --tblr-btn-active-bg:#1b487e;--tblr-btn-active-border-color:#1b487e;--tblr-btn-active-color:#fff;
+ background-image:none;
+}
+.admin-app .btn-outline-secondary {
+ --tblr-btn-color:#334155;--tblr-btn-border-color:#cdd7e3;
+ --tblr-btn-hover-color:#243448;--tblr-btn-hover-bg:#f1f5f9;--tblr-btn-hover-border-color:#b9c9d8;
+ background-image:none;
+}
+.admin-app .btn-outline-primary{
+ --tblr-btn-color:#245fa5;--tblr-btn-border-color:#b9cce3;
+ --tblr-btn-hover-color:#1e518e;--tblr-btn-hover-bg:#e8f0fa;--tblr-btn-hover-border-color:#a1bbd9;
+ background-image:none;
+}
+.admin-app .req-grid{gap:8px;margin:12px 0}
+.admin-app .req{padding:7px 9px}
+.admin-app .form-section{margin:12px 0;padding-top:12px}

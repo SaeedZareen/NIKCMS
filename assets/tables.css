@@ -107,3 +107,10 @@ html[dir=rtl] .admin-app table.dataTable.dtr-inline.collapsed>tbody>tr.dtr-expan
  .admin-app .dt-container .dt-buttons>.btn,.admin-app .dt-container .dt-buttons>.btn-group>.btn{padding-inline:6px;min-height:36px}
  .admin-app .dt-container table.table td.dt-action-cell .btn{white-space:normal;max-width:100%;overflow-wrap:anywhere}
 }
+/* Latin identifiers, email and UTC/local date strings are left-aligned even
+   under Persian headers; the headers share the exact same alignment. */
+.admin-app .dt-container table.table th.dt-ltr-head,
+.admin-app .dt-container table.table td.ltr,
+.admin-app .dt-container table.table td.dt-date{text-align:left}
+.admin-app .dt-container table.table th.dt-status,
+.admin-app .dt-container table.table td.dt-status{text-align:center}
