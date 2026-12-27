@@ -81,10 +81,9 @@
     if(!visible(td))continue;
     const s=getComputedStyle(td);
     if(s.textAlign!=='center'||s.verticalAlign!=='middle')violations.push(['value-style',label(td),s.textAlign,s.verticalAlign]);
-    // Responsive detail affordance is a pseudo-element preceding a centred
-    // value. Its 12px width naturally offsets the text by half that width.
-    const dtr=td.classList.contains('dtr-control')&&td.closest('table').classList.contains('collapsed');
-    assertCenter(td,td,'values',{x:dtr?10:4,y:5});
+    // Responsive detail affordance is positioned separately; its value
+    // must meet the same centre gate as every other value.
+    assertCenter(td,td,'values',{x:4,y:5});
   }
   for(const e of document.querySelectorAll('.module-card .module-label'))assertCenter(e,e.closest('.module-card'),'cards',{icons:false,x:3.5,y:5});
   for(const e of document.querySelectorAll('.metric-copy,.language-copy,.datagrid>div')){
@@ -95,7 +94,12 @@
       if(Math.abs((a.left+a.right-b.left-b.right)/2)>3.5)violations.push(['card-copy',label(e)]);
     }
   }
-  for(const e of document.querySelectorAll('.nik-grid-actions,.locale-options,.entry-locales')){
+  for(const b of document.querySelectorAll('.dt-paging .dt-paging-button')){
+    if(!visible(b))continue;
+    const rect=b.getBoundingClientRect();
+    if(rect.width<27.5||rect.height<27.5||Math.abs(rect.width-rect.height)>1)violations.push(['paging-target',label(b),rect.width,rect.height]);
+  }
+  for(const e of document.querySelectorAll('.nik-grid-actions,.locale-options,.entry-locales,.actions:not(.form-actions):not(.editor-form-footer)')){
     if(!visible(e))continue;
     const rows={};
     for(const c of e.children){if(!visible(c))continue;const r=c.getBoundingClientRect();const k=Math.round(r.top);(rows[k]??=[]).push(Math.round(r.height));}

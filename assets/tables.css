@@ -32,13 +32,17 @@
 .dt-container .sort-icon{width:13px;height:13px}
 .dt-container th[aria-sort=ascending] .sort-icon,.dt-container th[aria-sort=descending] .sort-icon{color:var(--primary)}
 .dt-container .dt-paging{display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end}
-.dt-container .dt-paging-button{min-width:25px;padding-inline:5px}
+.dt-container .dt-paging .dt-paging-button{width:28px;height:28px;min-width:28px;min-height:28px;padding:0;flex-shrink:0}
+@media(max-width:767px){.dt-container .dt-paging .dt-paging-button{width:32px;height:32px;min-width:32px;min-height:32px}}
 .dt-container .dt-paging-button.current{border:1px solid var(--border)}
 .dt-container .dt-paging-button.disabled{opacity:.45}
 .dt-container .dtr-control{cursor:pointer}
-.dt-container .dtr-control:before{content:"";display:inline-block;width:12px;height:12px;background:var(--muted-foreground);mask-image:var(--chevron-down-icon);mask-position:center;mask-size:12px;mask-repeat:no-repeat;transform:rotate(-90deg);margin-inline-end:4px;vertical-align:middle}
-html[dir=rtl] .dt-container .dtr-control:before{transform:rotate(90deg)}
-.dt-container .dtr-expanded .dtr-control:before{transform:rotate(0)}
+/* The responsive disclosure remains in the same centred cell, but never
+   consumes a text line or shifts its value off the vertical midpoint. */
+.dt-container table.collapsed tbody td.dtr-control{position:relative;padding-inline:14px;min-width:68px}
+.dt-container .dtr-control:before{content:"";display:block;width:12px;height:12px;position:absolute;inset-inline-start:2px;inset-block-start:50%;background:var(--muted-foreground);mask-image:var(--chevron-down-icon);mask-position:center;mask-size:12px;mask-repeat:no-repeat;transform:translateY(-50%) rotate(-90deg);pointer-events:none}
+html[dir=rtl] .dt-container .dtr-control:before{transform:translateY(-50%) rotate(90deg)}
+.dt-container .dtr-expanded .dtr-control:before{transform:translateY(-50%) rotate(0)}
 .dt-container .dtr-details{display:grid;gap:5px;width:100%;padding:5px;list-style:none}
 .dt-container .dtr-details>li{display:flex;gap:5px;flex-wrap:wrap;align-items:baseline}
 .dt-container .dtr-title{color:var(--muted-foreground);font-weight:500}

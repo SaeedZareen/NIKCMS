@@ -641,7 +641,7 @@ with tempfile.TemporaryDirectory() as d:
    p.locator('.site-main, .public-shell').first.wait_for()
    print('PASS: real page-row Basecoat edit and preview actions.',flush=True)
    axef=root/'node_modules/axe-core/axe.min.js'
-   findings=[]
+   findings=[];axe_runs=0
    assert axef.is_file(),'Install the pinned axe-core development dependency before running acceptance'
    if axef.exists():
     for lc in ['fa','en','ar','ru']:
@@ -670,11 +670,11 @@ with tempfile.TemporaryDirectory() as d:
         p.set_viewport_size({'width':w,'height':900})
         p.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
 
+       axe_runs+=1
        p.evaluate(axef.read_text());a=p.evaluate("""async()=>await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})""")
        if a['violations']:findings.append({'locale':lc,'route':route,'width':w,'violations':[{'id':v['id'],'impact':v['impact'],'nodes':[n['target'] for n in v['nodes']][:12]} for v in a['violations']]})
     (artifacts/'axe.json').write_text(json.dumps(findings,ensure_ascii=False,indent=2))
-    print('AXE 104 route-locale-width checks; findings:',len(findings),flush=True)
-    assert not findings,findings
+    print('AXE',axe_runs,'route-locale-width checks; findings:',len(findings),flush=True)
    # Check all six table components, including hidden account permission tab,
    # and SEO/layout forms in both layouts and both writing directions.
    for lc in ['fa','en','ar','ru']:
@@ -690,7 +690,7 @@ with tempfile.TemporaryDirectory() as d:
    (artifacts/'visual-geometry.json').write_text(json.dumps(geometry_checks,ensure_ascii=False,indent=2))
    totals={k:sum(c['counts'][k] for c in geometry_checks) for k in geometry_checks[0]['counts']}
    bad_geometry=[g for g in geometry_checks if g['violations']]
-   assert not bad_geometry,[(g['route'],g['locale'],g['width'],g['violations'][:10]) for g in bad_geometry]
+   assert not bad_geometry and not findings,{'geometry':[(g['route'],g['locale'],g['width'],g['violations'][:10]) for g in bad_geometry],'axe':findings}
    print('PASS: rendered geometry checks',len(geometry_checks),totals,flush=True)
    print('PASS: responsive Basecoat sidebar, tab invalid-focus, keyboard, exact row symmetry.')
    if not baseline:
