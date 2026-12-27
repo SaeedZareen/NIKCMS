@@ -567,6 +567,25 @@ with tempfile.TemporaryDirectory() as d:
     eventually(grid+".order()[0][0]===1")
     p.screenshot(path=str(artifacts/'accounts-grid-populated.png'),full_page=False)
     print('PASS: populated grid, native sort, page navigation and page-size changes with 14 fixture accounts.')
+    # Real print view must escape user-controlled HTML, including the site title.
+    sql(f"UPDATE {dbname}.cms_users SET display_name='<b>QA literal</b>' WHERE username='qa-user-01'")
+    nav('admin/users&ui=fa')
+    p.locator('#accounts-grid_wrapper').wait_for()
+    search=p.locator('#accounts-grid_wrapper .dt-search input')
+    search.fill('qa-user-01')
+    eventually(grid+".rows({search:'applied'}).count()===1")
+    p.evaluate("()=>{const open=window.open;window.open=(...args)=>{const w=open.apply(window,args);if(w){w.print=()=>{};w.close=()=>{}}return w};document.title='<b>QA title</b>'}")
+    p.locator('#accounts-grid_wrapper .buttons-collection').last.click()
+    with p.expect_popup() as pop:
+     p.locator('.dt-button-collection .buttons-print').click()
+    printed=pop.value
+    printed.locator('table tbody tr').wait_for()
+    assert '<b>QA literal</b>' in printed.locator('table').inner_text()
+    assert printed.locator('table b,h1 b').count()==0
+    assert printed.locator('h1').inner_text()=='<b>QA title</b>'
+    printed.close()
+    print('PASS: real print output escapes cell and title HTML.')
+
 
    assert not external,external
    print('PASS: all runtime assets loaded locally; no external HTTP requests.')

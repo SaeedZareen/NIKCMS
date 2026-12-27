@@ -34,6 +34,14 @@
         return value;
       }}
     };
+    // Buttons' print plugin concatenates HTML, unlike CSV/XLSX. Escaping
+    // every printed value and the customizable document title is mandatory.
+    const htmlText=value=>{const el=document.createElement("span");el.textContent=String(value??"");return el.innerHTML;};
+    const printExportOpts={...exportOpts,decodeEntities:false,format:{
+      header:data=>htmlText(DataTable.Buttons.stripData(data,{stripHtml:true,decodeEntities:true,trim:true})),
+      footer:data=>htmlText(DataTable.Buttons.stripData(data,{stripHtml:true,decodeEntities:true,trim:true})),
+      body:(data,row,column,node)=>htmlText(exportOpts.format.body(data,row,column,node))
+    }};
     let api;
     api = new DataTable(table, {
       language: { url: new URL("i18n/" + dtLocale + ".json", localRoot).href,searchBuilder:{button:{"0":buttonLabel("filter","فیلتر پیشرفته"),"_":buttonLabel("filter","فیلتر پیشرفته")+" (%d)"}} },
@@ -66,7 +74,7 @@
             {extend:"copyHtml5",text:buttonLabel("copy","کپی"),exportOptions:exportOpts},
             {extend:"csvHtml5",text:buttonLabel("csv","CSV"),bom:true,filename:table.id,exportOptions:exportOpts},
             {extend:"excelHtml5",text:buttonLabel("excel","Excel"),filename:table.id,exportOptions:exportOpts},
-            {extend:"print",text:buttonLabel("print","چاپ جدول"),exportOptions:exportOpts,customize:(win)=>{win.document.documentElement.dir=document.documentElement.dir;win.document.documentElement.lang=locale;}}
+            {extend:"print",text:buttonLabel("print","چاپ جدول"),title:()=>htmlText(document.title),exportOptions:printExportOpts,customize:(win)=>{win.document.title=document.title;win.document.documentElement.dir=document.documentElement.dir;win.document.documentElement.lang=locale;}}
           ]},
           {text:buttonLabel("reset","بازنشانی جدول"),action:(e,dt)=>{
             dt.search("").columns().search("");
