@@ -89,7 +89,7 @@
     try{sessionStorage.setItem(safeKey(table),JSON.stringify(safe));}catch(_){}
    },
    stateLoadCallback:()=>{try{return JSON.parse(sessionStorage.getItem(safeKey(table))||"null");}catch(_){return null;}},
-   columnDefs:[{targets:".dt-action",orderable:false,searchable:false,responsivePriority:1},{targets:".dt-key",responsivePriority:1},{targets:".dt-secondary",responsivePriority:10001},{targets:".dt-status",responsivePriority:3},{targets:".dt-account",responsivePriority:4},{targets:".dt-role",responsivePriority:5},{targets:".dt-audit-detail-col",responsivePriority:2}],
+   columnDefs:[{targets:".dt-action",orderable:false,searchable:false,responsivePriority:1},{targets:".dt-key",responsivePriority:1},{targets:".dt-secondary",responsivePriority:10001},{targets:".dt-status",responsivePriority:3},{targets:".dt-account",responsivePriority:4},{targets:".dt-role",responsivePriority:5},{targets:".dt-audit-detail-col",orderable:false,responsivePriority:2}],
    searchBuilder:{columns:":not(.dt-action)"},
    layout:{top2Start:"search",top2End:null,top1:{searchBuilder:{columns:":not(.dt-action)"}},topStart:null,topEnd:null,bottomStart:["pageLength","info"],bottomEnd:{paging:{buttons:3}}},
    initComplete:function(){
