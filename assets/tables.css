@@ -3,7 +3,8 @@
 .table-container:has(.dt-container){overflow:visible}
 .dt-container{min-width:0;width:100%;font-size:12px}
 .nik-grid-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
-.nik-grid-actions{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.nik-grid-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:max-content;max-width:100%;min-width:0;gap:4px;align-items:stretch}
+.nik-grid-actions>.btn,.nik-grid-actions>.dropdown-menu,.nik-grid-actions>.dropdown-menu>.btn{width:100%;min-width:0;white-space:normal;height:100%}
 .nik-grid-actions .btn{font-weight:400}
 .grid-menu-popover{min-width:148px}
 .grid-menu-popover [role=menuitem],.grid-menu-popover [role=menuitemcheckbox]{text-align:start;width:100%;font-size:12px}
@@ -18,15 +19,16 @@
 .dt-container .dt-layout-start{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .dt-container .dt-layout-end{margin-inline-start:auto}
 .dt-container table.table{width:100%!important;min-width:0;border-collapse:collapse;table-layout:auto}
-.dt-container table.table thead th{font-size:12px;line-height:1.45;font-weight:500;white-space:normal;text-align:start;padding:7px 8px;vertical-align:middle;cursor:default}
-.dt-container table.table tbody td{font-size:12px;line-height:1.5;font-weight:400;padding:6px 8px;vertical-align:middle;overflow-wrap:anywhere;text-align:start}
+.dt-container table.table thead th{font-size:12px;line-height:1.45;font-weight:500;white-space:normal;text-align:center;padding:7px 8px;vertical-align:middle;cursor:default}
+.dt-container table.table tbody td{font-size:12px;line-height:1.5;font-weight:400;padding:6px 8px;vertical-align:middle;overflow-wrap:anywhere;text-align:center}
 .dt-container table.table tbody tr:hover{background:var(--muted)}
-.dt-container table.table th.dt-ltr-head,.dt-container table.table td.ltr,.dt-container table.table td.dt-date{text-align:left}
+.dt-container table.table td.ltr,.dt-container table.table td.dt-date{direction:ltr;unicode-bidi:isolate;text-align:center}
 .dt-container table.table td.dt-date{direction:ltr;unicode-bidi:isolate;white-space:nowrap;font-variant-numeric:tabular-nums}
 .dt-container table.table th.dt-status,.dt-container table.table td.dt-status,.dt-container table.table th.dt-action,.dt-container table.table td.dt-action-cell,.dt-container table.table th.dt-audit-detail-col,.dt-container table.table td.dt-audit-detail-col{text-align:center}
-.dt-container .dt-column-header{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0}
-.dt-container .dt-column-title{min-width:0}
-.dt-container .dt-column-order{display:inline-flex;flex-shrink:0;cursor:pointer;color:var(--muted-foreground)}
+.dt-container .dt-column-header{display:flex;align-items:center;justify-content:center;position:relative;min-width:0;width:100%;padding-inline:16px;text-align:center}
+.dt-container th.dt-orderable-none .dt-column-header,.dt-container th.dt-action .dt-column-header{padding-inline:0}
+.dt-container .dt-column-title{min-width:0;text-align:center;overflow-wrap:normal;word-break:normal}
+.dt-container .dt-column-order{display:inline-flex;align-items:center;justify-content:center;position:absolute;inset-inline-end:0;inset-block-start:50%;transform:translateY(-50%);flex-shrink:0;cursor:pointer;color:var(--muted-foreground)}
 .dt-container .sort-icon{width:13px;height:13px}
 .dt-container th[aria-sort=ascending] .sort-icon,.dt-container th[aria-sort=descending] .sort-icon{color:var(--primary)}
 .dt-container .dt-paging{display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end}
@@ -56,7 +58,7 @@ html[dir=rtl] .dt-container .dtr-control:before{transform:rotate(90deg)}
 .nik-table-filters .dtsb-greyscale{opacity:.55}
 @media(max-width:1199px){
  .nik-grid-toolbar{display:grid;grid-template-columns:1fr}
- .nik-grid-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+ .nik-grid-actions{width:100%;grid-template-columns:repeat(4,minmax(0,1fr))}
  .nik-grid-actions .btn,.nik-grid-actions .dropdown-menu{width:100%;min-width:0;white-space:normal;height:auto}
  .dt-container .dt-search input{width:100%;flex:1}
 }
@@ -65,6 +67,8 @@ html[dir=rtl] .dt-container .dtr-control:before{transform:rotate(90deg)}
  .dt-container .dt-layout-row{flex-wrap:wrap;justify-content:center}
  .dt-container .dt-layout-start,.dt-container .dt-layout-end{margin:0;justify-content:center}
  .dt-container table.table tbody td,.dt-container table.table thead th{padding:7px 6px}
+ .dt-container .dt-column-header{padding-inline:9px}
+ .dt-container .sort-icon{width:9px;height:9px}
  .dt-container table.table td.dt-date{white-space:normal;overflow-wrap:normal}
  .dt-container #audit-grid .dt-audit-detail-col{white-space:nowrap;min-width:64px}
  .dt-container #audit-grid th.dt-account{min-width:95px}
@@ -72,8 +76,11 @@ html[dir=rtl] .dt-container .dtr-control:before{transform:rotate(90deg)}
  .dt-container table.table td.dt-action-cell>.btn{max-width:100%;white-space:normal}
 }
 .dt-container table:not(.collapsed) .dtr-control:before{display:none}
-.dt-container th.dt-action .dt-column-order{display:none}
+.dt-container th.dt-action .dt-column-order,.dt-container th.dt-orderable-none .dt-column-order{display:none}
 .dt-container th.dt-action .dt-column-header{justify-content:center}
+.dt-container td.dt-action-cell>form{display:flex;align-items:center;justify-content:center;margin:0;min-width:0;max-width:100%}
+.dt-container td.dt-action-cell .button-group{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
+.dt-container td.dt-action-cell .btn,.dt-container td.dt-audit-detail-col .btn{vertical-align:middle}
 .nik-table-filters .dtsb-buttonContainer{display:flex;flex-direction:row;gap:4px;align-items:center;flex-shrink:0}
 .nik-table-filters .dtsb-buttonContainer .btn{min-width:24px;padding-inline:5px}
 .nik-table-filters .dtsb-logicContainer{align-items:center;flex-shrink:0}
@@ -93,3 +100,4 @@ html[dir=rtl] .dt-container .dtr-control:before{transform:rotate(90deg)}
    Responsive still hides secondary columns and exposes their details. */
 .dt-container .dt-layout-row.dt-layout-table{width:100%;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}
 .dt-container .dt-layout-row.dt-layout-table .dt-layout-cell{max-width:100%;min-width:0}
+.dt-container table.table td.dataTables_empty,.dt-container table.table td.dt-empty{text-align:center;vertical-align:middle;padding-block:20px}

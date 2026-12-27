@@ -6,10 +6,27 @@
  --secondary:#edf2f7;--secondary-foreground:#334155;--muted:#f1f5f9;--muted-foreground:#536477;
  --accent:#edf2f7;--accent-foreground:#243447;--border:#dce4ec;--input:#dce4ec;--ring:#6988ab;
  --sidebar:#fff;--sidebar-foreground:#334155;--sidebar-primary:#244e7b;--sidebar-primary-foreground:#fff;
+ --control-h:28px;--control-sm-h:24px;--control-icon:28px;--control-icon-sm:26px;--control-mobile:34px;
  --sidebar-accent:#edf3f9;--sidebar-accent-foreground:#244e7b;--sidebar-border:#dce4ec;--sidebar-ring:#6988ab;
 }
 body{font-family:var(--font-current,system-ui,sans-serif);font-size:13px;font-weight:400;line-height:1.55;font-synthesis:none;background:var(--background);color:var(--foreground)}
 button,input,textarea,select{font-family:inherit}
+/* Alignment contract for Basecoat action controls. Navigation and menu
+   descriptions deliberately remain logically start-aligned. */
+.btn:not(.site-mobile-link):not([data-layout-align=start]){display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1.45;min-width:0;max-width:100%;gap:5px}
+.btn:not([data-size^=icon]){min-height:var(--control-h);padding-block:4px;height:auto;white-space:normal;overflow-wrap:anywhere}
+.btn[data-size=sm]{min-height:var(--control-sm-h);padding-block:3px}
+.btn[data-size^=icon]{width:var(--control-icon);height:var(--control-icon);min-width:var(--control-icon);min-height:var(--control-icon);padding:0;aspect-ratio:1;flex-shrink:0}
+.btn[data-size=icon-sm]{width:var(--control-icon-sm);height:var(--control-icon-sm);min-width:var(--control-icon-sm);min-height:var(--control-icon-sm)}
+.btn svg{flex-shrink:0}
+.btn>span:not(.avatar){min-width:0;text-align:center;text-wrap:balance;overflow-wrap:anywhere}
+.btn[data-layout-align=start]>span:not(.avatar){text-align:start}
+.badge{display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1.4;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:767px){
+ .btn:not([data-size^=icon]){min-height:32px}
+ .btn[data-size^=icon]{width:var(--control-mobile);height:var(--control-mobile);min-width:var(--control-mobile);min-height:var(--control-mobile)}
+}
+
 .icon{display:inline-block;width:16px;height:16px;flex-shrink:0;vertical-align:middle}
 .brand-icon{object-fit:contain}
 .ltr{direction:ltr;text-align:left;unicode-bidi:isolate}

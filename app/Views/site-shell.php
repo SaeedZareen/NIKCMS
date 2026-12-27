@@ -37,7 +37,7 @@ $ctaLink=function(string $class='site-accent-btn')use($cta,$ctaUrl,$lpPreview){i
  else echo '<span class="btn '.e($class).'" aria-disabled="true">'.e($cta['label']).' '.e(t('(بدون مقصد)')).'</span>';
 };
 ?>
-<?php if($lpPreview):?><div class="layout-preview-tools"><a href="<?=e(url('admin/layout'))?>" class="btn" data-size="sm" data-variant="outline"><?=ui_icon('arrow-right')?> <?=e(t('بازگشت به مدیریت'))?></a><span><?=e(t('نسخه پیش نویس ذخیره شده'))?></span><div class="button-group" role="group" aria-label="<?=e(t('عرض پیش نمایش'))?>"><?php foreach(['desktop'=>'دسکتاپ','tablet'=>'تبلت','mobile'=>'موبایل'] as $key=>$name):?><a class="btn" data-size="sm" data-variant="<?=($previewMode??'desktop')===$key?'primary':'outline'?>" href="<?=e(url('admin/layout/preview',['mode'=>$key]))?>"><?=e(t($name))?></a><?php endforeach;?></div></div><?php endif;?>
+<?php if($lpPreview):?><div class="layout-preview-tools"><a href="<?=e(url('admin/layout'))?>" class="btn" data-size="sm" data-variant="outline"><?=ui_icon('arrow-right')?><span><?=e(t('بازگشت به مدیریت'))?></span></a><span><?=e(t('نسخه پیش نویس ذخیره شده'))?></span><div class="button-group" role="group" aria-label="<?=e(t('عرض پیش نمایش'))?>"><?php foreach(['desktop'=>'دسکتاپ','tablet'=>'تبلت','mobile'=>'موبایل'] as $key=>$name):?><a class="btn" data-size="sm" data-variant="<?=($previewMode??'desktop')===$key?'primary':'outline'?>" href="<?=e(url('admin/layout/preview',['mode'=>$key]))?>"><?=e(t($name))?></a><?php endforeach;?></div></div><?php endif;?>
 <div class="site-frame <?=!empty($lpPreview)?'preview-'.e($previewMode??'desktop'):''?>">
 <div class="site-header-group <?=!empty($header['sticky'])?'site-sticky':''?>">
 <?php if($top['enabled']&&($top['phone']!==''||$visible($top['links'])||($language['enabled']&&($resolve($language['target'])||$lpPreview))||($language['enabled']&&count(Locale::enabled())>1))):?>
@@ -61,7 +61,7 @@ $ctaLink=function(string $class='site-accent-btn')use($cta,$ctaUrl,$lpPreview){i
  <div><header><h2 id="site-mobile-title"><?=e(t('منوی اصلی'))?></h2></header>
  <section class="site-mobile-list" tabindex="0">
  <?php foreach($menuItems as $menu):$children=$visible($menu['children']);$dest=$resolve($menu['target']);if($children):?>
- <details class="collapsible"><summary class="btn w-full justify-between" data-variant="ghost"><?=e($menu['label'])?><?=ui_icon('chevron-down')?></summary><div class="site-mobile-submenu"><?php if($dest)$link($menu,'site-menu-item');$lastGroup=null;foreach($children as $child):$group=$child['group']??'';if($group!==''&&$group!==$lastGroup):?><div class="site-menu-group"><?=e($group)?></div><?php endif;$lastGroup=$group;$link($child,'site-menu-item');endforeach;?></div></details>
+ <details class="collapsible"><summary class="btn w-full justify-between" data-layout-align="start" data-variant="ghost"><?=e($menu['label'])?><?=ui_icon('chevron-down')?></summary><div class="site-mobile-submenu"><?php if($dest)$link($menu,'site-menu-item');$lastGroup=null;foreach($children as $child):$group=$child['group']??'';if($group!==''&&$group!==$lastGroup):?><div class="site-menu-group"><?=e($group)?></div><?php endif;$lastGroup=$group;$link($child,'site-menu-item');endforeach;?></div></details>
  <?php else:$link($menu,'btn site-mobile-link');endif;endforeach;?>
  <div class="mt-3"><?php $ctaLink();?></div></section>
  <button type="button" class="btn" data-variant="ghost" data-size="icon" data-dialog-close aria-label="<?=e(t('بستن'))?>"><?=ui_icon('x')?></button></div>

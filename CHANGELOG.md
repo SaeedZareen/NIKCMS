@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 — Confidence checkpoint
+- Center all table headers and values independently of sort affordances; preserve direction for technical values. Standardized centered Basecoat controls, cards, fact grids, field alignment and responsive tabs.
+- Direct row action button groups avoid clipped menus in responsive table scroll containers.
+- Add rendered DOM geometry checks, route and interaction screenshots at mobile/laptop/wide sizes, and independent browser smoke gates for Chromium, Firefox and WebKit.
+- Verify a warmed browser profile upgrades from the exact 0.5.1 package with no stale asset paths or record/config changes. Existing database schema and modules remain unchanged.
+
 ## 0.5.1 — cPanel deployment and responsive corrections
 - Runtime files use a new content-addressed directory, with all relative dependencies retained. The installer refuses partial asset packages rather than mixing old and new UI files.
 - Package entries carry a release-specific timestamp; acceptance tests exercise the extracted FULL and UPDATE archives, not just the repository checkout.

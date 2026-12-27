@@ -13,15 +13,15 @@ $modules=[
 ];
 $modules=array_values(array_filter($modules,fn($m)=>$auth->can($m[3])));
 ?>
-<div class="grid grid-cols-12 gap-3 mb-3">
+<div class="grid grid-cols-12 gap-3 metric-grid" data-count="<?=count($metrics)?>">
     <?php foreach($metrics as [$icon,$color,$label,$value]):?>
-        <div class="<?=count($metrics)===4?'col-span-6 xl:col-span-3':'col-span-12 md:col-span-4'?>">
+        <div class="<?=count($metrics)===4?'col-span-6 xl:col-span-3':'col-span-12 md:col-span-4'?> metric-col">
             <div class="card metric" data-size="sm">
                 <div class="card-content">
-                    <div class="flex items-center gap-3">
+                    <div class="metric-inner">
                         <span class="avatar metric-icon"><?=ui_icon($icon)?></span>
-                        <div class="min-w-0">
-                            <div class="text-muted-foreground text-xs"><?=e(t($label))?></div>
+                        <div class="metric-copy">
+                            <div class="metric-label"><?=e(t($label))?></div>
                             <div class="metric-value mb-0 font-medium"><?=e($value)?></div>
                         </div>
                     </div>
@@ -30,7 +30,7 @@ $modules=array_values(array_filter($modules,fn($m)=>$auth->can($m[3])));
         </div>
     <?php endforeach;?>
 </div>
-<div class="card mb-3" data-size="sm">
+<div class="card" data-size="sm">
     <header >
         <h2 class="card-title"><?=e(t('ماژول های موجود'))?></h2>
         <div class="card-action"><span class="badge" dir="ltr">v<?=e(CORE_VERSION)?></span></div>
@@ -40,9 +40,9 @@ $modules=array_values(array_filter($modules,fn($m)=>$auth->can($m[3])));
             <?php foreach($modules as [$moduleRoute,$icon,$label,$permission]):?>
             <div class="col-span-12 sm:col-span-6 <?=count($modules)===6?'xl:col-span-4':''?> module-col">
                 <a class="card hover:ring-primary/40 h-full module-card" href="<?=e(url($moduleRoute))?>" data-size="sm">
-                    <div class="card-content flex items-center gap-3">
+                    <div class="card-content">
                         <span class="avatar metric-icon"><?=ui_icon($icon)?></span>
-                        <span class="font-medium flex-1"><?=e(t($label))?></span>
+                        <span class="module-label font-medium"><?=e(t($label))?></span>
                         <?=ui_icon('chevron-'.(\Core\Core\Locale::direction()==='rtl'?'left':'right'))?>
                     </div>
                 </a>

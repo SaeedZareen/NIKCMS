@@ -69,6 +69,14 @@ document.addEventListener("invalid",event=>{
   const root=tab?.closest(".tabs");
   if(tab&&root?.select){root.select(tab);requestAnimationFrame(()=>field.focus());}
 },true);
+// Keep Basecoat keyboard navigation consistent with the stacked layout tabs.
+document.addEventListener("DOMContentLoaded",()=>{
+  const lists=[...document.querySelectorAll(".layout-tabs[role=tablist]")];
+  if(!lists.length)return;
+  const mq=window.matchMedia("(max-width:767px)");
+  const sync=()=>lists.forEach(el=>el.setAttribute("aria-orientation",mq.matches?"vertical":"horizontal"));
+  sync();mq.addEventListener?.("change",sync);
+});
 // Full-width navigation adapts to actual translated labels. The mobile menu
 // stays a genuine Basecoat native sheet, never a wrapped desktop menu.
 document.addEventListener("DOMContentLoaded",()=>{

@@ -32,6 +32,9 @@
 .locale-options,.entry-locales{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 .locale-options .btn,.entry-locales .btn{min-width:0;white-space:normal;min-height:26px;height:auto;padding-block:4px}
 .admin-app .card-content{min-width:0}
+.admin-app .card>header:has(>.card-action){align-items:center}
+.admin-app .card>header>.card-action{align-self:center;justify-self:end}
+.admin-app .card>header>h2,.admin-app .card>header .card-title{line-height:1.5;margin:0}
 .admin-app .card-content>h2:first-child,.admin-app .card > header>h2{font-size:14px}
 .admin-app .card-content>p{color:var(--muted-foreground);margin-bottom:8px}
 .admin-app .card-content form{min-width:0}
@@ -40,27 +43,41 @@
 .section-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .section-head h2,.section-head h3{margin:0}
 .section-head p{margin:3px 0 0;color:var(--muted-foreground)}
-.actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-block-start:10px}
+.form-actions{border-top:1px solid var(--border);padding-block-start:10px}
 .actions form{margin:0}
-.metric .metric-value{font-size:17px;font-weight:500}
+.metric-grid>.metric-col{min-width:0}
+.metric-grid .metric{height:100%;justify-content:center}
+.metric .metric-value{font-size:17px;font-weight:500;line-height:1.4;font-variant-numeric:tabular-nums}
+.metric .metric-inner{display:grid;grid-template-columns:30px minmax(0,1fr) 30px;align-items:center;gap:7px}
+.metric .metric-inner::after{content:"";width:30px}
+.metric .metric-copy{text-align:center;min-width:0;overflow-wrap:anywhere}
+.metric .metric-label{color:var(--muted-foreground);font-size:12px;line-height:1.45}
+
 .metric .metric-icon{width:30px;height:30px}
 .module-grid .module-card{color:inherit;text-decoration:none}
-.module-grid .module-card .card-content{padding-block:0;min-height:27px}
+.module-grid .module-col{min-width:0}
+.module-grid .module-card{height:100%;justify-content:center}
+.module-grid .module-card .card-content{display:grid;grid-template-columns:24px minmax(0,1fr) 24px;align-items:center;justify-items:center;gap:7px;padding-block:0;min-height:34px}
+.module-grid .module-card .module-label{min-width:0;text-align:center;overflow-wrap:anywhere;line-height:1.45}
+
 .module-grid .module-card .metric-icon{width:24px;height:24px}
-.module-grid[data-count=5]{grid-template-columns:repeat(6,minmax(0,1fr))}
+.module-grid[data-count="1"] .module-col{grid-column:span 12}
+.module-grid[data-count="5"]{grid-template-columns:repeat(6,minmax(0,1fr))}
 .module-grid[data-count=5] .module-col{grid-column:span 2}
 .module-grid[data-count=5] .module-col:nth-child(n+4){grid-column:span 3}
 .admin-app .editor-panel{padding-block:0;gap:0;overflow:visible}
 .admin-app .tabs{min-width:0}
 .admin-app .tabs > [role=tablist]{width:100%;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);justify-content:stretch;gap:2px;border-bottom:1px solid var(--border);padding:5px 8px 0}
-.admin-app .tabs > [role=tablist]>[role=tab]{white-space:normal;min-width:0;font-weight:400;gap:5px;line-height:1.4;padding-block:5px}
+.admin-app .tabs > [role=tablist]>[role=tab]{display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;min-width:0;font-weight:400;gap:5px;line-height:1.4;padding-block:5px;overflow-wrap:anywhere}
+.admin-app .tabs > [role=tablist]>[role=tab]>span{display:block;min-width:0;text-align:center;text-wrap:balance;overflow-wrap:normal}
 .admin-app .tabs [role=tab][aria-selected=true]{font-weight:500}
 .admin-app .tab-content{padding:12px;min-width:0}
 .admin-app .tab-panel{min-width:0}
-.admin-app .editor-form-footer{display:flex;justify-content:flex-end;border-top:1px solid var(--border);padding:10px 12px}
-.admin-app .theme-color{display:flex;gap:6px;align-items:center;border:1px solid var(--border);border-radius:var(--radius);padding:3px 5px}
-.admin-app .theme-color .color-input{width:38px;height:25px;padding:2px}
-.admin-app .theme-color output{font-size:11px;text-align:center}
+.admin-app .editor-form-footer{display:flex;justify-content:flex-end;border-top:1px solid var(--border);padding:10px 12px;margin:0}
+.admin-app .theme-color{display:grid;grid-template-columns:38px minmax(0,1fr);gap:6px;align-items:center;border:1px solid var(--border);border-radius:var(--radius);padding:3px 5px}
+.admin-app .theme-color .color-input{width:38px;height:25px;min-height:25px;padding:2px}
+.admin-app .theme-color output{font-size:11px;text-align:center;min-width:0;line-height:1.4;overflow-wrap:anywhere}
 .theme-sample{border:1px solid var(--sample-border);background:var(--sample-bg);border-radius:var(--radius);overflow:hidden}
 .theme-sample-bar{background:var(--sample-primary);color:var(--sample-primary-fg);padding:10px;display:flex;justify-content:space-between;gap:8px}
 .theme-sample-card{background:var(--sample-surface);color:var(--sample-text);border:1px solid var(--sample-border);margin:12px;padding:12px;border-radius:var(--radius)}
@@ -70,20 +87,33 @@
 .sample-primary{background:var(--sample-primary);color:var(--sample-primary-fg)}
 .sample-accent{background:var(--sample-accent);color:var(--sample-accent-fg)}
 .theme-sample-footer{padding:8px 12px;background:var(--sample-footer);color:var(--sample-footer-fg)}
-.datagrid-title{display:block;color:var(--muted-foreground);font-size:12px}
+.datagrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.datagrid[data-count="6"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.datagrid>div{display:grid;align-content:center;justify-items:center;gap:4px;min-width:0;text-align:center;padding:10px 8px;min-height:62px;background:var(--muted);border:1px solid var(--border);border-radius:var(--radius)}
+.datagrid-title{display:block;color:var(--muted-foreground);font-size:12px;overflow-wrap:anywhere;text-align:center}
+.datagrid .datagrid-content{max-width:100%;min-width:0;text-align:center}
+.language-card .card-content{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;align-items:center;gap:7px}
+.language-card .card-content::before{content:"";width:34px}
+.language-card .language-copy{min-width:0;text-align:center;overflow-wrap:anywhere}
+.language-card .language-copy small{text-align:center;display:block}
+.language-card{height:100%}
+
 .datagrid-content{display:block;font-size:13px;overflow-wrap:anywhere;font-weight:400}
 .language-card{min-width:0}
 .wide-dialog{max-width:min(700px,calc(100vw - 24px))!important}
 .audit-detail-output{margin:0;padding:10px;background:var(--muted);border:1px solid var(--border);border-radius:var(--radius);max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
-@media(max-width:1199px){.module-grid[data-count=5]{grid-template-columns:1fr}.module-grid[data-count=5] .module-col{grid-column:1/-1}}
+
 @media(max-width:767px){
  .content-shell{padding-inline:10px}
  .admin-topbar{padding-inline:10px}
  .locale-options,.entry-locales{grid-template-columns:repeat(2,minmax(0,1fr))}
- .admin-app .tabs > [role=tablist].three-tabs,.admin-app .tabs > [role=tablist].layout-tabs{grid-auto-flow:row;grid-template-columns:1fr}
- .admin-app .tabs > [role=tablist].three-tabs>[role=tab],.admin-app .tabs > [role=tablist].layout-tabs>[role=tab]{justify-content:flex-start}
- .admin-app .btn:not([data-size^=icon]){min-height:32px;height:auto}
- .admin-app .btn[data-size^=icon]{min-height:34px;min-width:34px}
+ .admin-app .tabs > [role=tablist].layout-tabs{grid-auto-flow:row;grid-template-columns:1fr}
+ .admin-app .tabs > [role=tablist].layout-tabs>[role=tab]{justify-content:center}
+ .datagrid,.datagrid[data-count="6"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .form-actions>.btn:only-child,.editor-form-footer>.btn:only-child{width:100%}
+ .admin-app .card>header:has(>.card-action){grid-template-columns:minmax(0,1fr) auto}
+ .admin-app .card>header>.card-action{min-width:0}
+
  .admin-app .input:not([type=checkbox]),.admin-app select.select,.admin-app .combobox>input[role=combobox]{min-height:34px}
 }
 /* Avoid a transient desktop content offset while the responsive native Sidebar
@@ -92,23 +122,36 @@
 .admin-shell>.sidebar[aria-hidden="true"]>nav{display:none}
 @media(max-width:767px){
  .admin-shell>.sidebar+.admin-main{margin-inline:0!important}
- .metric .card-content>.flex{gap:6px}
+ .metric .metric-inner{grid-template-columns:24px minmax(0,1fr) 24px;gap:4px}
+ .metric .metric-inner::after{width:24px}
  .metric .metric-icon{width:24px;height:24px}
  .metric .card-content{padding-inline:7px!important}
  .metric .metric-value{font-size:15px}
+ .metric .metric-label{font-size:11px}
 }
 /* Mira tablists have an intrinsic control height; multi-column/vertical
    project layouts must let the native tablist grow with its actual rows. */
 .admin-app .tabs > [role=tablist]{height:auto!important;min-height:32px}
+.admin-app .layout-editor-panel.tabs{flex-direction:column}
+.admin-app .layout-editor-panel.tabs>fieldset{width:100%;min-width:0}
 @media(max-width:767px){
  .admin-app .tabs > [role=tablist].three-tabs{grid-auto-flow:column;grid-template-columns:repeat(3,minmax(0,1fr))}
- .admin-app .tabs > [role=tablist].three-tabs>[role=tab]{justify-content:center;min-height:32px}
+ .admin-app .tabs > [role=tablist].three-tabs>[role=tab]{flex-direction:column;justify-content:center;min-height:48px;gap:3px}
+ .admin-app .tabs > [role=tablist].two-tabs>[role=tab]{flex-direction:column;justify-content:center;min-height:44px;gap:3px}
  .admin-app .tabs > [role=tablist].layout-tabs{grid-auto-flow:row;grid-template-columns:1fr}
  .admin-app .tabs > [role=tablist].layout-tabs>[role=tab]{min-height:32px}
 }
 .admin-app .field{gap:4px}
 .admin-app .field>.label{margin-bottom:0}
 .admin-app .card:has(.dropdown-menu),.admin-app .card:has(.combobox){overflow:visible}
+@media(max-width:639px){
+ .module-grid[data-count="5"]{grid-template-columns:1fr}
+ .module-grid[data-count="5"] .module-col,.module-grid[data-count="5"] .module-col:nth-child(n+4){grid-column:1/-1}
+ .metric .metric-inner{grid-template-columns:minmax(0,1fr);justify-items:center;gap:4px}
+ .metric .metric-inner::after{display:none}
+ .metric .metric-copy{width:100%}
+}
+
 
 /* Explicit AA contrast for the small Mira group labels and unselected tabs. */
 .admin-app .sidebar [role=group]>h3{color:var(--muted-foreground)}

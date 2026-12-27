@@ -75,7 +75,7 @@
 .navbar-toggler,.site-mobile-tools{display:none!important}
 .site-mobile-nav .site-mobile-list{display:grid;gap:6px;overflow:auto;padding:12px}
 .site-mobile-submenu{padding-inline-start:12px}
-.site-mobile-link{justify-content:flex-start;background:transparent;color:var(--site-ink)}
+.site-mobile-link{justify-content:flex-start;text-align:start;background:transparent;color:var(--site-ink)}
 .content-width-narrow{max-width:880px}
 .content-width-normal{max-width:1120px}
 .content-width-wide{max-width:1320px}

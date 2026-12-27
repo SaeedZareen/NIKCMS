@@ -110,8 +110,12 @@ with tempfile.TemporaryDirectory() as d:
      else:route.continue_()
     ctx.route('**/*',offline_route)
    p.goto(url+'/index.php?r=install')
+   p.evaluate('document.fonts.ready');p.screenshot(path=str(artifacts/'install-desktop.png'),full_page=False)
+   p.set_viewport_size({'width':390,'height':900});p.screenshot(path=str(artifacts/'install-mobile.png'),full_page=True);p.set_viewport_size({'width':1440,'height':1000})
    for k,v in setup.items():p.locator('[name="'+k+'"]').fill(v)
    p.get_by_role('button',name='راه اندازی هسته CMS').click();p.get_by_role('heading',name='ورود به پنل مدیریت').wait_for()
+   p.evaluate('document.fonts.ready');p.screenshot(path=str(artifacts/'login-desktop.png'),full_page=False)
+   p.set_viewport_size({'width':390,'height':900});p.screenshot(path=str(artifacts/'login-mobile.png'),full_page=False);p.set_viewport_size({'width':1440,'height':1000})
    p.locator('[name=username]').fill('owner');p.locator('[name=password]').fill(setup['password']);p.get_by_role('button',name='ورود',exact=True).click()
    p.get_by_role('heading',name='داشبورد',exact=True).wait_for()
    assert (work/'storage/config.php').exists()
@@ -559,6 +563,10 @@ with tempfile.TemporaryDirectory() as d:
    nav('admin');p.set_viewport_size({'width':1024,'height':900});symmetry('.module-grid .module-card',[2,2,2]);symmetry('.metric',[2,2])
    p.set_viewport_size({'width':390,'height':844});symmetry('.metric',[2,2])
    nav('admin/layout');symmetry('#layout-tabs>[role=tab]',[1,1,1,1,1])
+   if bc():
+    assert p.locator('#layout-tabs').get_attribute('aria-orientation')=='vertical'
+    p.locator('#tab-header').focus();p.keyboard.press('ArrowDown');assert p.locator('#tab-topbar').get_attribute('aria-selected')=='true'
+    p.locator('#tab-header').click()
    p.set_viewport_size({'width':1440,'height':1000});symmetry('#layout-tabs>[role=tab]',[5])
    # Stress: an arbitrary 12-item multilingual menu must collapse as a unit,
    # not wrap to a lonely final item. Restore the original draft afterward.
@@ -602,12 +610,35 @@ with tempfile.TemporaryDirectory() as d:
    for k,v in oldcolors.items():p.locator('#'+k).fill(v)
    p.get_by_role('button',name='ذخیره تنظیمات ظاهر').click();p.get_by_text('تنظیمات ظاهر ذخیره شد.',exact=True).wait_for()
    print('PASS: dark custom theme and open dropdown WCAG checks; original theme restored.')
+   visual=(root/'tests/visual-contract.js').read_text()
+   geometry_checks=[]
+   def verify_geometry(route,lc,w):
+    p.evaluate('document.fonts.ready')
+    p.wait_for_function("()=>[...document.querySelectorAll('table[data-nik-grid]')].filter(e=>e.getBoundingClientRect().width>0).every(e=>e.closest('.dt-container')?.querySelector('.nik-grid-toolbar'))")
+    p.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+    result=p.evaluate(visual)
+    geometry_checks.append({'route':route,'locale':lc,'width':w,**result})
+    if result['violations']:
+     p.screenshot(path=str(artifacts/('fail-geometry-'+re.sub('[^a-z0-9]+','-',route)+'-'+lc+'-'+str(w)+'.png')),full_page=False)
+     print('GEOMETRY FAILURE',route,lc,w,result['violations'][:20],flush=True)
+     (artifacts/'visual-geometry.json').write_text(json.dumps(geometry_checks,ensure_ascii=False,indent=2))
+     raise AssertionError((route,lc,w,result['violations'][:20]))
+   # Actual page row entry points; no direct URL substitution for users' controls.
+   nav('admin/pages&ui=fa&lang=fa')
+   row=p.locator('#pages-grid tbody tr').filter(has=p.locator('a[href*="id='+entry_id+'"]')).first
+   row.get_by_role('link',name='مشاهده / ویرایش').click()
+   p.locator('#title').wait_for();assert p.locator('input[name=id]').input_value()==entry_id
+   nav('admin/pages&ui=fa&lang=fa')
+   row=p.locator('#pages-grid tbody tr').filter(has=p.locator('a[href*="id='+entry_id+'"]')).first
+   row.get_by_role('link',name='پیش نمایش').click()
+   p.locator('.site-main, .public-shell').first.wait_for()
+   print('PASS: real page-row Basecoat edit and preview actions.',flush=True)
    axef=root/'node_modules/axe-core/axe.min.js'
    findings=[]
    assert axef.is_file(),'Install the pinned axe-core development dependency before running acceptance'
    if axef.exists():
     for lc in ['fa','en','ar','ru']:
-     for route in ['admin','admin/theme','admin/languages','admin/settings','admin/pages/new','admin/layout','admin/users','admin/profile','admin/system','admin/audit','admin/layout/preview','admin/layout/preview&mode=mobile','page&slug=core-test']:
+     for route in ['admin','admin/theme','admin/languages','admin/settings','admin/pages','admin/pages/new','admin/pages/edit&id='+entry_id,'admin/layout','admin/users','admin/profile','admin/system','admin/audit','admin/layout/preview','admin/layout/preview&mode=mobile','page&slug=core-test']:
       for w in [390,1440]:
        p.set_viewport_size({'width':w,'height':900})
        nav(route+'&ui='+lc+'&lang='+lc);p.evaluate('document.fonts.ready')
@@ -617,14 +648,42 @@ with tempfile.TemporaryDirectory() as d:
         bad_controls=p.evaluate("()=>[...document.querySelectorAll('main .btn, main .label, main .input, main select.select')].filter(e=>e.getBoundingClientRect().width>1&&e.getBoundingClientRect().height>1&&getComputedStyle(e).visibility==='visible'&&(parseFloat(getComputedStyle(e).fontSize)>13.1 || parseFloat(getComputedStyle(e).fontWeight)>500)).map(e=>[e.className,getComputedStyle(e).fontSize,getComputedStyle(e).fontWeight])")
         assert not bad_controls,(route,lc,w,bad_controls)
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),(route,lc,w,'route overflow')
-       if lc=='fa':
-        p.screenshot(path=str(artifacts/('review-'+re.sub('[^a-z0-9]+','-',route)+'-'+str(w)+'.png')),full_page=False)
+       if route.startswith('admin') and '/preview' not in route:
+        verify_geometry(route,lc,w)
+       p.screenshot(path=str(artifacts/('review-'+lc+'-'+re.sub('[^a-z0-9]+','-',route)+'-'+str(w)+'.png')),full_page=False)
+       # Sweep narrow, laptop and wide sizes without changing the route; this
+       # also exercises live resizing rather than only clean page navigation.
+       if w==1440:
+        for extra in [320,575,768,1024,1199,1920]:
+         p.set_viewport_size({'width':extra,'height':900})
+         p.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+         assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(route,lc,extra,'resize overflow')
+         if route.startswith('admin') and '/preview' not in route:verify_geometry(route,lc,extra)
+         if extra in [1024,1920] and lc in ['fa','en']:
+          p.screenshot(path=str(artifacts/('review-'+lc+'-'+re.sub('[^a-z0-9]+','-',route)+'-'+str(extra)+'.png')),full_page=False)
+        p.set_viewport_size({'width':w,'height':900})
+        p.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
 
        p.evaluate(axef.read_text());a=p.evaluate("""async()=>await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})""")
        if a['violations']:findings.append({'locale':lc,'route':route,'width':w,'violations':[{'id':v['id'],'impact':v['impact'],'nodes':[n['target'] for n in v['nodes']][:12]} for v in a['violations']]})
     (artifacts/'axe.json').write_text(json.dumps(findings,ensure_ascii=False,indent=2))
     print('AXE 104 route-locale-width checks; findings:',len(findings),flush=True)
     assert not findings,findings
+   # Check all six table components, including hidden account permission tab,
+   # and SEO/layout forms in both layouts and both writing directions.
+   for lc in ['fa','en','ar','ru']:
+    for w in [390,1440]:
+     p.set_viewport_size({'width':w,'height':900})
+     nav('admin/users&ui='+lc);p.locator('#user-tab-permissions').click();verify_geometry('users-permissions',lc,w)
+     p.screenshot(path=str(artifacts/f'review-{lc}-users-permissions-{w}.png'),full_page=False)
+     p.locator('#user-tab-create').click();verify_geometry('users-create',lc,w)
+     nav('admin/pages/new&ui='+lc);p.locator('#page-seo-tab').click();verify_geometry('page-seo',lc,w)
+     nav('admin/layout&ui='+lc)
+     for tab in ['topbar','footer','sidebar','main']:
+      p.locator('#tab-'+tab).click();verify_geometry('layout-'+tab,lc,w)
+   (artifacts/'visual-geometry.json').write_text(json.dumps(geometry_checks,ensure_ascii=False,indent=2))
+   totals={k:sum(c['counts'][k] for c in geometry_checks) for k in geometry_checks[0]['counts']}
+   print('PASS: rendered geometry checks',len(geometry_checks),totals,flush=True)
    print('PASS: responsive Basecoat sidebar, tab invalid-focus, keyboard, exact row symmetry.')
    if not baseline:
     # Populate only the disposable local database, never product/customer data.
@@ -644,6 +703,7 @@ with tempfile.TemporaryDirectory() as d:
     eventually(grid+".page.info().pages===1")
     p.locator('#accounts-grid thead th').nth(1).click()
     eventually(grid+".order()[0][0]===1")
+    verify_geometry('accounts-populated','fa',1440)
     p.screenshot(path=str(artifacts/'accounts-grid-populated.png'),full_page=False)
     print('PASS: populated grid, native sort, page navigation and page-size changes with 14 fixture accounts.')
     # Real print view must escape user-controlled HTML, including the site title.
