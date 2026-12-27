@@ -101,3 +101,5 @@ html[dir=rtl] .dt-container .dtr-control:before{transform:rotate(90deg)}
 .dt-container .dt-layout-row.dt-layout-table{width:100%;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}
 .dt-container .dt-layout-row.dt-layout-table .dt-layout-cell{max-width:100%;min-width:0}
 .dt-container table.table td.dataTables_empty,.dt-container table.table td.dt-empty{text-align:center;vertical-align:middle;padding-block:20px}
+
+.dt-container td .table-value-group{display:inline-flex;align-items:center;justify-content:center;gap:6px;max-width:100%;flex-wrap:wrap;vertical-align:middle;text-align:center}

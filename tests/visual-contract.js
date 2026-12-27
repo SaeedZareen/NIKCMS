@@ -49,6 +49,13 @@
         }
       }
     }
+    if(e.matches('td')){
+      const single=e.querySelector(':scope > .table-value-group, :scope > .badge, :scope > .button-group, :scope > .btn, :scope > form > .btn');
+      if(single&&visible(single)){
+        const box=single.getBoundingClientRect();
+        b={left:box.left,right:box.right,top:box.top,bottom:box.bottom};
+      }
+    }
     const r=target.getBoundingClientRect(),dX=Math.abs((b.left+b.right-r.left-r.right)/2),dY=Math.abs((b.top+b.bottom-r.top-r.bottom)/2);
     counts[kind]++;
     max.x=Math.max(max.x,dX);max.y=Math.max(max.y,dY);

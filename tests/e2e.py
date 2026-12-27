@@ -629,7 +629,7 @@ with tempfile.TemporaryDirectory() as d:
      p.screenshot(path=str(artifacts/('fail-geometry-'+re.sub('[^a-z0-9]+','-',route)+'-'+lc+'-'+str(w)+'.png')),full_page=False)
      print('GEOMETRY FAILURE',route,lc,w,result['violations'][:20],flush=True)
      (artifacts/'visual-geometry.json').write_text(json.dumps(geometry_checks,ensure_ascii=False,indent=2))
-     raise AssertionError((route,lc,w,result['violations'][:20]))
+     # Keep measuring later routes; the final gate fails on any violation.
    # Actual page row entry points; no direct URL substitution for users' controls.
    nav('admin/pages&ui=fa&lang=fa')
    row=p.locator('#pages-grid tbody tr').filter(has=p.locator('a[href*="id='+entry_id+'"]')).first
@@ -689,6 +689,8 @@ with tempfile.TemporaryDirectory() as d:
       p.locator('#tab-'+tab).click();verify_geometry('layout-'+tab,lc,w)
    (artifacts/'visual-geometry.json').write_text(json.dumps(geometry_checks,ensure_ascii=False,indent=2))
    totals={k:sum(c['counts'][k] for c in geometry_checks) for k in geometry_checks[0]['counts']}
+   bad_geometry=[g for g in geometry_checks if g['violations']]
+   assert not bad_geometry,[(g['route'],g['locale'],g['width'],g['violations'][:10]) for g in bad_geometry]
    print('PASS: rendered geometry checks',len(geometry_checks),totals,flush=True)
    print('PASS: responsive Basecoat sidebar, tab invalid-focus, keyboard, exact row symmetry.')
    if not baseline:
