@@ -511,7 +511,11 @@ with tempfile.TemporaryDirectory() as d:
     assert p.locator('html').get_attribute('dir')==('rtl' if lc=='ar' else 'ltr')
     assert p.locator('html').get_attribute('lang')==lc and p.locator('body').get_attribute('data-font')=='noto'
     assert body in p.locator('main').inner_text()
-    assert desktop_menu().inner_text()==menulabel
+    # The header starts compact to prevent overflow before measuring local
+    # fonts. Wait for the desktop menu to actually be visible; then check text.
+    p.evaluate('document.fonts.ready')
+    desktop_menu().wait_for(state='visible')
+    assert desktop_menu().inner_text().strip()==menulabel,(lc,desktop_menu().inner_text(),menulabel)
     for w in ([320,390,768,1024,1440,1920] if p.locator('html').get_attribute('data-core-version')!=expected_version else [320,390,575,768,991,992,1024,1199,1200,1440,1920]):
      p.set_viewport_size({'width':w,'height':900})
      assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(lc,w,'public overflow')
