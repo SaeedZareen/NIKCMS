@@ -522,8 +522,8 @@ with tempfile.TemporaryDirectory() as d:
    for k,v in dark.items():p.locator('#'+k).fill(v)
    p.get_by_role('button',name='ذخیره تنظیمات ظاهر').click();p.get_by_text('تنظیمات ظاهر ذخیره شد.',exact=True).wait_for()
    nav('admin/layout/preview&lang=fa');p.locator('.site-navbar .navbar-nav .dropdown-toggle').first.click()
-   assert p.locator('.site-frame').evaluate('e=>getComputedStyle(e).backgroundColor')=='rgb(11, 18, 32)'
-   assert p.locator('.site-navbar .nav-link').first.evaluate('e=>getComputedStyle(e).color')=='rgb(241, 245, 249)'
+   eventually("getComputedStyle(document.querySelector('.site-frame')).backgroundColor==='rgb(11, 18, 32)'")
+   eventually("getComputedStyle(document.querySelector('.site-navbar .nav-link')).color==='rgb(241, 245, 249)'")
    p.screenshot(path=str(artifacts / 'corecms-v031-dark-preview.png'),full_page=True)
    axef=root/'node_modules/axe-core/axe.min.js'
    if axef.exists():
