@@ -6,6 +6,26 @@
  const t=k=>window.CMS_T?.(k)??k;
  const locale=document.documentElement.lang||"fa",dtLocale={fa:"fa",ar:"ar",ru:"ru",en:"en-GB"}[locale]||"en-GB";
  const grids=new Map();
+ let refreshFrame=0;
+ function refreshVisibleGrids(){
+  if(refreshFrame)return;
+  refreshFrame=requestAnimationFrame(()=>{
+   refreshFrame=0;
+   for(const [table,dt] of grids){
+    if(table.getBoundingClientRect().width>0&&dt.table().container().querySelector(".nik-grid-toolbar"))dt.columns.adjust().responsive.recalc();
+   }
+  });
+ }
+ // Respond to shell/sidebar width changes as well as native window resizing.
+ const observedWidths=new WeakMap();
+ const gridResize=typeof ResizeObserver==="function"?new ResizeObserver(entries=>{
+  if(entries.some(entry=>{
+   const w=Math.round(entry.contentRect.width),old=observedWidths.get(entry.target);
+   observedWidths.set(entry.target,w);return old!==w;
+  }))refreshVisibleGrids();
+ }):null;
+ window.addEventListener("resize",refreshVisibleGrids);
+
  const make=(tag,cls="",txt="")=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt)el.textContent=txt;return el;};
  function button(icon,label,variant="outline"){
   const b=make("button","btn");b.type="button";b.dataset.variant=variant;b.dataset.size="sm";
@@ -122,6 +142,7 @@
     // Basecoat runtime detects inserted dropdowns; call official initializer too.
     window.basecoat?.initAll?.();
     dt.columns.adjust().responsive.recalc();
+    gridResize?.observe(wrapper);
     dt.on("draw",()=>styleGenerated(wrapper));
    }
   });
@@ -132,7 +153,7 @@
   DataTable.Buttons.jszip(window.JSZip);
   document.querySelectorAll("table[data-nik-grid]").forEach(initTable);
   // Real Basecoat tabs set aria-selected; refresh the engine when a panel appears.
-  new MutationObserver(records=>{if(records.some(r=>r.target.getAttribute?.("role")==="tab"))requestAnimationFrame(()=>grids.forEach(dt=>dt.columns.adjust().responsive.recalc()));}).observe(document.body,{attributes:true,attributeFilter:["aria-selected"],subtree:true});
+  new MutationObserver(records=>{if(records.some(r=>r.target.getAttribute?.("role")==="tab"))refreshVisibleGrids();}).observe(document.body,{attributes:true,attributeFilter:["aria-selected"],subtree:true});
   document.getElementById("audit-detail-modal")?.addEventListener("nik:dialog-open",e=>{
    const raw=e.detail.trigger?.dataset.detail??"";let out=raw;try{out=JSON.stringify(JSON.parse(raw),null,2);}catch(_){}
    document.getElementById("audit-detail-output").textContent=out;

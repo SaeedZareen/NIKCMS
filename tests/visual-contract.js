@@ -94,6 +94,9 @@
       if(Math.abs((a.left+a.right-b.left-b.right)/2)>3.5)violations.push(['card-copy',label(e)]);
     }
   }
+  for(const row of document.querySelectorAll('.dt-layout-table')){
+    if(visible(row)&&row.scrollWidth>row.clientWidth+3)violations.push(['table-overflow',row.closest('.dt-container')?.id,row.scrollWidth,row.clientWidth]);
+  }
   for(const b of document.querySelectorAll('.dt-paging .dt-paging-button')){
     if(!visible(b))continue;
     const rect=b.getBoundingClientRect();

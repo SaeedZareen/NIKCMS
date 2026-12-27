@@ -20,9 +20,11 @@
 .dt-container .dt-layout-end{margin-inline-start:auto}
 .dt-container table.table{width:100%!important;min-width:0;border-collapse:collapse;table-layout:auto}
 .dt-container table.table thead th{font-size:12px;line-height:1.45;font-weight:500;white-space:normal;text-align:center;padding:7px 8px;vertical-align:middle;cursor:default}
-.dt-container table.table tbody td{font-size:12px;line-height:1.5;font-weight:400;padding:6px 8px;vertical-align:middle;overflow-wrap:anywhere;text-align:center}
+.dt-container table.table tbody td{font-size:12px;line-height:1.5;font-weight:400;padding:6px 8px;vertical-align:middle;overflow-wrap:break-word;word-break:normal;text-align:center}
 .dt-container table.table tbody tr:hover{background:var(--muted)}
 .dt-container table.table td.ltr,.dt-container table.table td.dt-date{direction:ltr;unicode-bidi:isolate;text-align:center}
+.dt-container table.table td.ltr{overflow-wrap:anywhere}
+.dt-container table.table td .badge{overflow-wrap:normal;word-break:normal}
 .dt-container table.table td.dt-date{direction:ltr;unicode-bidi:isolate;white-space:nowrap;font-variant-numeric:tabular-nums}
 .dt-container table.table th.dt-status,.dt-container table.table td.dt-status,.dt-container table.table th.dt-action,.dt-container table.table td.dt-action-cell,.dt-container table.table th.dt-audit-detail-col,.dt-container table.table td.dt-audit-detail-col{text-align:center}
 .dt-container .dt-column-header{display:flex;align-items:center;justify-content:center;position:relative;min-width:0;width:100%;padding-inline:16px;text-align:center}
@@ -74,7 +76,7 @@ html[dir=rtl] .dt-container .dtr-control:before{transform:translateY(-50%) rotat
  .dt-container .dt-column-header{padding-inline:9px}
  .dt-container .sort-icon{width:9px;height:9px}
  .dt-container table.table td.dt-date{white-space:normal;overflow-wrap:normal}
- .dt-container #audit-grid .dt-audit-detail-col{white-space:nowrap;min-width:64px}
+ .dt-container #audit-grid .dt-audit-detail-col{white-space:normal;min-width:64px}
  .dt-container #audit-grid th.dt-account{min-width:95px}
  .dt-container #audit-grid td.dt-date{min-width:93px}
  .dt-container table.table td.dt-action-cell>.btn{max-width:100%;white-space:normal}
@@ -107,3 +109,16 @@ html[dir=rtl] .dt-container .dtr-control:before{transform:translateY(-50%) rotat
 .dt-container table.table td.dataTables_empty,.dt-container table.table td.dt-empty{text-align:center;vertical-align:middle;padding-block:20px}
 
 .dt-container td .table-value-group{display:inline-flex;align-items:center;justify-content:center;gap:6px;max-width:100%;flex-wrap:wrap;vertical-align:middle;text-align:center}
+
+/* Semantic labels should wrap at words, not letter fragments. Leave the
+   responsive engine room to move lower-priority columns into its detail row. */
+@media(max-width:767px){
+ .dt-container #permissions-grid th.dt-key,.dt-container #permissions-grid td:first-child{min-width:116px;overflow-wrap:break-word}
+ .dt-container #permissions-grid thead th:not(.dt-key){min-width:76px}
+ .dt-container #pages-grid th.dt-key,.dt-container #pages-grid tbody td:first-child{min-width:84px}
+ .dt-container #pages-grid .dt-status{min-width:76px}
+}
+@media(max-width:575px){
+ .dt-container #audit-grid .dt-audit-detail-col .btn{width:32px;height:32px;min-width:32px;min-height:32px;padding:0}
+ .dt-container #audit-grid .dt-audit-detail-col .btn>span{display:none}
+}

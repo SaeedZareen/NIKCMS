@@ -623,6 +623,10 @@ with tempfile.TemporaryDirectory() as d:
     p.evaluate('document.fonts.ready')
     p.wait_for_function("()=>[...document.querySelectorAll('table[data-nik-grid]')].filter(e=>e.getBoundingClientRect().width>0).every(e=>e.closest('.dt-container')?.querySelector('.nik-grid-toolbar'))")
     p.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+    # Wait for the responsive data engine to settle after an actual resize.
+    # Ordinary fixture values must fit; secondary columns are available as
+    # detail rows, not clipped at the right edge.
+    p.wait_for_function("()=>[...document.querySelectorAll('.dt-layout-table')].filter(e=>e.getBoundingClientRect().width>0).every(e=>e.scrollWidth<=e.clientWidth+3)",timeout=4000)
     result=p.evaluate(visual)
     geometry_checks.append({'route':route,'locale':lc,'width':w,**result})
     if result['violations']:
