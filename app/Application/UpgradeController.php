@@ -14,7 +14,7 @@ final readonly class UpgradeController
 
     public function handle(Request $request, string $migration): void
     {
-        if (!in_array($migration, ['001', '002'], true)) {
+        if (!in_array($migration, ['001', '002', '003'], true)) {
             throw new HttpError(503, 'نسخه ساختار دیتابیس با هسته هماهنگ نیست. راهنمای ارتقا را بررسی کنید.');
         }
         $ctx = $this->context;

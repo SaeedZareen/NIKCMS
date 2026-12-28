@@ -88,12 +88,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/nikcms-baseline"
           git archive "$BASE_SHA" | tar -x -C "$RUNNER_TEMP/nikcms-baseline"
           test -f "$RUNNER_TEMP/nikcms-baseline/index.php"
+          (cd "$RUNNER_TEMP/nikcms-baseline" && npm ci --ignore-scripts && python scripts/vendor.py)
           NIKCMS_BASELINE_DIR="$RUNNER_TEMP/nikcms-baseline" NIKCMS_TEST_ARTIFACTS=test-results/upgrade python -u tests/e2e.py
-      - name: Upgrade from installed 0.4.1
+      - name: Upgrade from installed 0.6.0
         if: github.event_name == 'pull_request' && matrix.php == '8.4'
         run: |
           mkdir -p "$RUNNER_TEMP/nikcms-installed"
-          git archive 983def72018832832f58bbe8811dd8a400098d35 | tar -x -C "$RUNNER_TEMP/nikcms-installed"
+          git archive 3bc0ff874280f9412d35dbfe6e2cd2210c9e5e5b | tar -x -C "$RUNNER_TEMP/nikcms-installed"
           (cd "$RUNNER_TEMP/nikcms-installed" && npm ci --ignore-scripts && python scripts/vendor.py)
           NIKCMS_BASELINE_DIR="$RUNNER_TEMP/nikcms-installed" NIKCMS_TEST_ARTIFACTS=test-results/upgrade-installed python -u tests/e2e.py
       - uses: actions/upload-artifact@v4
@@ -148,9 +149,9 @@ jobs:
         if: matrix.browser == 'chromium'
         run: |
           mkdir -p "$RUNNER_TEMP/nikcms-prior"
-          git archive 4bd72174612bc8b61eb192dd161fe80dedd7307e | tar -x -C "$RUNNER_TEMP/nikcms-prior"
+          git archive 3bc0ff874280f9412d35dbfe6e2cd2210c9e5e5b | tar -x -C "$RUNNER_TEMP/nikcms-prior"
           (cd "$RUNNER_TEMP/nikcms-prior" && npm ci --ignore-scripts && python scripts/vendor.py && python scripts/package.py)
-          echo "NIKCMS_PREVIOUS_ZIP=$RUNNER_TEMP/nikcms-prior/dist/NIKCMS-v0.5.1-cPanel.zip" >> "$GITHUB_ENV"
+          echo "NIKCMS_PREVIOUS_ZIP=$RUNNER_TEMP/nikcms-prior/dist/NIKCMS-v0.6.0-cPanel.zip" >> "$GITHUB_ENV"
       - run: python -u tests/release_smoke.py
       - uses: actions/upload-artifact@v4
         if: always()

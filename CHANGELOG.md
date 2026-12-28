@@ -35,3 +35,6 @@
 ## 0.3.1 — first repository baseline
 - Four locales, multilingual content and layouts, design controls, responsive shell, versioned draft/publish, local third-party assets.
 - Safe public import and portable integration smoke test.
+
+## 0.7.0
+- Typed page-builder blocks and media library; additive schema 004; published-reference media access and immutable history.

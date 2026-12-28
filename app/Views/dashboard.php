@@ -5,10 +5,12 @@ if($usersCount!==null)$metrics[]=['users','azure','کاربران فعال',$use
 $metrics[]=['world','purple','وضعیت سایت',$settings->get('public_status')==='public'?t('قابل مشاهده'):t('خصوصی')];
 $modules=[
  ['admin/pages','file-description','صفحات پایه','content.view'],
+ ['admin/media','images','کتابخانه رسانه','content.view'],
  ['admin/layout','layout-dashboard','چیدمان و منوها','layout.view'],
  ['admin/theme','palette','ظاهر و تایپوگرافی','settings.view'],
  ['admin/languages','language','زبان ها','settings.view'],
  ['admin/users','users','کاربران و نقش ها','users.view'],
+ ['admin/settings','settings','تنظیمات سایت','settings.view'],
  ['admin/system','server','وضعیت سیستم','system.view']
 ];
 $modules=array_values(array_filter($modules,fn($m)=>$auth->can($m[3])));
@@ -38,7 +40,7 @@ $modules=array_values(array_filter($modules,fn($m)=>$auth->can($m[3])));
     <div class="card-content">
         <div class="grid grid-cols-12 gap-3 module-grid" data-count="<?=count($modules)?>">
             <?php foreach($modules as [$moduleRoute,$icon,$label,$permission]):?>
-            <div class="col-span-12 sm:col-span-6 <?=count($modules)===6?'xl:col-span-4':''?> module-col">
+            <div class="col-span-12 sm:col-span-6 <?=count($modules)===8?'xl:col-span-3':(count($modules)===6?'xl:col-span-4':'')?> module-col">
                 <a class="card hover:ring-primary/40 h-full module-card" href="<?=e(url($moduleRoute))?>" data-size="sm">
                     <div class="card-content">
                         <span class="avatar metric-icon"><?=ui_icon($icon)?></span>

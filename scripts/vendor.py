@@ -29,7 +29,7 @@ copy('lucide-static','sprite.svg','lucide.svg');license('lucide-static')
 # Keep the entire official icon library local, but serve a much smaller sprite
 # for icons used by the current UI. This avoids transferring hundreds of KiB
 # repeatedly in browser environments with caching disabled.
-required=set('layout-dashboard file-text panels-top-left palette languages settings users list-checks server circle-user globe circle-check menu external-link user chevron-down log-out file-search user-round-plus shield-check search save grid-3x3 circle-alert info map-pin phone mail ellipsis square-pen eye user-round-pen grip-vertical folder-open chevron-up chevron-left chevron-right trash trash-2 plus x arrow-right arrow-up arrow-down maximize panel-top panel-bottom panel-right app-window copy download columns-3 filter file-spreadsheet printer refresh-cw chevrons-up-down link circle-help play check'.split())
+required=set('layout-dashboard image images file-text panels-top-left palette languages settings users list-checks server circle-user globe circle-check menu external-link user chevron-down log-out file-search user-round-plus shield-check search save grid-3x3 circle-alert info map-pin phone mail ellipsis square-pen eye user-round-pen grip-vertical folder-open chevron-up chevron-left chevron-right trash trash-2 plus x arrow-right arrow-up arrow-down maximize panel-top panel-bottom panel-right app-window copy download columns-3 filter file-spreadsheet printer refresh-cw chevrons-up-down link circle-help play check'.split())
 ns='{http://www.w3.org/2000/svg}'
 ET.register_namespace('',ns[1:-1])
 root=ET.parse(DEST/'lucide.svg').getroot()
