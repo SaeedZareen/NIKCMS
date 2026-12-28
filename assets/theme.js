@@ -58,9 +58,9 @@ document.addEventListener("DOMContentLoaded", () => {
           : "Vazirmatn, Noto Sans Arabic, sans-serif",
     }[f];
     sample.style.fontSize = {
-      compact: "14px",
-      standard: "16px",
-      large: "18px",
+      compact: "13px",
+      standard: "14px",
+      large: "16px",
     }[document.getElementById("type_scale").value];
     const r = Math.min(
       ...["text_color", "muted_color"].flatMap((k) =>
@@ -68,7 +68,8 @@ document.addEventListener("DOMContentLoaded", () => {
       ),
     );
     const report = document.getElementById("contrast-report");
-    report.className = r >= 4.5 ? "alert alert-success" : "alert alert-danger";
+    report.className = "alert";
+    report.dataset.tone = r >= 4.5 ? "success" : "danger";
     report.textContent =
       t(r >= 4.5 ? "کنتراست متن قابل قبول است." : "کنتراست متن ناکافی است.") +
       " " +

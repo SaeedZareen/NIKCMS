@@ -4,6 +4,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish tested release from main (no deployment)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -26,7 +31,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: python scripts/vendor.py
       - run: python scripts/check.py
+      - run: php tests/contracts.php
   acceptance:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -67,6 +75,8 @@ jobs:
           cache: npm
       - run: sudo apt-get update && sudo apt-get install -y mariadb-client
       - run: npm ci --ignore-scripts
+      - run: python scripts/vendor.py
+      - run: python scripts/package.py
       - run: pip install -r tests/requirements.txt
       - run: python -m playwright install --with-deps chromium
       - run: python -u tests/e2e.py
@@ -77,25 +87,115 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/nikcms-baseline"
           git archive "$BASE_SHA" | tar -x -C "$RUNNER_TEMP/nikcms-baseline"
-          if test -f "$RUNNER_TEMP/nikcms-baseline/index.php"; then
-            NIKCMS_BASELINE_DIR="$RUNNER_TEMP/nikcms-baseline" NIKCMS_TEST_ARTIFACTS=test-results/upgrade python -u tests/e2e.py
-          fi
+          test -f "$RUNNER_TEMP/nikcms-baseline/index.php"
+          NIKCMS_BASELINE_DIR="$RUNNER_TEMP/nikcms-baseline" NIKCMS_TEST_ARTIFACTS=test-results/upgrade python -u tests/e2e.py
+      - name: Upgrade from installed 0.4.1
+        if: github.event_name == 'pull_request' && matrix.php == '8.4'
+        run: |
+          mkdir -p "$RUNNER_TEMP/nikcms-installed"
+          git archive 983def72018832832f58bbe8811dd8a400098d35 | tar -x -C "$RUNNER_TEMP/nikcms-installed"
+          (cd "$RUNNER_TEMP/nikcms-installed" && npm ci --ignore-scripts && python scripts/vendor.py)
+          NIKCMS_BASELINE_DIR="$RUNNER_TEMP/nikcms-installed" NIKCMS_TEST_ARTIFACTS=test-results/upgrade-installed python -u tests/e2e.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: qa-php-${{ matrix.php }}
           path: test-results/
+  release-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: nikcms-ci-fixture-only
+          MARIADB_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      NIKCMS_TEST_DB_PASSWORD: nikcms-ci-fixture-only
+      NIKCMS_TEST_DB_PORT: '3306'
+      NIKCMS_SMOKE_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, mbstring, fileinfo, session
+          coverage: none
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y mariadb-client
+      - run: npm ci --ignore-scripts
+      - run: python scripts/vendor.py && python scripts/package.py
+      - run: pip install -r tests/requirements.txt
+      - run: python -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Build prior exact released ZIP for warm-cache test
+        if: matrix.browser == 'chromium'
+        run: |
+          mkdir -p "$RUNNER_TEMP/nikcms-prior"
+          git archive 4bd72174612bc8b61eb192dd161fe80dedd7307e | tar -x -C "$RUNNER_TEMP/nikcms-prior"
+          (cd "$RUNNER_TEMP/nikcms-prior" && npm ci --ignore-scripts && python scripts/vendor.py && python scripts/package.py)
+          echo "NIKCMS_PREVIOUS_ZIP=$RUNNER_TEMP/nikcms-prior/dist/NIKCMS-v0.5.1-cPanel.zip" >> "$GITHUB_ENV"
+      - run: python -u tests/release_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-${{ matrix.browser }}
+          path: test-results/smoke/
   packages:
     runs-on: ubuntu-latest
-    needs: [quality, acceptance]
+    needs: [quality, acceptance, release-smoke]
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: python scripts/vendor.py
       - run: python scripts/package.py
       - uses: actions/upload-artifact@v4
         with:
           name: cpanel-packages
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release && github.ref == 'refs/heads/main'
+    needs: [quality, acceptance, packages]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cpanel-packages
+          path: dist
+      - name: Validate and publish version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          (cd dist && sha256sum -c SHA256SUMS)
+          gh release create "v$version" --target "$GITHUB_SHA" --title "NIKCMS $version" --generate-notes dist/*.zip dist/SHA256SUMS

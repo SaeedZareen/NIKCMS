@@ -3,14 +3,14 @@ namespace Core\Modules;
 if(!defined('CORE_BOOT')){http_response_code(404);exit;}
 use PDO;
 use Core\Core\{Auth,Audit,LayoutStore,Router,Settings,View,HttpError};
-final class Layout{
+final class Layout implements Module{
     private LayoutStore $store;
     public function __construct(PDO $db,private Settings $settings,private Auth $auth,Audit $audit){$this->store=new LayoutStore($db,$audit);}
     private function actor():string{return $this->auth->user()['id'];}
     private function edit(?string $error=null,?array $attempt=null,?int $expected=null):void{
         View::show('layout-editor',['state'=>$this->store->state(),'pages'=>$this->store->pages(),'history'=>$this->store->history(),'preset'=>LayoutStore::preset(),'formError'=>$error,'attempt'=>$attempt,'expected'=>$expected],'چیدمان و منوها',$this->settings,$this->auth,true);
     }
-    private function revision(string $key='revision'):int{$s=param($key);if(!ctype_digit($s)||strlen($s)>9)throw new HttpError(422,'نسخه نامعتبر است.');return (int)$s;}
+    private function revision(string $key='revision'):int{return \Core\Http\Input::revision($key);}
     public function register(Router $r):void{
         $r->add('GET','admin/layout',fn()=>$this->edit(),'layout.view');
         $r->add('POST','admin/layout/save',function(){

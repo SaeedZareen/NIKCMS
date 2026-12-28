@@ -509,5 +509,19 @@
   "گروه زیرمنو": "Submenu group",
   "کد نصب محلی": "Local setup key",
   "برای نصب تازه، طبق راهنمای نصب فایل کلید محلی را در پوشه storage ایجاد کنید.": "For a new installation, create the local key file in storage as described in the installation guide.",
-  "کد اختصاصی فایل کلید محلی است و رمز ورود نیست.": "Use your private local setup key, not your login password."
+  "کد اختصاصی فایل کلید محلی است و رمز ورود نیست.": "Use your private local setup key, not your login password.",
+  "خروجی جدول": "Export table",
+  "ستون ها": "Columns",
+  "فیلتر پیشرفته": "Advanced filter",
+  "بازنشانی جدول": "Reset table",
+  "کپی": "Copy",
+  "چاپ جدول": "Print table",
+  "CSV": "CSV",
+  "Excel": "Excel",
+  "نمایش جزئیات": "Show details",
+  "مدیریت محتوا": "Content management",
+  "جستجو در جدول": "Search table",
+  "نتیجه ای یافت نشد": "No results found",
+  "تغییر ظاهر": "Appearance changed",
+  "تغییر زبان ها": "Languages changed"
 }

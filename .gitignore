@@ -18,3 +18,10 @@ __pycache__/
 test-results/
 dist/
 .DS_Store
+
+# Reproducible, generated UI vendor bundle; included in cPanel release artifacts.
+/assets/vendor/ui/
+/.basecoat-reference/
+
+/assets/releases/
+/app/asset-release.php

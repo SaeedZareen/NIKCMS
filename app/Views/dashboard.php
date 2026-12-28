@@ -1,5 +1,53 @@
-<?php if(!defined('CORE_BOOT')){http_response_code(404);exit;} ?>
-<div class="welcome panel"><div><h2><?=e(t('خوش آمدید،'))?> <?=e($user['display_name'])?></h2><p><?=e(t('هسته مدیریت'))?> <?=e($site)?> <?=e(t('آماده است. ماژول های بعدی بدون تغییر مسیر نصب به همین ساختار اضافه خواهند شد.'))?></p></div><span class="badge text-bg-success"><?=e(t('هسته فعال'))?></span></div>
-<div class="metrics" data-count="<?=$usersCount!==null?4:3?>"><div class="panel metric"><span><i class="bi bi-file-earmark-text" aria-hidden="true"></i> <?=e(t('صفحات'))?></span><strong><?=e($total)?></strong></div><div class="panel metric"><span><i class="bi bi-check2-circle" aria-hidden="true"></i> <?=e(t('منتشر شده'))?></span><strong><?=e($published)?></strong></div><?php if($usersCount!==null):?><div class="panel metric"><span><i class="bi bi-people" aria-hidden="true"></i> <?=e(t('کاربران فعال'))?></span><strong><?=e($usersCount)?></strong></div><?php endif;?><div class="panel metric"><span><i class="bi bi-globe2" aria-hidden="true"></i> <?=e(t('وضعیت سایت'))?></span><strong class="metric-text"><?=$settings->get('public_status')==='public'?t('قابل مشاهده'):t('خصوصی')?></strong></div></div>
-<div class="panel"><div class="section-head"><h2><?=e(t('ماژول های موجود'))?></h2><span class="muted"><?=e(t('نسخه'))?> <?=e(CORE_VERSION)?></span></div><div class="module-grid"><?php foreach($modules as $m):?><div class="module-card"><span><?=e(t($m['label']))?></span><small class="ltr"><?=e($m['version'])?></small></div><?php endforeach;?></div></div>
-<div class="panel mt-3"><h2><?=e(t('مرحله بعدی'))?></h2><p class="mb-0 text-secondary"><?=e(t('صفحه ساز بلوکی و مدل های محتوایی در مرحله بعد روی هسته چندزبانه توسعه پیدا می کنند.'))?></p></div>
+<?php if(!defined('CORE_BOOT')){http_response_code(404);exit;}
+use Core\Core\Registry;
+$metrics=[['file-description','primary','صفحات',$total],['circle-check','success','منتشر شده',$published]];
+if($usersCount!==null)$metrics[]=['users','azure','کاربران فعال',$usersCount];
+$metrics[]=['world','purple','وضعیت سایت',$settings->get('public_status')==='public'?t('قابل مشاهده'):t('خصوصی')];
+$modules=[
+ ['admin/pages','file-description','صفحات پایه','content.view'],
+ ['admin/layout','layout-dashboard','چیدمان و منوها','layout.view'],
+ ['admin/theme','palette','ظاهر و تایپوگرافی','settings.view'],
+ ['admin/languages','language','زبان ها','settings.view'],
+ ['admin/users','users','کاربران و نقش ها','users.view'],
+ ['admin/system','server','وضعیت سیستم','system.view']
+];
+$modules=array_values(array_filter($modules,fn($m)=>$auth->can($m[3])));
+?>
+<div class="grid grid-cols-12 gap-3 metric-grid" data-count="<?=count($metrics)?>">
+    <?php foreach($metrics as [$icon,$color,$label,$value]):?>
+        <div class="<?=count($metrics)===4?'col-span-6 xl:col-span-3':'col-span-12 md:col-span-4'?> metric-col">
+            <div class="card metric" data-size="sm">
+                <div class="card-content">
+                    <div class="metric-inner">
+                        <span class="avatar metric-icon"><?=ui_icon($icon)?></span>
+                        <div class="metric-copy">
+                            <div class="metric-label"><?=e(t($label))?></div>
+                            <div class="metric-value mb-0 font-medium"><?=e($value)?></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    <?php endforeach;?>
+</div>
+<div class="card" data-size="sm">
+    <header >
+        <h2 class="card-title"><?=e(t('ماژول های موجود'))?></h2>
+        <div class="card-action"><span class="badge" dir="ltr">v<?=e(CORE_VERSION)?></span></div>
+    </header>
+    <div class="card-content">
+        <div class="grid grid-cols-12 gap-3 module-grid" data-count="<?=count($modules)?>">
+            <?php foreach($modules as [$moduleRoute,$icon,$label,$permission]):?>
+            <div class="col-span-12 sm:col-span-6 <?=count($modules)===6?'xl:col-span-4':''?> module-col">
+                <a class="card hover:ring-primary/40 h-full module-card" href="<?=e(url($moduleRoute))?>" data-size="sm">
+                    <div class="card-content">
+                        <span class="avatar metric-icon"><?=ui_icon($icon)?></span>
+                        <span class="module-label font-medium"><?=e(t($label))?></span>
+                        <?=ui_icon('chevron-'.(\Core\Core\Locale::direction()==='rtl'?'left':'right'))?>
+                    </div>
+                </a>
+            </div>
+            <?php endforeach;?>
+        </div>
+    </div>
+</div>

@@ -40,11 +40,11 @@ document.addEventListener("DOMContentLoaded", () => {
     return x;
   };
   const iconBtn = (icon, title, fn) => {
-    const b = el("button", "btn btn-sm btn-outline-secondary icon-control");
-    b.type = "button";
+    const b = el("button", "btn icon-control");
+    b.type = "button"; b.dataset.variant="outline";b.dataset.size="icon-sm";
     b.title = title;
     b.setAttribute("aria-label", title);
-    b.append(el("i", "bi bi-" + icon));
+    b.append(window.CMS_ICON(icon));
     b.addEventListener("click", fn);
     return b;
   };
@@ -62,7 +62,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const editable = !document.querySelector("#layout-fields").disabled;
   function targetEditor(row) {
     const grid = el("div", "target-editor");
-    const type = el("select", "form-select");
+    const type = el("select", "select");
     type.setAttribute("aria-label", t("نوع مقصد"));
     [
       ["", t("بدون مقصد")],
@@ -83,7 +83,7 @@ document.addEventListener("DOMContentLoaded", () => {
           : dst
             ? "external"
             : "";
-    const page = el("select", "form-select");
+    const page = el("select", "select");
     page.setAttribute("aria-label", t("انتخاب صفحه"));
     const empty = el("option", "", t("انتخاب صفحه"));
     empty.value = "";
@@ -103,7 +103,7 @@ document.addEventListener("DOMContentLoaded", () => {
       page.append(o);
     }
     page.value = dst.startsWith("page:") ? dst : "";
-    const external = el("input", "form-control ltr");
+    const external = el("input", "input ltr");
     external.type = "text";
     external.placeholder = "https://...";
     external.setAttribute("aria-label", t("آدرس بیرونی"));
@@ -144,8 +144,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const line = el("div", "menu-row-main");
       const handle = el("span", "drag-handle");
       handle.title = t("جابجایی با کشیدن");
-      handle.append(el("i", "bi bi-grip-vertical"));
-      const label = el("input", "form-control");
+      handle.append(window.CMS_ICON("grip-vertical"));
+      const label = el("input", "input");
       label.type = "text";
       label.dir = contentDir;
       label.lang = document.body.dataset.contentLang;
@@ -166,7 +166,7 @@ document.addEventListener("DOMContentLoaded", () => {
       up.disabled = index === 0;
       const down = iconBtn("chevron-down", t("انتقال به پایین"), () => move(1));
       down.disabled = index === arr.length - 1;
-      const remove = iconBtn("trash3", t("حذف پیوند"), () => {
+      const remove = iconBtn("trash", t("حذف پیوند"), () => {
         arr.splice(index, 1);
         dirty();
         renderAllLists();
@@ -175,7 +175,7 @@ document.addEventListener("DOMContentLoaded", () => {
       line.append(handle, label, targetEditor(row), actions);
       card.append(line);
       if (isChild) {
-        const group = el("input", "form-control submenu-group");
+        const group = el("input", "input submenu-group");
         group.type = "text";
         group.maxLength = 60;
         group.dir = contentDir;
@@ -188,61 +188,34 @@ document.addEventListener("DOMContentLoaded", () => {
         group.id = "submenu-group-" + row.id;
         const groupLabel = el(
           "label",
-          "form-label submenu-group-label",
+          "label submenu-group-label",
           t("گروه زیرمنو"),
         );
         groupLabel.htmlFor = group.id;
-        groupField.append(el("i", "bi bi-folder2-open"), groupLabel, group);
+        groupField.append(window.CMS_ICON("folder-open"), groupLabel, group);
         card.append(groupField);
       }
       if (nested) {
         if (!Array.isArray(row.children)) row.children = [];
-        const wrap = el("div", "menu-children");
-        const heading = el(
-          "div",
-          "d-flex align-items-center justify-content-between gap-2",
-        );
-        if (!openGroups.has(row.id)) openGroups.set(row.id, index === 0);
-        const toggle = el(
-          "button",
-          "btn btn-sm btn-outline-secondary",
-          t("زیرمنوها (") + row.children.length + ")",
-        );
-        toggle.type = "button";
-        toggle.setAttribute("data-bs-toggle", "collapse");
-        toggle.setAttribute("data-bs-target", "#children-" + row.id);
-        toggle.setAttribute("aria-expanded", String(openGroups.get(row.id)));
-        toggle.setAttribute("aria-controls", "children-" + row.id);
-        heading.append(toggle);
-        const add = el(
-          "button",
-          "btn btn-sm btn-outline-primary",
-          t("افزودن زیرمنو"),
-        );
-        add.type = "button";
-        add.disabled = row.children.length >= 20;
-        add.addEventListener("click", () => {
-          row.children.push({ id: uuid(), label: "", target: "", group: "" });
-          openGroups.set(row.id, true);
-          dirty();
-          renderAllLists();
+        const wrap=el("div","menu-children");
+        if(!openGroups.has(row.id))openGroups.set(row.id,index===0);
+        const details=el("details","collapsible");
+        details.open=Boolean(openGroups.get(row.id));
+        const summary=el("summary","btn w-full justify-between",t("زیرمنوها (")+row.children.length+")");
+        summary.dataset.variant="outline";summary.dataset.size="sm";
+        summary.append(window.CMS_ICON("chevron-down"));
+        const add=el("button","btn",t("افزودن زیرمنو"));
+        add.type="button";add.dataset.variant="outline";add.dataset.size="sm";
+        add.disabled=row.children.length>=20;
+        add.addEventListener("click",()=>{
+          row.children.push({id:uuid(),label:"",target:"",group:""});
+          openGroups.set(row.id,true);dirty();renderAllLists();
         });
-        heading.append(add);
-        const box = el(
-          "div",
-          "collapse" + (openGroups.get(row.id) ? " show" : ""),
-        );
-        box.id = "children-" + row.id;
-        box.addEventListener("shown.bs.collapse", () =>
-          openGroups.set(row.id, true),
-        );
-        box.addEventListener("hidden.bs.collapse", () =>
-          openGroups.set(row.id, false),
-        );
-        const children = el("div", "link-list");
-        box.append(children);
-        wrap.append(heading, box);
-        card.append(wrap);
+        const children=el("div","link-list");
+        const actions=el("div","menu-children-toolbar");actions.append(add);
+        details.addEventListener("toggle",()=>openGroups.set(row.id,details.open));
+        details.append(summary,actions,children);
+        wrap.append(details);card.append(wrap);
         renderList(children, row.children, 20, false, true);
       }
       host.append(card);
@@ -289,7 +262,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     const cta = document.getElementById("cta-editor");
     cta.replaceChildren();
-    const l = el("input", "form-control");
+    const l = el("input", "input");
     l.dir = contentDir;
     l.lang = document.body.dataset.contentLang;
     l.placeholder = t("عنوان دکمه");

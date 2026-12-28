@@ -16,18 +16,31 @@ final class Registry {
     ];}
     // Trusted module registry: only files shipped with a release are loaded.
     public const MODULES=[
-        'core'=>['label'=>'هسته و داشبورد','version'=>'0.3.1'],
-        'accounts'=>['label'=>'حساب و دسترسی','version'=>'0.3.1'],
-        'settings'=>['label'=>'تنظیمات برند و سایت','version'=>'0.3.1'],
-        'content'=>['label'=>'محتوای پایه و نسخه ها','version'=>'0.3.1'],
-        'system'=>['label'=>'رویدادها و سلامت سیستم','version'=>'0.3.1'],
-        'layout'=>['label'=>'مدیریت چیدمان و منوها','version'=>'0.3.1']
+        'core'=>['label'=>'هسته و داشبورد','version'=>CORE_VERSION],
+        'accounts'=>['label'=>'حساب و دسترسی','version'=>CORE_VERSION],
+        'settings'=>['label'=>'تنظیمات برند و سایت','version'=>CORE_VERSION],
+        'content'=>['label'=>'محتوای پایه و نسخه ها','version'=>CORE_VERSION],
+        'system'=>['label'=>'رویدادها و سلامت سیستم','version'=>CORE_VERSION],
+        'layout'=>['label'=>'مدیریت چیدمان و منوها','version'=>CORE_VERSION]
     ];
     public static function nav():array{return [
         ['admin','داشبورد','dashboard.view'],['admin/pages','صفحات پایه','content.view'],['admin/layout','چیدمان و منوها','layout.view'],['admin/theme','ظاهر و تایپوگرافی','settings.view'],['admin/languages','زبان ها','settings.view'],['admin/settings','تنظیمات سایت','settings.view'],
         ['admin/users','کاربران و نقش ها','users.view'],['admin/audit','رویدادها','audit.view'],['admin/system','وضعیت سیستم','system.view'],['admin/profile','حساب من','profile.manage']
     ];}
-    public static function register(Router $router,\Core\Modules\Admin $admin,\Core\Modules\Content $content,\Core\Modules\Layout $layout):void{
-        $admin->register($router);$content->register($router);$layout->register($router);
+    public static function modules(\Core\Application\Context $context): array {
+        return [
+            new \Core\Modules\Admin\AuthModule($context),
+            new \Core\Modules\Admin\DashboardModule($context),
+            new \Core\Modules\Admin\SettingsModule($context),
+            new \Core\Modules\Admin\AccountsModule($context),
+            new \Core\Modules\Content($context->db,$context->settings,$context->auth,$context->audit),
+            new \Core\Modules\Layout($context->db,$context->settings,$context->auth,$context->audit),
+        ];
+    }
+    public static function register(Router $router,\Core\Application\Context $context):void{
+        foreach(self::modules($context) as $module){
+            if(!$module instanceof \Core\Modules\Module) throw new \LogicException('Invalid module contract');
+            $module->register($router);
+        }
     }
 }

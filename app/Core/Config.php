@@ -6,7 +6,8 @@ final class Config {
     public static function installed():bool{return is_file(self::FILE);}
     public static function load():array{
         if(!self::installed())throw new HttpError(503,'نصب لازم است.');
-        $c=require self::FILE;if(!is_array($c)||!isset($c['db'],$c['secret']))throw new HttpError(503,'تنظیمات نصب معتبر نیست.');
+        $c=require self::FILE;
+        if(!is_array($c)||!is_array($c['db']??null)||!is_string($c['secret']??null)||!preg_match('/^[a-f0-9]{64}$/D',$c['secret'])||!is_string($c['db']['database']??null)||!is_string($c['db']['username']??null)||!is_string($c['db']['password']??null))throw new HttpError(503,'تنظیمات نصب معتبر نیست.');
         return $c;
     }
     public static function write(array $v):void{
