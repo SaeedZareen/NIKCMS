@@ -20,6 +20,8 @@ document.addEventListener("DOMContentLoaded",()=>{
  const iconButton=(icon,label,fn)=>{const b=el("button","btn");b.type="button";b.dataset.size="icon";b.dataset.variant="outline";b.title=t(label);b.setAttribute("aria-label",t(label));b.append(CMS_ICON(icon));b.addEventListener("click",fn);return b;};
  const move=(i,delta)=>{const j=i+delta;if(j<0||j>=rows.length)return;[rows[i],rows[j]]=[rows[j],rows[i]];render();sync();list.children[j]?.querySelector("[data-move]")?.focus();};
  const uuid=()=>crypto.randomUUID();
+ const dialog=root.querySelector('#delete-block-dialog');let pendingDelete=null;
+ if(can){dialog.addEventListener('close',()=>{pendingDelete=null;});root.querySelector('#confirm-delete-block').addEventListener('click',()=>{if(pendingDelete){rows=rows.filter(b=>b.id!==pendingDelete);render();sync();}dialog.close();add?.focus();});}
  function render(){
   list.replaceChildren();rows.forEach((row,i)=>{
    const def=schema[row.type],card=el("section","card builder-card");card.dataset.size="sm";card.dataset.blockId=row.id;
@@ -28,7 +30,7 @@ document.addEventListener("DOMContentLoaded",()=>{
      const up=iconButton("arrow-up","انتقال به بالا",()=>move(i,-1));up.dataset.move="up";up.disabled=i===0;
      const down=iconButton("arrow-down","انتقال به پایین",()=>move(i,1));down.disabled=i===rows.length-1;
      const copy=iconButton("copy","تکثیر بلوک",()=>{if(rows.length>=24){notice("حداکثر 24 بلوک مجاز است.");return;}rows.splice(i+1,0,{id:uuid(),type:row.type,data:{...row.data}});render();sync();});
-     const del=iconButton("trash-2","حذف بلوک",()=>{if(!window.confirm(t("حذف شود؟")))return;rows.splice(i,1);render();sync();add?.focus();});
+     const del=iconButton("trash-2","حذف بلوک",()=>{pendingDelete=row.id;dialog.showModal();});
      actions.append(up,down,copy,del);body.append(actions);
    }
    card.append(body);const fields=el("div","card-content builder-fields");
@@ -49,13 +51,33 @@ document.addEventListener("DOMContentLoaded",()=>{
     }
     input.id=id;input.dataset.blockField=key;input.required=required;input.value=row.data[key]??"";
     input.addEventListener("input",()=>{row.data[key]=input.value;sync();});input.addEventListener("change",()=>{row.data[key]=input.value;sync();});
-    wrap.append(input);fields.append(wrap);
+    wrap.append(input);
+    if(kind==="image"){
+     const preview=el("div","builder-image-preview");preview.hidden=true;
+     function refreshPreview(){
+      const selected=media.find(m=>m.id===input.value&&m.kind==="image");
+      preview.replaceChildren();preview.hidden=!selected;
+      if(selected){const image=el("img");image.src=selected.url;image.alt=t("تصویر انتخاب شده");image.loading="lazy";preview.append(image);}
+     }
+     input.addEventListener("change",refreshPreview);refreshPreview();wrap.append(preview);
+    }
+    fields.append(wrap);
    });
    card.append(fields);list.append(card);
   });empty.hidden=rows.length>0;
  }
  render();if(can){
    add?.addEventListener("click",()=>{const type=select.value;if(!schema[type]){select.focus();return;}if(rows.length>=24){notice("حداکثر 24 بلوک مجاز است.");return;}rows.push({id:uuid(),type,data:Object.fromEntries(Object.keys(schema[type].fields).map(k=>[k,""]))});render();sync();list.lastElementChild?.querySelector("input,textarea,select")?.focus();});
+   root.querySelector("#refresh-media").addEventListener("click",async()=>{
+     const button=root.querySelector("#refresh-media");button.disabled=true;
+     try{
+       const resp=await fetch(root.dataset.mediaUrl,{credentials:"same-origin",cache:"no-store"});
+       if(!resp.ok)throw Error("media");
+       const next=await resp.json();if(!Array.isArray(next))throw Error("media");
+       media=next;render();notice("رسانه ها تازه شدند.");
+     }catch{notice("بازخوانی رسانه ها ناموفق بود.");}
+     finally{button.disabled=false;}
+   });
    if(window.Sortable)new Sortable(list,{handle:".block-drag",animation:120,onEnd:()=>{const byId=new Map(rows.map(x=>[x.id,x]));rows=[...list.children].map(c=>byId.get(c.dataset.blockId));render();sync();}});
  }
 });

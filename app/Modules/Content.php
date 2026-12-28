@@ -7,7 +7,7 @@ use Core\Core\{Auth,Audit,ContentStore,PageStore,Locale,HttpError,Router,Setting
 final class Content implements Module {
     private PageStore $store;private LayoutStore $layout;private MediaStore $media;
     public function __construct(PDO $db,private Settings $settings,private Auth $auth,Audit $audit){$this->store=new PageStore($db,$audit);$this->layout=new LayoutStore($db,$audit);$this->media=new MediaStore($db,$audit);}
-    private function admin(string $template,array $data=[],string $title=''):void{View::show($template,$template==='page-edit'?$data+['mediaRows'=>$this->media->list()]:$data,$title,$this->settings,$this->auth,true);}
+    private function admin(string $template,array $data=[],string $title=''):void{View::show($template,$template==='page-edit'?$data+['mediaOptions'=>$this->media->options()]:$data,$title,$this->settings,$this->auth,true);}
     private function actor():string{return $this->auth->user()['id'];}
     public function register(Router $r):void{
         $r->add('GET','',fn()=>$this->home());
@@ -24,7 +24,7 @@ final class Content implements Module {
     }
     private function save():void{
         $id=param('id');$revision=0;$target=$id!==''?'admin/pages/edit':'admin/pages/new';$params=$id!==''?['id'=>$id]:[];
-        try{$revision=\Core\Http\Input::revision('revision','0');[$title,$payload]=ContentStore::formPayload();$raw=param('blocks','');if($raw===''){$prior=$id!==''?$this->store->translationDraft($id):[];$payload['blocks']=$prior['payload']['blocks']??[];}else{$payload['blocks']=Blocks::validate($raw,fn($mid)=>$this->media->kind($mid));}$id=$this->store->save($id!==''?$id:null,$revision,$title,$payload,$this->actor());flash('پیش نویس ذخیره شد.');redirect('admin/pages/edit',['id'=>$id]);}
+        try{$revision=\Core\Http\Input::revision('revision','0');[$title,$payload]=ContentStore::formPayload();$raw=param('blocks','');$prior=$id!==''?$this->store->translationDraft($id):[];$old=$prior['payload']??[];if($raw===''){$payload['blocks']=$old['blocks']??[];}else{$payload['blocks']=Blocks::validate($raw,fn($mid)=>$this->media->kind($mid,Blocks::references($old,$mid)));}$id=$this->store->save($id!==''?$id:null,$revision,$title,$payload,$this->actor());flash('پیش نویس ذخیره شد.');redirect('admin/pages/edit',['id'=>$id]);}
         catch(HttpError $e){
             // Preserve submitted inputs on validation errors, do not discard work.
             $entry=$id!==''&&valid_uuid($id)?$this->store->translationDraft($id):null;

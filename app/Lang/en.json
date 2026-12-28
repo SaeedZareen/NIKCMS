@@ -593,5 +593,8 @@
   "مقصد پیوند معتبر نیست.": "Invalid link destination.",
   "برای تصویر متن جایگزین تعیین کنید.": "Provide alternative text for the image.",
   "عنوان و مقصد دکمه باید با هم مشخص شوند.": "Provide both the button label and destination.",
-  "پرسش و پاسخ باید با هم مشخص شوند.": "Provide both the question and answer."
+  "پرسش و پاسخ باید با هم مشخص شوند.": "Provide both the question and answer.",
+  "بازخوانی رسانه ها": "Refresh media",
+  "رسانه ها تازه شدند.": "Media list refreshed.",
+  "بازخوانی رسانه ها ناموفق بود.": "Unable to refresh media."
 }

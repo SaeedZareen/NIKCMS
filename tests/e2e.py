@@ -760,6 +760,16 @@ with tempfile.TemporaryDirectory() as d:
    p.get_by_text('رسانه ثبت شد.',exact=True).wait_for();p.locator('#media-grid_wrapper').wait_for()
    media_id=sql(f"SELECT id FROM {dbname}.cms_media WHERE label='تصویر آزمون'").strip()
    assert media_id
+   media_pdf=Path(d)/'content-sheet.pdf';Image.new('RGB',(480,250),'#FFFFFF').save(media_pdf,'PDF')
+   p.locator('#media-label').fill('سند آزمون');p.locator('#media-file').set_input_files(str(media_pdf));p.get_by_role('button',name='ثبت رسانه').click()
+   p.get_by_text('رسانه ثبت شد.',exact=True).wait_for();p.locator('#media-grid_wrapper').wait_for()
+   pdf_id=sql(f"SELECT id FROM {dbname}.cms_media WHERE label='سند آزمون'").strip()
+   assert pdf_id
+   for width in [320,390,768,1440,1920]:
+    p.set_viewport_size({'width':width,'height':900})
+    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+    verify_geometry('media-populated','fa',width)
+   p.set_viewport_size({'width':1440,'height':1000});p.screenshot(path=str(artifacts/'media-populated.png'),full_page=False)
    nav('admin/pages/new&ui=fa&lang=fa')
    p.locator('#title').fill('صفحه بلوکی آزمون');p.locator('#slug').fill('builder-qa');p.locator('#body').fill('مقدمه')
    def make_block(kind,fields):
@@ -773,12 +783,19 @@ with tempfile.TemporaryDirectory() as d:
    make_block('text',{'heading':'عنوان دوم','text':'<script>alert(1)</script>'})
    make_block('cards',{'heading':'ویژگی ها','title1':'یک','text1':'متن اول','title2':'دو','text2':'متن دوم','title3':'سه','text3':'متن سوم'})
    make_block('faq',{'heading':'پرسش ها','question1':'سوال اول','answer1':'پاسخ اول'})
+   make_block('image',{'media':media_id,'alt':'تصویر دوم','caption':'زیرنویس'})
+   make_block('split',{'heading':'کنار متن','text':'محتوا','media':media_id,'alt':'تصویر سوم'})
+   make_block('cta',{'heading':'تماس','text':'ارتباط','button':'تماس','href':'/contact'})
+   make_block('document',{'heading':'سند آزمون','media':pdf_id})
+   p.locator('#refresh-media').click();p.get_by_text('رسانه ها تازه شدند.',exact=True).wait_for()
+   assert p.locator('.builder-card').count()==8
+   assert p.locator('.builder-image-preview img').count()==3
    p.locator('.builder-card').nth(1).get_by_role('button',name='انتقال به بالا').click()
    assert json.loads(p.locator('#blocks-json').input_value())[0]['type']=='text'
    p.locator('.builder-card').first.get_by_role('button',name='تکثیر بلوک').click()
-   assert p.locator('.builder-card').count()==5
-   p.once('dialog',lambda dialog:dialog.accept());p.locator('.builder-card').nth(1).get_by_role('button',name='حذف بلوک').click()
-   assert p.locator('.builder-card').count()==4
+   assert p.locator('.builder-card').count()==9
+   p.locator('.builder-card').nth(1).get_by_role('button',name='حذف بلوک').click();p.locator('#delete-block-dialog[open]').wait_for();p.locator('#confirm-delete-block').click()
+   assert p.locator('.builder-card').count()==8
    for width in [320,390,768,1440,1920]:
     p.set_viewport_size({'width':width,'height':900})
     assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
@@ -788,20 +805,40 @@ with tempfile.TemporaryDirectory() as d:
    p.get_by_role('button',name='ذخیره پیش نویس',exact=True).click();p.get_by_text('پیش نویس ذخیره شد.',exact=True).wait_for()
    bid=p.locator('form[data-draft-form] input[name=id]').input_value()
    assert json.loads(p.locator('#blocks-json').input_value())[0]['type']=='text'
+   for lc in ['fa','en','ar','ru']:
+    nav('admin/pages/edit&id='+bid+'&lang=fa&ui='+lc)
+    assert p.locator('.builder-card').count()==8
+    for width in [390,1440]:
+     p.set_viewport_size({'width':width,'height':900});p.evaluate('document.fonts.ready')
+     verify_geometry('builder-saved',lc,width)
+     p.evaluate(axef.read_text());a=p.evaluate("""async()=>await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})""")
+     assert not a['violations'],(lc,width,[(v['id'],[n['target'] for n in v['nodes']]) for v in a['violations']])
+     p.screenshot(path=str(artifacts/f'builder-saved-{lc}-{width}.png'),full_page=False)
+   nav('admin/pages/edit&id='+bid+'&lang=fa&ui=fa')
    with httpx.Client(base_url=url,trust_env=False,follow_redirects=False) as anon:
     media_path='/index.php?r=media&slug=builder-qa&id='+media_id
     assert anon.get(media_path).status_code==404
+    pdf_path='/index.php?r=media&slug=builder-qa&id='+pdf_id;assert anon.get(pdf_path).status_code==404
     assert anon.get('/index.php?r=admin/media/view&id='+media_id).status_code in (302,303)
     p.get_by_role('button',name='انتشار نسخه ذخیره شده').click();p.get_by_text('صفحه منتشر شد.',exact=True).wait_for()
     public=anon.get('/index.php?r=page&slug=builder-qa');assert public.status_code==200
     assert '&lt;script&gt;alert(1)&lt;/script&gt;' in public.text
     im=anon.get(media_path);assert im.status_code==200 and im.headers['content-type']=='image/png' and im.content==media_png.read_bytes()
     assert anon.get('/index.php?r=media&slug=core-test&id='+media_id).status_code==404
+    pdf=anon.get(pdf_path);assert pdf.status_code==200 and pdf.headers['content-type']=='application/pdf' and pdf.headers['content-disposition'].startswith('attachment') and pdf.content==media_pdf.read_bytes()
     nav('admin/media&ui=fa&lang=fa')
-    p.get_by_role('button',name='بایگانی',exact=True).click();p.get_by_text('وضعیت رسانه تغییر کرد.',exact=True).wait_for()
+    p.locator('#media-grid tbody tr').filter(has_text='تصویر آزمون').get_by_role('button',name='بایگانی',exact=True).click();p.get_by_text('وضعیت رسانه تغییر کرد.',exact=True).wait_for()
     assert anon.get(media_path).status_code==200
+    # English translation owns its own block payload; it has no access to the Persian-only image.
+    nav('admin/pages/translate&id='+bid+'&ui=fa&lang=en')
+    assert p.locator('.builder-card').count()==0
+    p.locator('#title').fill('English builder');p.locator('#slug').fill('builder-qa');make_block('text',{'heading':'English block','text':'English body'})
+    p.get_by_role('button',name='ذخیره پیش نویس',exact=True).click();p.get_by_text('پیش نویس ذخیره شد.',exact=True).wait_for()
+    p.get_by_role('button',name='انتشار نسخه ذخیره شده').click();p.get_by_text('صفحه منتشر شد.',exact=True).wait_for()
+    en=anon.get('/index.php?r=page&slug=builder-qa&lang=en');assert en.status_code==200 and 'English block' in en.text and 'بخش شاخص آزمون' not in en.text
+    assert anon.get(media_path+'&lang=en').status_code==404
     nav('admin/pages/edit&id='+bid+'&ui=fa&lang=fa')
-    assert p.locator('.builder-card').count()==4
+    assert p.locator('.builder-card').count()==8
     p.locator('.builder-card').first.locator('[data-block-field=text]').fill('پیش نویس جدید')
     p.get_by_role('button',name='ذخیره پیش نویس',exact=True).click();p.get_by_text('پیش نویس ذخیره شد.',exact=True).wait_for()
     assert 'پیش نویس جدید' not in anon.get('/index.php?r=page&slug=builder-qa').text
@@ -823,7 +860,21 @@ with tempfile.TemporaryDirectory() as d:
    before=sql(f'SELECT COUNT(*) FROM {dbname}.cms_media').strip()
    owner_req.post('/index.php?r=admin/media/upload',data={'_csrf':token_block,'label':'bad'},files={'upload':('x.svg',b'<svg xmlns="http://www.w3.org/2000/svg"></svg>','image/svg+xml')})
    assert sql(f'SELECT COUNT(*) FROM {dbname}.cms_media').strip()==before
+   archived=json.dumps([{'id':str(uuid.uuid4()),'type':'image','data':{'media':media_id,'alt':'test'}}])
+   response=owner_req.post('/index.php?r=admin/pages/save',data={'_csrf':token_block,'id':'','revision':'0','title':'no archived','slug':'no-archived','body':'','blocks':archived})
+   assert response.status_code==422
    owner_req.close()
+   # Actual viewer can see library but cannot mutate it or page drafts even with a valid CSRF token.
+   sql(f"INSERT INTO {dbname}.cms_users(id,username,email,display_name,password_hash,role_key,active) SELECT '{uuid.uuid4()}','qa-viewer','viewer@example.test','Viewer',password_hash,'viewer',1 FROM {dbname}.cms_users WHERE username='editor'")
+   with httpx.Client(base_url=url,trust_env=False,follow_redirects=False) as reader:
+    resp=reader.get('/index.php?r=login');reader_token=csrf(resp)
+    result=reader.post('/index.php?r=login',data={'_csrf':reader_token,'username':'qa-viewer','password':'Editor-test-1234'});assert result.status_code in (302,303)
+    resp=reader.get('/index.php?r=admin/media');assert resp.status_code==200 and 'media-file' not in resp.text
+    # Read a page with the user's own valid session token, then try the guarded mutations.
+    resp=reader.get('/index.php?r=admin/pages/edit&id='+bid);reader_token=csrf(resp)
+    assert reader.post('/index.php?r=admin/media/archive',data={'_csrf':reader_token,'id':pdf_id,'archived':'1'}).status_code==403
+    assert reader.post('/index.php?r=admin/media/upload',data={'_csrf':reader_token,'label':'denied'},files={'upload':('x.png',media_png.read_bytes(),'image/png')}).status_code==403
+    assert reader.post('/index.php?r=admin/pages/save',data={'_csrf':reader_token,'id':bid,'revision':old_rev,'title':'denied','slug':'builder-qa'}).status_code==403
    print('PASS: typed blocks, reorder/duplicate/remove, stored preview, publication isolation, media archive/reference gate, MIME, CSRF, XSS and malformed payloads.',flush=True)
 
    # Include the populated multi-page fixture in the final persisted report

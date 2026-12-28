@@ -18,6 +18,7 @@ final class Media implements Module {
         $r->add('POST','admin/media/archive',function(){
             $this->store->archive(param('id'),Input::boolean(param('archived')),$this->ctx->auth->user()['id']);flash('وضعیت رسانه تغییر کرد.');redirect('admin/media');
         },'content.edit');
+        $r->add('GET','admin/media/options',function(){header('Content-Type: application/json; charset=utf-8');header('X-Robots-Tag: noindex, nofollow');echo json_value($this->store->options());},'content.view');
         $r->add('GET','admin/media/view',fn()=>$this->store->send(qparam('id')),'content.view');
         $r->add('GET','media',function(){
             if($this->ctx->settings->get('public_status')!=='public')throw new HttpError(404,'رسانه پیدا نشد.');

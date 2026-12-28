@@ -64,7 +64,7 @@ if(class_exists(PDO::class)) {
         'GET admin/layout'=>'layout.view','POST admin/layout/save'=>'layout.edit','POST admin/layout/publish'=>'layout.publish',
         'POST admin/layout/unpublish'=>'layout.publish','POST admin/layout/restore'=>'layout.edit','GET admin/layout/preview'=>'layout.view',
         'GET layout/logo'=>null,
-        'GET admin/media'=>'content.view','POST admin/media/upload'=>'content.edit','POST admin/media/archive'=>'content.edit','GET admin/media/view'=>'content.view','GET media'=>null,
+        'GET admin/media'=>'content.view','POST admin/media/upload'=>'content.edit','POST admin/media/archive'=>'content.edit','GET admin/media/options'=>'content.view','GET admin/media/view'=>'content.view','GET media'=>null,
     ];
     $actual=$router->manifest();ksort($actual);ksort($expected);
     expect($actual===$expected,'Route/permission manifest changed without an explicit contract update');

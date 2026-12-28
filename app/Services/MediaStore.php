@@ -12,9 +12,12 @@ final class MediaStore {
     public function list():array{
         return Database::query($this->db,'SELECT id,label,mime,size_bytes,width_px,height_px,archived,created_at FROM cms_media ORDER BY archived,created_at DESC,id')->fetchAll();
     }
-    public function kind(string $id):?string{
+    public function options():array{
+        return array_map(fn($m)=>['id'=>$m['id'],'label'=>$m['label'],'kind'=>$m['mime']==='application/pdf'?'pdf':'image','archived'=>(bool)$m['archived'],'url'=>url('admin/media/view',['id'=>$m['id']])],$this->list());
+    }
+    public function kind(string $id,bool $allowArchived=false):?string{
         if(!valid_uuid($id))return null;
-        $mime=Database::query($this->db,'SELECT mime FROM cms_media WHERE id=?',[$id])->fetchColumn();
+        $mime=Database::query($this->db,'SELECT mime FROM cms_media WHERE id=? AND (archived=0 OR ?=1)',[$id,(int)$allowArchived])->fetchColumn();
         return isset(self::MIME[$mime])?($mime==='application/pdf'?'pdf':'image'):null;
     }
     public function upload(array $f,string $label,string $actor):string{
