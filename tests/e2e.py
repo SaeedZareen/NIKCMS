@@ -463,6 +463,7 @@ with tempfile.TemporaryDirectory() as d:
    # Global design tokens and fonts
    if baseline:
     tables=['cms_users','cms_settings','cms_entries','cms_revisions','cms_layout_state','cms_layout_revisions','cms_page_locales','cms_page_locale_revisions','cms_layout_locale_state','cms_layout_locale_revisions','cms_migrations']
+    if sql(f"SHOW TABLES FROM {dbname} LIKE 'cms_media'").strip():tables.append('cms_media')
     snapshots={t:sql(f'SELECT * FROM {dbname}.{t}') for t in tables};cfg=(work/'storage/config.php').read_bytes()
     # The actual UPDATE archive is overlaid, without deleting the old assets
     # or changing storage. This matches cPanel File Manager extraction.
@@ -477,10 +478,10 @@ with tempfile.TemporaryDirectory() as d:
     assert http.post('/index.php?r=upgrade',data={'_csrf':token2,'backup':'1'}).status_code==403
     p.locator('#backup').check();p.get_by_role('button',name='اجرای ارتقا').click();p.get_by_role('heading',name='داشبورد',exact=True).wait_for();deployed_ui()
     assert all(v==sql(f'SELECT * FROM {dbname}.{t}') for t,v in snapshots.items() if t!='cms_migrations'),'upgrade changed persisted records'
-    assert sql(f'SELECT MAX(version) FROM {dbname}.cms_migrations').strip()=='004'
+    assert sql(f'SELECT MAX(version) FROM {dbname}.cms_migrations').strip()=='005'
     assert sql(f'SELECT COUNT(*) FROM {dbname}.cms_media').strip()=='0'
     assert (work/'storage/config.php').read_bytes()==cfg
-    print('PASS: actual baseline -> current overlay, persisted accounts/settings/layout/revisions unchanged, additive schema 004.')
+    print('PASS: actual baseline -> current overlay, persisted accounts/settings/layout/revisions unchanged, additive schema 005.')
    nav('admin/theme');p.locator('#primary_color').fill('#003087');p.locator('#accent_color').fill('#C9A227');p.locator('#public_font').select_option('noto');p.locator('#admin_font').select_option('vazirmatn')
    p.locator('#text_color').fill('#FFFFFF');p.locator('#contrast-report').filter(has_text='ناکافی').wait_for();p.get_by_role('button',name='ذخیره تنظیمات ظاهر').click();p.get_by_text('ترکیب رنگ متن و پس زمینه کنتراست کافی ندارد.',exact=True).wait_for()
    p.locator('#primary_color').fill('#003087');p.locator('#accent_color').fill('#C9A227');p.locator('#public_font').select_option('noto');p.locator('#admin_font').select_option('vazirmatn')
@@ -575,7 +576,7 @@ with tempfile.TemporaryDirectory() as d:
    def symmetry(selector,expected):
     rows=p.locator(selector).evaluate_all("""els=>{let rows={};for(const e of els){const r=e.getBoundingClientRect();if(r.width&&r.height){const y=Math.round(r.y);rows[y]=(rows[y]||0)+1}}return Object.values(rows)}""")
     assert rows==expected,(selector,rows,expected)
-   nav('admin');p.set_viewport_size({'width':1024,'height':900});symmetry('.module-grid .module-card',[2,2,2,2]);symmetry('.metric',[2,2])
+   nav('admin');p.set_viewport_size({'width':1024,'height':900});symmetry('.module-grid .module-card',[3,3,3]);symmetry('.metric',[2,2])
    p.set_viewport_size({'width':390,'height':844});symmetry('.metric',[2,2])
    nav('admin/layout');symmetry('#layout-tabs>[role=tab]',[1,1,1,1,1])
    if bc():
@@ -666,7 +667,7 @@ with tempfile.TemporaryDirectory() as d:
    assert axef.is_file(),'Install the pinned axe-core development dependency before running acceptance'
    if axef.exists():
     for lc in ['fa','en','ar','ru']:
-     for route in ['admin','admin/theme','admin/languages','admin/settings','admin/pages','admin/media','admin/pages/new','admin/pages/edit&id='+entry_id,'admin/layout','admin/users','admin/profile','admin/system','admin/audit','admin/layout/preview','admin/layout/preview&mode=mobile','page&slug=core-test']:
+     for route in ['admin','admin/theme','admin/languages','admin/settings','admin/pages','admin/media','admin/catalog','admin/catalog/new','admin/catalog/schema','admin/catalog/import','admin/pages/new','admin/pages/edit&id='+entry_id,'admin/layout','admin/users','admin/profile','admin/system','admin/audit','admin/layout/preview','admin/layout/preview&mode=mobile','page&slug=core-test']:
       for w in [390,1440]:
        p.set_viewport_size({'width':w,'height':900})
        nav(route+'&ui='+lc+'&lang='+lc);p.evaluate('document.fonts.ready')
@@ -896,6 +897,164 @@ with tempfile.TemporaryDirectory() as d:
     assert reader.post('/index.php?r=admin/media/upload',data={'_csrf':reader_token,'label':'denied'},files={'upload':('x.png',media_png.read_bytes(),'image/png')}).status_code==403
     assert reader.post('/index.php?r=admin/pages/save',data={'_csrf':reader_token,'id':bid,'revision':old_rev,'title':'denied','slug':'builder-qa'}).status_code==403
    print('PASS: typed blocks, reorder/duplicate/remove, stored preview, publication isolation, media archive/reference gate, MIME, CSRF, XSS and malformed payloads.',flush=True)
+
+   # The Entry schema fixture is derived from the supplied v4.1 metadata,
+   # with synthetic approved and unapproved products only.
+   import copy,base64
+   conf=json.loads((root/'app/Catalog/entry-seed.json').read_text())
+   cat=conf['lists']['category'][0]['id'];containers=conf['lists']['package_containers']
+   pid=str(uuid.uuid4());other=str(uuid.uuid4())
+   packaging=[{'id':str(uuid.uuid4()),'container_id':containers[0]['id'],'quantity':1,'unit':'l'},
+    {'id':str(uuid.uuid4()),'container_id':containers[0]['id'],'quantity':4,'unit':'l'},
+    {'id':str(uuid.uuid4()),'container_id':containers[0]['id'],'quantity':1,'unit':'kg'},
+    {'id':str(uuid.uuid4()),'container_id':containers[1]['id'],'quantity':20,'unit':'l'}]
+   def portable(path,mime,name):return {'kind':'inline','name':name,'mime':mime,'data':'data:'+mime+';base64,'+base64.b64encode(path.read_bytes()).decode()}
+   values={'name_fa':'رنگ آزمایشی کاتالوگ','name_en':'QA paint','slug':'qa-paint','code':'QA-۰۰۱','category':cat,'short_description':'محتوای آزمون',
+    'packaging':packaging,'colors':[{'name':'نمونه','code':'Q1','hex':'#003087'}],'gallery':[portable(media_png,'image/png','تصویر محصول آزمون')],
+    'tds':portable(media_pdf,'application/pdf','برگه آزمون'),'faq':[{'question':'پرسش آزمون','answer':'پاسخ آزمون'}],
+    'location':[conf['lists']['location'][0]['id']],'related':[other],'consultation_url':'https://example.test/contact'}
+   fixture={'schema_version':'2.0','revision':1,**conf,'products':[
+    {'id':pid,'version':1,'status':'approved','values':values,'created_at':'2026-01-01T00:00:00Z','updated_at':'2026-01-01T00:00:00Z'},
+    {'id':other,'version':1,'status':'draft','owner_name':'private fixture','values':{}}]}
+   def import_preview(doc):
+    nav('admin/catalog/import&ui=fa&lang=fa')
+    p.locator('#catalog-upload').set_input_files({'name':'catalog.json','mimeType':'application/json','buffer':json.dumps(doc,ensure_ascii=False).encode()})
+    p.get_by_role('button',name='بررسی و پیش نمایش').click()
+   p.set_viewport_size({'width':1440,'height':1000})
+   before_media=sql(f'SELECT COUNT(*) FROM {dbname}.cms_media').strip()
+   # Oversized portable export is split locally into valid complete parts,
+   # preserving source configuration and product IDs; no request applies them.
+   nav('admin/catalog/import&ui=fa&lang=fa')
+   limit=int(p.locator('#catalog-upload').get_attribute('data-max-bytes'))
+   assert limit>=65536,'Catalog fixture needs at least 64 KB upload capacity'
+   if limit>=65536:
+    side=min(600,int((limit/6)**0.5));noisy=Path(d)/'noise.png';Image.frombytes('RGB',(side,side),os.urandom(side*side*3)).save(noisy)
+    large=copy.deepcopy(fixture);large['products']=[]
+    asset=portable(noisy,'image/png','large fixture')
+    count=int(limit/len(asset['data']))+2
+    for i in range(count):
+     row=copy.deepcopy(fixture['products'][0]);row['id']=str(uuid.uuid4());row['values']['slug']='large-'+str(i);row['values']['code']='LARGE-'+str(i);row['values']['gallery']=[asset];large['products'].append(row)
+    path=Path(d)/'large-catalog.json';path.write_text(json.dumps(large,ensure_ascii=False))
+    assert path.stat().st_size>limit
+    p.locator('#catalog-upload').set_input_files(str(path));p.locator('#catalog-split-button').click()
+    p.locator('#catalog-split-result a').first.wait_for(timeout=20000)
+    assert p.locator('#catalog-preview-submit').is_disabled()
+    recovered=[]
+    for a in p.locator('#catalog-split-result a').all():
+     with p.expect_download() as download:a.click()
+     dest=Path(d)/download.value.suggested_filename;download.value.save_as(dest)
+     part=json.loads(dest.read_text());assert dest.stat().st_size<=limit and part['fields']==fixture['fields'] and part['lists']==fixture['lists']
+     recovered.extend(part['products'])
+    assert recovered==large['products']
+    assert sql(f'SELECT COUNT(*) FROM {dbname}.cms_catalog_products').strip()=='0'
+    print('PASS: oversized JSON split entirely on device with source metadata and identities preserved.')
+   import_preview(fixture);p.get_by_role('heading',name='نتیجه پیش نمایش ایمپورت').wait_for()
+   assert sql(f'SELECT COUNT(*) FROM {dbname}.cms_catalog_products').strip()=='0'
+   assert sql(f'SELECT COUNT(*) FROM {dbname}.cms_media').strip()==before_media
+   assert p.locator('#catalog-plan-grid tbody tr').count()==1
+   assert 'private fixture' not in p.locator('main').inner_text()
+   p.screenshot(path=str(artifacts/'catalog-import-preview.png'),full_page=False)
+   p.get_by_role('button',name='تایید و اجرای ایمپورت').click();p.get_by_text('ایمپورت کاتالوگ انجام شد.',exact=True).wait_for()
+   assert sql(f'SELECT COUNT(*) FROM {dbname}.cms_catalog_products').strip()=='1'
+   assert sql(f"SELECT code FROM {dbname}.cms_catalog_products WHERE id='{pid}'").strip()=='QA-001'
+   stored=json.loads(sql(f"SELECT values_json FROM {dbname}.cms_catalog_revisions WHERE product_id='{pid}' AND revision=1"))
+   assert stored['packaging']==packaging and stored['gallery'][0]['kind']=='media' and stored['tds']['kind']=='media'
+   assert stored['related']==[other] and 'base64' not in json.dumps(stored)
+   im_id=stored['gallery'][0]['id'];assert im_id
+   nav('admin/catalog&ui=fa&lang=fa')
+   for w in [320,390,768,1024,1440,1920]:
+    p.set_viewport_size({'width':w,'height':900});verify_geometry('catalog-populated','fa',w)
+   p.screenshot(path=str(artifacts/'catalog-populated.png'),full_page=False)
+   import_preview(fixture);p.get_by_role('heading',name='نتیجه پیش نمایش ایمپورت').wait_for()
+   assert p.get_by_role('button',name='تایید و اجرای ایمپورت').count()==0
+   assert p.locator('#catalog-plan-grid tbody').get_by_text('بدون تغییر',exact=True).count()==1
+   bad=copy.deepcopy(fixture);bad['products'][0]['values']['packaging'][1]['quantity']=1000;bad['products'][0]['values']['packaging'][1]['unit']='ml'
+   import_preview(bad);p.get_by_role('alert').filter(has_text='اطلاعات کاتالوگ نامعتبر است.').wait_for()
+   bad=copy.deepcopy(fixture);bad['schema_version']='1.0';import_preview(bad);p.get_by_role('alert').filter(has_text='اطلاعات کاتالوگ نامعتبر است.').wait_for()
+   bad=copy.deepcopy(fixture);bad['products'][0]['values']['tds']={'kind':'inline','mime':'application/pdf','name':'bad','data':'data:application/pdf;base64,'+base64.b64encode(b'<svg/>').decode()}
+   import_preview(bad);p.get_by_role('alert').wait_for()
+   # Cross-ID duplicate with normalized Persian/Latin digits must be a conflict.
+   bad=copy.deepcopy(fixture);bad['products'][0]['id']=str(uuid.uuid4());bad['products'][0]['values']['slug']='new-paint';bad['products'][0]['values']['code']='QA-001'
+   import_preview(bad);p.get_by_role('heading',name='نتیجه پیش نمایش ایمپورت').wait_for();assert p.get_by_role('button',name='تایید و اجرای ایمپورت').count()==0
+   update=copy.deepcopy(fixture);update['products'][0]['version']=2;update['products'][0]['values']['name_en']='QA paint improved'
+   import_preview(update);p.get_by_role('button',name='تایید و اجرای ایمپورت').click();p.get_by_text('ایمپورت کاتالوگ انجام شد.',exact=True).wait_for()
+   assert sql(f"SELECT revision FROM {dbname}.cms_catalog_products WHERE id='{pid}'").strip()=='2'
+   # Inspect the actual dynamic edit controls in each language.
+   for lc in ['fa','en','ar','ru']:
+    nav('admin/catalog/edit&id='+pid+'&ui='+lc);p.locator('[data-catalog-field=name_fa] input').wait_for()
+    for w in [390,1440]:
+     p.set_viewport_size({'width':w,'height':900})
+     for tab in range(p.locator('.catalog-tabs [role=tab]').count()):
+      selected=p.locator('.catalog-tabs [role=tab]').nth(tab)
+      selected.click()
+      assert selected.get_attribute('aria-selected')=='true'
+      assert p.locator('#'+selected.get_attribute('aria-controls')).is_visible()
+      assert p.locator('.catalog-tabs [aria-selected=true]').count()==1
+      # Check that the actual external Lucide symbol paints, not just the SVG box.
+      assert selected.locator('svg').evaluate('e=>{const b=e.getBBox();return b.width>0&&b.height>0}')
+      verify_geometry('catalog-edit-'+str(tab),lc,w)
+     p.evaluate(axef.read_text());a=p.evaluate("""async()=>await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})""")
+     assert not a['violations'],(lc,w,[(v['id'],[n['target'] for n in v['nodes']]) for v in a['violations']])
+     p.locator('.catalog-tabs [role=tab]').nth(3).click()
+     p.screenshot(path=str(artifacts/f'catalog-packaging-{lc}-{w}.png'),full_page=False,animations='disabled')
+   changed=copy.deepcopy(update);changed['products'][0]['version']=3;changed['products'][0]['values']['name_fa']='تغییر منبع'
+   import_preview(changed);p.get_by_role('button',name='تایید و اجرای ایمپورت').wait_for()
+   stale_token=p.locator('input[name=token]').input_value();stale_csrf=p.locator('form[action*="catalog%2Fapply"] input[name=_csrf]').input_value()
+   nav('admin/catalog/edit&id='+pid+'&ui=fa&lang=fa')
+   p.locator('[data-catalog-field=name_fa] input').fill('ویرایش محلی محصول')
+   p.get_by_role('tab',name='بسته بندی و فام').click()
+   assert p.locator('[data-catalog-field=packaging] .catalog-row').count()==4
+   p.locator('[data-catalog-field=packaging] .catalog-row').nth(1).locator('input[type=number]').fill('5')
+   p.get_by_role('button',name='ذخیره محصول').click();p.get_by_text('محصول ذخیره شد.',exact=True).wait_for()
+   assert sql(f"SELECT revision FROM {dbname}.cms_catalog_products WHERE id='{pid}'").strip()=='3'
+   with httpx.Client(base_url=url,trust_env=False,follow_redirects=False) as reviewer:
+    for cookie in ctx.cookies():reviewer.cookies.set(cookie['name'],cookie['value'])
+    assert reviewer.post('/index.php?r=admin/catalog/apply',data={'_csrf':'wrong','token':stale_token}).status_code==403
+    assert reviewer.post('/index.php?r=admin/catalog/apply',data={'_csrf':stale_csrf,'token':stale_token}).status_code==409
+   import_preview(changed);p.get_by_role('heading',name='نتیجه پیش نمایش ایمپورت').wait_for();assert p.get_by_role('button',name='تایید و اجرای ایمپورت').count()==0
+   assert p.locator('#catalog-plan-grid tbody').get_by_text('تعارض',exact=True).count()==1
+   assert sql(f"SELECT name_fa FROM {dbname}.cms_catalog_products WHERE id='{pid}'").strip()=='ویرایش محلی محصول'
+   # The earlier editor was intentionally deactivated by the session-invalidation test.
+   # Create an independent active editor for this permission gate; a login redirect
+   # from a disabled account is not proof of catalog.import authorization.
+   sql(f"INSERT INTO {dbname}.cms_users(id,username,email,display_name,password_hash,role_key,active) SELECT '{uuid.uuid4()}','qa-catalog-editor','catalog-editor@example.test','Catalog editor',password_hash,'editor',1 FROM {dbname}.cms_users WHERE username='editor'")
+   with httpx.Client(base_url=url,trust_env=False,follow_redirects=False) as catalog_editor:
+    resp=catalog_editor.get('/index.php?r=login')
+    login_result=catalog_editor.post('/index.php?r=login',data={'_csrf':csrf(resp),'username':'qa-catalog-editor','password':'Editor-test-1234'})
+    assert login_result.status_code in (302,303)
+    resp=catalog_editor.get('/index.php?r=admin/catalog/edit&id='+pid)
+    assert resp.status_code==200,resp.status_code
+    editor_token=csrf(resp)
+    denied=catalog_editor.post('/index.php?r=admin/catalog/preview',data={'_csrf':editor_token},files={'catalog':('catalog.json',json.dumps(fixture).encode(),'application/json')})
+    assert denied.status_code==403,denied.status_code
+    assert catalog_editor.get('/index.php?r=admin/catalog/import').status_code==403
+    assert sql(f"SELECT revision FROM {dbname}.cms_catalog_products WHERE id='{pid}'").strip()=='3'
+   with httpx.Client(base_url=url,trust_env=False,follow_redirects=False) as anon:
+    assert anon.get('/index.php?r=admin/catalog').status_code in (302,303)
+    assert anon.get('/index.php?r=media&slug=qa-paint&id='+im_id).status_code==404
+   # A config-only revision changes option labels without replacing locally edited products.
+   config_update=copy.deepcopy(update);config_update['config_revision']+=1;config_update['lists']['category'][0]['label']='دسته آزمون به روز'
+   import_preview(config_update);p.get_by_role('button',name='تایید و اجرای ایمپورت').click();p.get_by_text('ایمپورت کاتالوگ انجام شد.',exact=True).wait_for()
+   assert sql(f"SELECT revision FROM {dbname}.cms_catalog_products WHERE id='{pid}'").strip()=='3'
+   assert sql(f'SELECT COUNT(*) FROM {dbname}.cms_catalog_configs').strip()=='2'
+   nav('admin/catalog/new&ui=fa&lang=fa')
+   p.locator('[data-catalog-field=name_fa] input').fill('محصول دستی آزمون')
+   p.locator('[data-catalog-field=slug] input').fill('manual-qa')
+   p.locator('[data-catalog-field=code] input').fill('MANUAL-01')
+   p.locator('[data-catalog-field=category] select').select_option(cat)
+   p.get_by_role('tab',name='توضیح کوتاه محصول',exact=True).click()
+   p.locator('[data-catalog-field=short_description] textarea').fill('معرفی محصول دستی')
+   p.get_by_role('button',name='ذخیره محصول').click();p.get_by_text('محصول ذخیره شد.',exact=True).wait_for()
+   assert sql(f'SELECT COUNT(*) FROM {dbname}.cms_catalog_products').strip()=='2'
+   nav('admin/catalog/edit&id='+pid+'&ui=fa')
+   p.locator('#catalog-history tbody tr').filter(has=p.locator('input[name=from][value="1"]')).get_by_role('button',name='بازیابی نسخه محصول').click()
+   p.get_by_text('نسخه محصول بازیابی شد.',exact=True).wait_for()
+   assert sql(f"SELECT revision FROM {dbname}.cms_catalog_products WHERE id='{pid}'").strip()=='4'
+   assert sql(f"SELECT name_fa FROM {dbname}.cms_catalog_products WHERE id='{pid}'").strip()==values['name_fa']
+   p.get_by_role('button',name='بایگانی',exact=True).click()
+   p.get_by_text('بایگانی شده',exact=True).first.wait_for()
+   assert sql(f"SELECT archived FROM {dbname}.cms_catalog_products WHERE id='{pid}'").strip()=='1'
+   print('PASS: Entry 4.1 schema 2.0 preview/commit, no preflight writes, four packages, media data, normalized identity, idempotency, versioned updates, local conflict, permissions, archive and four-language catalog edit.',flush=True)
 
    # Include the populated multi-page fixture in the final persisted report
    # and ensure an aggregated geometry failure at this later step is fatal.

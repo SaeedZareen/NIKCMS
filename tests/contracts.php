@@ -65,6 +65,7 @@ if(class_exists(PDO::class)) {
         'POST admin/layout/unpublish'=>'layout.publish','POST admin/layout/restore'=>'layout.edit','GET admin/layout/preview'=>'layout.view',
         'GET layout/logo'=>null,
         'GET admin/media'=>'content.view','POST admin/media/upload'=>'content.edit','POST admin/media/archive'=>'content.edit','GET admin/media/options'=>'content.view','GET admin/media/view'=>'content.view','GET media'=>null,
+        'GET admin/catalog'=>'catalog.view','GET admin/catalog/schema'=>'catalog.view','GET admin/catalog/import'=>'catalog.import','POST admin/catalog/preview'=>'catalog.import','POST admin/catalog/apply'=>'catalog.import','POST admin/catalog/cancel'=>'catalog.import','GET admin/catalog/new'=>'catalog.edit','GET admin/catalog/edit'=>'catalog.view','POST admin/catalog/save'=>'catalog.edit','POST admin/catalog/restore'=>'catalog.edit','POST admin/catalog/archive'=>'catalog.edit',
     ];
     $actual=$router->manifest();ksort($actual);ksort($expected);
     expect($actual===$expected,'Route/permission manifest changed without an explicit contract update');
@@ -88,3 +89,24 @@ fails(fn()=>Core\Services\Blocks::validate($valid('document',['heading'=>'doc','
 fails(fn()=>Core\Services\Blocks::validate($valid('cta',['heading'=>'cta','button'=>'go','href'=>'javascript:alert(1)']),$mediaKind),422);
 fails(fn()=>Core\Services\MediaStore::inspect('<svg xmlns="http://www.w3.org/2000/svg"></svg>'),422);
 echo "PASS: typed blocks, media kinds, required fields and safe URL validation.\n";
+
+// Actual Entry 4.1 metadata fixture and the paired packaging invariant.
+$cfg=Core\Services\CatalogSchema::seed();
+$container=$cfg['lists']['package_containers'][0]['id'];$cat=$cfg['lists']['category'][0]['id'];
+$pid='11111111-2222-4333-8444-555555555555';
+$values=['name_fa'=>'محصول آزمون','slug'=>'qa-paint','code'=>'QA-۰۰۱','category'=>$cat,'short_description'=>'آزمون','packaging'=>[
+ ['id'=>'11111111-2222-4333-8444-555555555551','container_id'=>$container,'quantity'=>1,'unit'=>'l'],
+ ['id'=>'11111111-2222-4333-8444-555555555552','container_id'=>$container,'quantity'=>4,'unit'=>'l'],
+ ['id'=>'11111111-2222-4333-8444-555555555553','container_id'=>$container,'quantity'=>1,'unit'=>'kg'],
+ ['id'=>'11111111-2222-4333-8444-555555555554','container_id'=>$cfg['lists']['package_containers'][1]['id'],'quantity'=>1,'unit'=>'l']]];
+$doc=['schema_version'=>'2.0','revision'=>1]+$cfg+['products'=>[['id'=>$pid,'version'=>1,'status'=>'approved','values'=>$values]]];
+$parsed=Core\Services\CatalogSchema::document(json_value($doc));
+expect(count($parsed['rows'][0]['values']['packaging'])===4,'Four packaging combinations retained');
+expect($parsed['rows'][0]['values']['code']==='QA-001','Normalized digit identity');
+$bad=$doc;$bad['products'][0]['values']['packaging'][1]['quantity']=1000;$bad['products'][0]['values']['packaging'][1]['unit']='ml';
+fails(fn()=>Core\Services\CatalogSchema::document(json_value($bad)),422);
+$bad=$doc;$bad['schema_version']='1.0';fails(fn()=>Core\Services\CatalogSchema::document(json_value($bad)),422);
+$bad=$doc;$bad['products'][0]['values']['consultation_url']='javascript:alert(1)';fails(fn()=>Core\Services\CatalogSchema::document(json_value($bad)),422);
+$bad=$doc;$bad['products'][0]['values']['tds']=['kind'=>'inline','name'=>'x','mime'=>'application/pdf','data'=>'data:application/pdf;base64,'.base64_encode('<svg/>')];fails(fn()=>Core\Services\CatalogSchema::document(json_value($bad)),422);
+$bad=$doc;$bad['products'][0]['status']='submitted';expect(Core\Services\CatalogSchema::document(json_value($bad))['skipped']===1,'Unapproved products excluded');
+echo "PASS: source schema 2.0, four independent packages, equivalent-unit rejection, strict URL/MIME and approved-only import.\n";

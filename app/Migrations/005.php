@@ -1,0 +1,13 @@
+<?php
+if(!defined('CORE_BOOT')){http_response_code(404);exit;}
+return [
+"CREATE TABLE IF NOT EXISTS cms_catalog_lock (id TINYINT PRIMARY KEY) ENGINE=InnoDB",
+"INSERT IGNORE INTO cms_catalog_lock(id) VALUES(1)",
+"CREATE TABLE IF NOT EXISTS cms_catalog_configs (digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, source_revision BIGINT UNSIGNED NOT NULL, payload_json LONGTEXT NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+"CREATE TABLE IF NOT EXISTS cms_catalog_products (id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, name_fa VARCHAR(500) NOT NULL, name_en VARCHAR(500) NOT NULL, code VARCHAR(500) NOT NULL, slug VARCHAR(500) NOT NULL, code_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL UNIQUE, slug_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE, revision INT UNSIGNED NOT NULL, source_version BIGINT UNSIGNED NULL, source_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL, config_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, local_edited TINYINT NOT NULL DEFAULT 0, archived TINYINT NOT NULL DEFAULT 0, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX(archived,updated_at), FOREIGN KEY(config_hash) REFERENCES cms_catalog_configs(digest)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+"CREATE TABLE IF NOT EXISTS cms_catalog_revisions (product_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, revision INT UNSIGNED NOT NULL, config_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, values_json LONGTEXT NOT NULL, actor_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, source_version BIGINT UNSIGNED NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(product_id,revision), FOREIGN KEY(product_id) REFERENCES cms_catalog_products(id), FOREIGN KEY(config_hash) REFERENCES cms_catalog_configs(digest)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+"INSERT IGNORE INTO cms_permissions(permission_key,label) SELECT 'catalog.view','مشاهده محصولات' FROM cms_roles WHERE role_key='owner'",
+"INSERT IGNORE INTO cms_permissions(permission_key,label) SELECT 'catalog.edit','ویرایش محصولات' FROM cms_roles WHERE role_key='owner'",
+"INSERT IGNORE INTO cms_permissions(permission_key,label) SELECT 'catalog.import','ایمپورت محصولات' FROM cms_roles WHERE role_key='owner'",
+"INSERT IGNORE INTO cms_role_permissions(role_key,permission_key) SELECT r.role_key,p.permission_key FROM cms_roles r CROSS JOIN cms_permissions p WHERE (p.permission_key='catalog.view' OR (r.role_key IN ('owner','admin','editor') AND p.permission_key='catalog.edit') OR (r.role_key IN ('owner','admin') AND p.permission_key='catalog.import'))"
+];

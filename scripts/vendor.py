@@ -36,6 +36,19 @@ root=ET.parse(DEST/'lucide.svg').getroot()
 defs=root.find(ns+'defs')
 available={e.attrib.get('id') for e in defs}
 assert required<=available, sorted(required-available)
+# Official Lucide aliases use internal SVG references. Keep their transitive
+# targets too; otherwise help/alert/filter icons render as empty boxes.
+symbols={e.attrib.get('id'):e for e in defs}
+pending=list(required)
+while pending:
+    for use in symbols[pending.pop()].iter(ns+'use'):
+        href=use.get('href') or use.get('{http://www.w3.org/1999/xlink}href','')
+        if href.startswith('#'):
+            target=href[1:]
+            assert target in symbols, f'Missing Lucide alias target: {target}'
+            if target not in required:
+                required.add(target)
+                pending.append(target)
 for child in list(defs):
     if child.attrib.get('id') not in required:defs.remove(child)
 ET.ElementTree(root).write(DEST/'lucide-core.svg',encoding='utf-8',xml_declaration=True)
