@@ -110,5 +110,20 @@
     if(sizes.length>1&&sizes.at(-1)===1&&sizes.some(n=>n>1))violations.push(['orphan-row',e.className,sizes]);
     for(const row of Object.values(rows))if(Math.max(...row)-Math.min(...row)>2)violations.push(['unequal-row',e.className,row]);
   }
+  // Each page-builder field row fills the available width; even when a
+  // block has an odd number of fields it must not leave a half-width orphan.
+  for(const grid of document.querySelectorAll('.builder-fields')){
+    if(!visible(grid))continue;
+    const rect=grid.getBoundingClientRect(), style=getComputedStyle(grid);
+    const left=rect.left+parseFloat(style.paddingLeft||0),right=rect.right-parseFloat(style.paddingRight||0),rows={};
+    for(const field of grid.children){
+      if(!visible(field))continue;
+      const r=field.getBoundingClientRect(),key=Math.round(r.top);
+      (rows[key]??=[]).push(r);
+    }
+    for(const row of Object.values(rows)){
+      if(Math.abs(Math.min(...row.map(r=>r.left))-left)>3||Math.abs(Math.max(...row.map(r=>r.right))-right)>3)violations.push(['builder-orphan',grid.closest('[data-block-type]')?.dataset.blockType,row.length]);
+    }
+  }
   return {counts,max,violations};
 }

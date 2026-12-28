@@ -24,7 +24,7 @@ document.addEventListener("DOMContentLoaded",()=>{
  if(can){dialog.addEventListener('close',()=>{pendingDelete=null;});root.querySelector('#confirm-delete-block').addEventListener('click',()=>{if(pendingDelete){rows=rows.filter(b=>b.id!==pendingDelete);render();sync();}dialog.close();add?.focus();});}
  function render(){
   list.replaceChildren();rows.forEach((row,i)=>{
-   const def=schema[row.type],card=el("section","card builder-card");card.dataset.size="sm";card.dataset.blockId=row.id;
+   const def=schema[row.type],card=el("section","card builder-card");card.dataset.size="sm";card.dataset.blockId=row.id;card.dataset.blockType=row.type;
    const body=el("header","builder-card-head"),title=el("h3","builder-title");title.append(CMS_ICON(def.icon),document.createTextNode((i+1)+". "+def.label));body.append(title);
    if(can){const actions=el("div","builder-actions"),drag=el("span","block-drag");drag.title=t("جابجایی با کشیدن");drag.append(CMS_ICON("grip-vertical"));drag.setAttribute("aria-hidden","true");actions.append(drag);
      const up=iconButton("arrow-up","انتقال به بالا",()=>move(i,-1));up.dataset.move="up";up.disabled=i===0;
@@ -36,7 +36,7 @@ document.addEventListener("DOMContentLoaded",()=>{
    card.append(body);const fields=el("div","card-content builder-fields");
    Object.entries(def.fields).forEach(([key,[label,kind,max,required]])=>{
     const wrap=el("div","builder-field"),id="block-"+row.id+"-"+key;
-    if(kind==="textarea")wrap.classList.add("wide");
+    if(["heading","text","caption"].includes(key)||(row.type==="document"&&key==="media"))wrap.classList.add("wide");
     const l=el("label","label",label+(required?" *":""));l.htmlFor=id;wrap.append(l);
     let input;
     if(kind==="image"||kind==="pdf"){

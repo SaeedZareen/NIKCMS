@@ -15,6 +15,7 @@
 .builder-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .builder-field{min-width:0}
 .builder-field.wide{grid-column:1/-1}
+.builder-card:is([data-block-type=cards],[data-block-type=faq]) .builder-fields{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
 .builder-field :is(input,textarea,select){width:100%;min-width:0}
 .media-empty{border:1px dashed var(--border);padding:18px;text-align:center;border-radius:var(--radius);color:var(--muted-foreground);margin:10px 0 0}
 .media-actions{display:flex;justify-content:center;align-items:center;gap:5px;flex-wrap:wrap}
@@ -36,7 +37,7 @@
 .block-faq details[open] .block-copy{margin-top:8px}
 .block-banner{display:flex;justify-content:space-between;align-items:center;gap:16px}
 .block-banner>div{min-width:0}.block-banner .block-cta{flex-shrink:0;margin:0}
-@media(max-width:767px){.media-upload-grid,.builder-fields,.block-feature.has-image,.block-cards{grid-template-columns:minmax(0,1fr)}.block-builder .section-head,.block-banner{display:grid;grid-template-columns:minmax(0,1fr)}.block-addbar{grid-template-columns:minmax(0,1fr)}.block-banner .block-cta{width:100%}.builder-card-head{flex-wrap:wrap}.builder-actions{width:100%;justify-content:center}.builder-title{width:100%;justify-content:center}.block-builder .section-head>.btn,.block-addbar .btn{width:100%}}
+@media(max-width:767px){.builder-card:is([data-block-type=cards],[data-block-type=faq]) .builder-fields,.media-upload-grid,.builder-fields,.block-feature.has-image,.block-cards{grid-template-columns:minmax(0,1fr)}.block-builder .section-head,.block-banner{display:grid;grid-template-columns:minmax(0,1fr)}.block-addbar{grid-template-columns:minmax(0,1fr)}.block-banner .block-cta{width:100%}.builder-card-head{flex-wrap:wrap}.builder-actions{width:100%;justify-content:center}.builder-title{width:100%;justify-content:center}.block-builder .section-head>.btn,.block-addbar .btn{width:100%}}
 
 .builder-library-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .builder-image-preview{min-width:0;margin-top:8px;height:76px;border:1px solid var(--border);border-radius:var(--radius);background:var(--muted);display:flex;align-items:center;justify-content:center;overflow:hidden}
