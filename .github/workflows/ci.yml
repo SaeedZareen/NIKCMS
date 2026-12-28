@@ -96,7 +96,7 @@ jobs:
           git archive 983def72018832832f58bbe8811dd8a400098d35 | tar -x -C "$RUNNER_TEMP/nikcms-installed"
           (cd "$RUNNER_TEMP/nikcms-installed" && npm ci --ignore-scripts && python scripts/vendor.py)
           NIKCMS_BASELINE_DIR="$RUNNER_TEMP/nikcms-installed" NIKCMS_TEST_ARTIFACTS=test-results/upgrade-installed python -u tests/e2e.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: qa-php-${{ matrix.php }}
@@ -152,7 +152,7 @@ jobs:
           (cd "$RUNNER_TEMP/nikcms-prior" && npm ci --ignore-scripts && python scripts/vendor.py && python scripts/package.py)
           echo "NIKCMS_PREVIOUS_ZIP=$RUNNER_TEMP/nikcms-prior/dist/NIKCMS-v0.5.1-cPanel.zip" >> "$GITHUB_ENV"
       - run: python -u tests/release_smoke.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: smoke-${{ matrix.browser }}
@@ -173,7 +173,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: python scripts/vendor.py
       - run: python scripts/package.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: cpanel-packages
           path: |
