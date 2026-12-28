@@ -794,7 +794,17 @@ with tempfile.TemporaryDirectory() as d:
    assert json.loads(p.locator('#blocks-json').input_value())[0]['type']=='text'
    p.locator('.builder-card').first.get_by_role('button',name='تکثیر بلوک').click()
    assert p.locator('.builder-card').count()==9
-   p.locator('.builder-card').nth(1).get_by_role('button',name='حذف بلوک').click();p.locator('#delete-block-dialog[open]').wait_for();p.locator('#confirm-delete-block').click()
+   p.locator('.builder-card').nth(1).get_by_role('button',name='حذف بلوک').click()
+   p.locator('#delete-block-dialog[open]').wait_for(state='attached')
+   p.locator('#delete-block-dialog[open] #confirm-delete-block').wait_for(state='visible')
+   p.locator('#delete-block-dialog[open]').get_by_role('button',name='انصراف').click()
+   p.locator('#delete-block-dialog:not([open])').wait_for(state='attached')
+   assert p.locator('.builder-card').count()==9
+   p.locator('.builder-card').nth(1).get_by_role('button',name='حذف بلوک').click()
+   p.locator('#delete-block-dialog[open] #confirm-delete-block').wait_for(state='visible')
+   p.screenshot(path=str(artifacts/'builder-delete-dialog.png'),full_page=False)
+   p.locator('#confirm-delete-block').click()
+   p.locator('#delete-block-dialog:not([open])').wait_for(state='attached')
    assert p.locator('.builder-card').count()==8
    for width in [320,390,768,1440,1920]:
     p.set_viewport_size({'width':width,'height':900})
