@@ -985,12 +985,18 @@ with tempfile.TemporaryDirectory() as d:
     for w in [390,1440]:
      p.set_viewport_size({'width':w,'height':900})
      for tab in range(p.locator('.catalog-tabs [role=tab]').count()):
-      p.locator('.catalog-tabs [role=tab]').nth(tab).click()
+      selected=p.locator('.catalog-tabs [role=tab]').nth(tab)
+      selected.click()
+      assert selected.get_attribute('aria-selected')=='true'
+      assert p.locator('#'+selected.get_attribute('aria-controls')).is_visible()
+      assert p.locator('.catalog-tabs [aria-selected=true]').count()==1
+      # Check that the actual external Lucide symbol paints, not just the SVG box.
+      assert selected.locator('svg').evaluate('e=>{const b=e.getBBox();return b.width>0&&b.height>0}')
       verify_geometry('catalog-edit-'+str(tab),lc,w)
      p.evaluate(axef.read_text());a=p.evaluate("""async()=>await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})""")
      assert not a['violations'],(lc,w,[(v['id'],[n['target'] for n in v['nodes']]) for v in a['violations']])
      p.locator('.catalog-tabs [role=tab]').nth(3).click()
-     p.screenshot(path=str(artifacts/f'catalog-packaging-{lc}-{w}.png'),full_page=False)
+     p.screenshot(path=str(artifacts/f'catalog-packaging-{lc}-{w}.png'),full_page=False,animations='disabled')
    changed=copy.deepcopy(update);changed['products'][0]['version']=3;changed['products'][0]['values']['name_fa']='تغییر منبع'
    import_preview(changed);p.get_by_role('button',name='تایید و اجرای ایمپورت').wait_for()
    stale_token=p.locator('input[name=token]').input_value();stale_csrf=p.locator('form[action*="catalog%2Fapply"] input[name=_csrf]').input_value()
