@@ -596,5 +596,6 @@
   "پرسش و پاسخ باید با هم مشخص شوند.": "Provide both the question and answer.",
   "بازخوانی رسانه ها": "Refresh media",
   "رسانه ها تازه شدند.": "Media list refreshed.",
-  "بازخوانی رسانه ها ناموفق بود.": "Unable to refresh media."
+  "بازخوانی رسانه ها ناموفق بود.": "Unable to refresh media.",
+  "حذف": "Remove"
 }
