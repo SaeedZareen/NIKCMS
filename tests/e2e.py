@@ -1008,7 +1008,21 @@ with tempfile.TemporaryDirectory() as d:
    import_preview(changed);p.get_by_role('heading',name='نتیجه پیش نمایش ایمپورت').wait_for();assert p.get_by_role('button',name='تایید و اجرای ایمپورت').count()==0
    assert p.locator('#catalog-plan-grid tbody').get_by_text('تعارض',exact=True).count()==1
    assert sql(f"SELECT name_fa FROM {dbname}.cms_catalog_products WHERE id='{pid}'").strip()=='ویرایش محلی محصول'
-   assert http.post('/index.php?r=admin/catalog/preview',data={'_csrf':token2},files={'catalog':('catalog.json',json.dumps(fixture).encode(),'application/json')}).status_code==403
+   # The earlier editor was intentionally deactivated by the session-invalidation test.
+   # Create an independent active editor for this permission gate; a login redirect
+   # from a disabled account is not proof of catalog.import authorization.
+   sql(f"INSERT INTO {dbname}.cms_users(id,username,email,display_name,password_hash,role_key,active) SELECT '{uuid.uuid4()}','qa-catalog-editor','catalog-editor@example.test','Catalog editor',password_hash,'editor',1 FROM {dbname}.cms_users WHERE username='editor'")
+   with httpx.Client(base_url=url,trust_env=False,follow_redirects=False) as catalog_editor:
+    resp=catalog_editor.get('/index.php?r=login')
+    login_result=catalog_editor.post('/index.php?r=login',data={'_csrf':csrf(resp),'username':'qa-catalog-editor','password':'Editor-test-1234'})
+    assert login_result.status_code in (302,303)
+    resp=catalog_editor.get('/index.php?r=admin/catalog/edit&id='+pid)
+    assert resp.status_code==200,resp.status_code
+    editor_token=csrf(resp)
+    denied=catalog_editor.post('/index.php?r=admin/catalog/preview',data={'_csrf':editor_token},files={'catalog':('catalog.json',json.dumps(fixture).encode(),'application/json')})
+    assert denied.status_code==403,denied.status_code
+    assert catalog_editor.get('/index.php?r=admin/catalog/import').status_code==403
+    assert sql(f"SELECT revision FROM {dbname}.cms_catalog_products WHERE id='{pid}'").strip()=='3'
    with httpx.Client(base_url=url,trust_env=False,follow_redirects=False) as anon:
     assert anon.get('/index.php?r=admin/catalog').status_code in (302,303)
     assert anon.get('/index.php?r=media&slug=qa-paint&id='+im_id).status_code==404
