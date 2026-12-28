@@ -922,6 +922,32 @@ with tempfile.TemporaryDirectory() as d:
     p.get_by_role('button',name='بررسی و پیش نمایش').click()
    p.set_viewport_size({'width':1440,'height':1000})
    before_media=sql(f'SELECT COUNT(*) FROM {dbname}.cms_media').strip()
+   # Oversized portable export is split locally into valid complete parts,
+   # preserving source configuration and product IDs; no request applies them.
+   nav('admin/catalog/import&ui=fa&lang=fa')
+   limit=int(p.locator('#catalog-upload').get_attribute('data-max-bytes'))
+   assert limit>=65536,'Catalog fixture needs at least 64 KB upload capacity'
+   if limit>=65536:
+    side=min(600,int((limit/6)**0.5));noisy=Path(d)/'noise.png';Image.frombytes('RGB',(side,side),os.urandom(side*side*3)).save(noisy)
+    large=copy.deepcopy(fixture);large['products']=[]
+    asset=portable(noisy,'image/png','large fixture')
+    count=int(limit/len(asset['data']))+2
+    for i in range(count):
+     row=copy.deepcopy(fixture['products'][0]);row['id']=str(uuid.uuid4());row['values']['slug']='large-'+str(i);row['values']['code']='LARGE-'+str(i);row['values']['gallery']=[asset];large['products'].append(row)
+    path=Path(d)/'large-catalog.json';path.write_text(json.dumps(large,ensure_ascii=False))
+    assert path.stat().st_size>limit
+    p.locator('#catalog-upload').set_input_files(str(path));p.locator('#catalog-split-button').click()
+    p.locator('#catalog-split-result a').first.wait_for(timeout=20000)
+    assert p.locator('#catalog-preview-submit').is_disabled()
+    recovered=[]
+    for a in p.locator('#catalog-split-result a').all():
+     with p.expect_download() as download:a.click()
+     dest=Path(d)/download.value.suggested_filename;download.value.save_as(dest)
+     part=json.loads(dest.read_text());assert dest.stat().st_size<=limit and part['fields']==fixture['fields'] and part['lists']==fixture['lists']
+     recovered.extend(part['products'])
+    assert recovered==large['products']
+    assert sql(f'SELECT COUNT(*) FROM {dbname}.cms_catalog_products').strip()=='0'
+    print('PASS: oversized JSON split entirely on device with source metadata and identities preserved.')
    import_preview(fixture);p.get_by_role('heading',name='نتیجه پیش نمایش ایمپورت').wait_for()
    assert sql(f'SELECT COUNT(*) FROM {dbname}.cms_catalog_products').strip()=='0'
    assert sql(f'SELECT COUNT(*) FROM {dbname}.cms_media').strip()==before_media
@@ -965,6 +991,9 @@ with tempfile.TemporaryDirectory() as d:
      assert not a['violations'],(lc,w,[(v['id'],[n['target'] for n in v['nodes']]) for v in a['violations']])
      p.locator('.catalog-tabs [role=tab]').nth(3).click()
      p.screenshot(path=str(artifacts/f'catalog-packaging-{lc}-{w}.png'),full_page=False)
+   changed=copy.deepcopy(update);changed['products'][0]['version']=3;changed['products'][0]['values']['name_fa']='تغییر منبع'
+   import_preview(changed);p.get_by_role('button',name='تایید و اجرای ایمپورت').wait_for()
+   stale_token=p.locator('input[name=token]').input_value();stale_csrf=p.locator('form[action*="catalog%2Fapply"] input[name=_csrf]').input_value()
    nav('admin/catalog/edit&id='+pid+'&ui=fa&lang=fa')
    p.locator('[data-catalog-field=name_fa] input').fill('ویرایش محلی محصول')
    p.get_by_role('tab',name='بسته بندی و فام').click()
@@ -972,7 +1001,10 @@ with tempfile.TemporaryDirectory() as d:
    p.locator('[data-catalog-field=packaging] .catalog-row').nth(1).locator('input[type=number]').fill('5')
    p.get_by_role('button',name='ذخیره محصول').click();p.get_by_text('محصول ذخیره شد.',exact=True).wait_for()
    assert sql(f"SELECT revision FROM {dbname}.cms_catalog_products WHERE id='{pid}'").strip()=='3'
-   changed=copy.deepcopy(update);changed['products'][0]['version']=3;changed['products'][0]['values']['name_fa']='تغییر منبع'
+   with httpx.Client(base_url=url,trust_env=False,follow_redirects=False) as reviewer:
+    for cookie in ctx.cookies():reviewer.cookies.set(cookie['name'],cookie['value'])
+    assert reviewer.post('/index.php?r=admin/catalog/apply',data={'_csrf':'wrong','token':stale_token}).status_code==403
+    assert reviewer.post('/index.php?r=admin/catalog/apply',data={'_csrf':stale_csrf,'token':stale_token}).status_code==409
    import_preview(changed);p.get_by_role('heading',name='نتیجه پیش نمایش ایمپورت').wait_for();assert p.get_by_role('button',name='تایید و اجرای ایمپورت').count()==0
    assert p.locator('#catalog-plan-grid tbody').get_by_text('تعارض',exact=True).count()==1
    assert sql(f"SELECT name_fa FROM {dbname}.cms_catalog_products WHERE id='{pid}'").strip()=='ویرایش محلی محصول'
@@ -980,7 +1012,26 @@ with tempfile.TemporaryDirectory() as d:
    with httpx.Client(base_url=url,trust_env=False,follow_redirects=False) as anon:
     assert anon.get('/index.php?r=admin/catalog').status_code in (302,303)
     assert anon.get('/index.php?r=media&slug=qa-paint&id='+im_id).status_code==404
-   nav('admin/catalog/edit&id='+pid+'&ui=fa');p.get_by_role('button',name='بایگانی',exact=True).click()
+   # A config-only revision changes option labels without replacing locally edited products.
+   config_update=copy.deepcopy(update);config_update['config_revision']+=1;config_update['lists']['category'][0]['label']='دسته آزمون به روز'
+   import_preview(config_update);p.get_by_role('button',name='تایید و اجرای ایمپورت').click();p.get_by_text('ایمپورت کاتالوگ انجام شد.',exact=True).wait_for()
+   assert sql(f"SELECT revision FROM {dbname}.cms_catalog_products WHERE id='{pid}'").strip()=='3'
+   assert sql(f'SELECT COUNT(*) FROM {dbname}.cms_catalog_configs').strip()=='2'
+   nav('admin/catalog/new&ui=fa&lang=fa')
+   p.locator('[data-catalog-field=name_fa] input').fill('محصول دستی آزمون')
+   p.locator('[data-catalog-field=slug] input').fill('manual-qa')
+   p.locator('[data-catalog-field=code] input').fill('MANUAL-01')
+   p.locator('[data-catalog-field=category] select').select_option(cat)
+   p.get_by_role('tab',name='توضیح کوتاه محصول',exact=True).click()
+   p.locator('[data-catalog-field=short_description] textarea').fill('معرفی محصول دستی')
+   p.get_by_role('button',name='ذخیره محصول').click();p.get_by_text('محصول ذخیره شد.',exact=True).wait_for()
+   assert sql(f'SELECT COUNT(*) FROM {dbname}.cms_catalog_products').strip()=='2'
+   nav('admin/catalog/edit&id='+pid+'&ui=fa')
+   p.locator('#catalog-history tbody tr').filter(has=p.locator('input[name=from][value="1"]')).get_by_role('button',name='بازیابی نسخه محصول').click()
+   p.get_by_text('نسخه محصول بازیابی شد.',exact=True).wait_for()
+   assert sql(f"SELECT revision FROM {dbname}.cms_catalog_products WHERE id='{pid}'").strip()=='4'
+   assert sql(f"SELECT name_fa FROM {dbname}.cms_catalog_products WHERE id='{pid}'").strip()==values['name_fa']
+   p.get_by_role('button',name='بایگانی',exact=True).click()
    p.get_by_text('بایگانی شده',exact=True).first.wait_for()
    assert sql(f"SELECT archived FROM {dbname}.cms_catalog_products WHERE id='{pid}'").strip()=='1'
    print('PASS: Entry 4.1 schema 2.0 preview/commit, no preflight writes, four packages, media data, normalized identity, idempotency, versioned updates, local conflict, permissions, archive and four-language catalog edit.',flush=True)

@@ -6,10 +6,15 @@ if(!defined('CORE_BOOT')){http_response_code(404);exit;}
 /** Ephemeral upload, bound to authenticated owner's session and exact reviewed plan. */
 final class CatalogStage {
     private const PREFIX="<?php exit; ?>\n";
+    private static function iniBytes(string $key):int{
+        $raw=trim((string)ini_get($key));$n=(int)$raw;
+        if($n<=0)return PHP_INT_MAX;
+        return $n*match(strtolower(substr($raw,-1))){'g'=>1073741824,'m'=>1048576,'k'=>1024,default=>1};
+    }
     public static function limit():int{
-        $raw=trim((string)ini_get('memory_limit'));$n=(int)$raw;
-        $bytes=$n<0?256*1024*1024:$n*match(strtolower(substr($raw,-1))){'g'=>1073741824,'m'=>1048576,'k'=>1024,default=>1};
-        return min(32*1024*1024,max(1024*1024,(int)floor(($bytes-memory_get_usage(true))/6)));
+        $memory=min(512*1024*1024,self::iniBytes('memory_limit'));
+        $post=self::iniBytes('post_max_size');
+        return max(0,min(32*1024*1024,(int)floor(($memory-memory_get_usage(true))/6),self::iniBytes('upload_max_filesize'),$post===PHP_INT_MAX?$post:max(0,$post-16384)));
     }
     private static function path(string $id):string{
         if(!valid_uuid($id))throw new HttpError(422,'پیش نمایش ایمپورت تغییر کرده است.');

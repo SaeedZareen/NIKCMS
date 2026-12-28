@@ -691,5 +691,10 @@
   "حجم فایل JSON بیشتر از ظرفیت مجاز است.": "JSON file exceeds the allowed size.",
   "ذخیره موقت ایمپورت ممکن نیست.": "Cannot stage the import.",
   "محصول ذخیره شد.": "Product saved.",
-  "ایمپورت کاتالوگ انجام شد.": "Catalog imported."
+  "ایمپورت کاتالوگ انجام شد.": "Catalog imported.",
+  "بازیابی نسخه محصول": "Restore product revision",
+  "نسخه محصول بازیابی شد.": "Product revision restored.",
+  "فایل حجیم است. آن را در مرورگر به چند بخش کامل تقسیم کنید؛ هر بخش جداگانه بررسی و وارد می شود.": "This file is large. Split it locally into complete parts and preview/import each part.",
+  "تقسیم فایل حجیم": "Split large file",
+  "حجم یک محصول بیشتر از ظرفیت مجاز است. تنظیمات بارگذاری PHP را بررسی کنید.": "One product exceeds the upload limit. Check PHP upload settings."
 }

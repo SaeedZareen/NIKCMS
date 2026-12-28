@@ -65,7 +65,7 @@ if(class_exists(PDO::class)) {
         'POST admin/layout/unpublish'=>'layout.publish','POST admin/layout/restore'=>'layout.edit','GET admin/layout/preview'=>'layout.view',
         'GET layout/logo'=>null,
         'GET admin/media'=>'content.view','POST admin/media/upload'=>'content.edit','POST admin/media/archive'=>'content.edit','GET admin/media/options'=>'content.view','GET admin/media/view'=>'content.view','GET media'=>null,
-        'GET admin/catalog'=>'catalog.view','GET admin/catalog/schema'=>'catalog.view','GET admin/catalog/import'=>'catalog.import','POST admin/catalog/preview'=>'catalog.import','POST admin/catalog/apply'=>'catalog.import','POST admin/catalog/cancel'=>'catalog.import','GET admin/catalog/new'=>'catalog.edit','GET admin/catalog/edit'=>'catalog.view','POST admin/catalog/save'=>'catalog.edit','POST admin/catalog/archive'=>'catalog.edit',
+        'GET admin/catalog'=>'catalog.view','GET admin/catalog/schema'=>'catalog.view','GET admin/catalog/import'=>'catalog.import','POST admin/catalog/preview'=>'catalog.import','POST admin/catalog/apply'=>'catalog.import','POST admin/catalog/cancel'=>'catalog.import','GET admin/catalog/new'=>'catalog.edit','GET admin/catalog/edit'=>'catalog.view','POST admin/catalog/save'=>'catalog.edit','POST admin/catalog/restore'=>'catalog.edit','POST admin/catalog/archive'=>'catalog.edit',
     ];
     $actual=$router->manifest();ksort($actual);ksort($expected);
     expect($actual===$expected,'Route/permission manifest changed without an explicit contract update');

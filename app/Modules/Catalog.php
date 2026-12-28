@@ -21,6 +21,7 @@ final class Catalog implements Module {
         $r->add('GET','admin/catalog/new',fn()=>$this->edit(null),'catalog.edit');
         $r->add('GET','admin/catalog/edit',function(){$id=qparam('id');$from=qparam('from');$this->edit($this->store->get($id,$from!==''?Input::revisionValue($from):null));},'catalog.view');
         $r->add('POST','admin/catalog/save',fn()=>$this->save(),'catalog.edit');
+        $r->add('POST','admin/catalog/restore',function(){$id=param('id');$this->store->restore($id,Input::revision(),Input::revision('from'),$this->actor());flash('نسخه محصول بازیابی شد.');redirect('admin/catalog/edit',['id'=>$id]);},'catalog.edit');
         $r->add('POST','admin/catalog/archive',function(){$id=param('id');$this->store->archive($id,Input::revision(),Input::boolean(param('archived')),$this->actor());redirect('admin/catalog/edit',['id'=>$id]);},'catalog.edit');
     }
     private function edit(?array $product,?array $attempt=null,?string $error=null):void{
@@ -39,7 +40,7 @@ final class Catalog implements Module {
         try{
             $raw=CatalogStage::upload($_FILES['catalog']??[]);$doc=CatalogSchema::document($raw);$plan=$this->store->plan($doc);
             // Store only the reviewed upload, never write products or media at preview time.
-            $token=(!$plan['conflicts']&&(($plan['counts']['new']??0)+($plan['counts']['update']??0))>0)?CatalogStage::create($raw,$this->actor(),$plan['fingerprint']):null;
+            $token=(!$plan['conflicts']&&($plan['config_action']==='new'||(($plan['counts']['new']??0)+($plan['counts']['update']??0))>0))?CatalogStage::create($raw,$this->actor(),$plan['fingerprint']):null;
             $this->show('catalog-import',['plan'=>$plan,'token'=>$token,'limit'=>CatalogStage::limit()],'ایمپورت کاتالوگ');
         }catch(HttpError $e){http_response_code($e->status);$this->show('catalog-import',['formError'=>$e->getMessage(),'limit'=>CatalogStage::limit()],'ایمپورت کاتالوگ');}
     }

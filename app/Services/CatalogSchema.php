@@ -80,7 +80,7 @@ final class CatalogSchema {
             if(!is_string($id)||!valid_uuid($id)||isset($seen[$id])||!in_array($status,['draft','submitted','approved','returned'],true)||!is_int($version)||$version<1)self::invalid('product id/version/status');
             $seen[$id]=true;if($status!=='approved'){$skipped++;continue;}
             $v=self::values($config,self::object($p['values']??null,$id),$id,true);
-            $rows[]=['id'=>$id,'version'=>$version,'values'=>$v,'source_hash'=>self::digest([$digest,$v])];
+            $rows[]=['id'=>$id,'version'=>$version,'values'=>$v,'source_hash'=>self::digest($v)];
         }return ['config'=>$config,'config_hash'=>$digest,'rows'=>$rows,'skipped'=>$skipped,'source_revision'=>$d['revision']];
     }
     private static function option(array $config,string $list,mixed $v,string $k):string{

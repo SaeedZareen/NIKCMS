@@ -37,18 +37,27 @@ final class CatalogStore {
         return [$v['name_fa'],(string)($v['name_en']??''),(string)($v['code']??''),$v['slug'],CatalogSchema::key((string)($v['code']??'')),CatalogSchema::key($v['slug'])];
     }
     public function plan(array $document):array{
-        $db=$this->q('SELECT id,code_key,slug_key,revision,source_version,source_hash,local_edited,archived FROM cms_catalog_products')->fetchAll();
+        $known=$this->q('SELECT digest,source_revision FROM cms_catalog_configs ORDER BY source_revision DESC')->fetchAll();
+        $configAction='new';$latest=(int)($known[0]['source_revision']??-1);
+        if(in_array($document['config_hash'],array_column($known,'digest'),true))$configAction='same';
+        elseif($document['config']['config_revision']<=$latest)$configAction='conflict';
+        $db=$this->q('SELECT p.id,p.code_key,p.slug_key,p.revision,p.source_version,p.source_hash,p.local_edited,p.archived,p.config_hash,c.source_revision AS config_revision FROM cms_catalog_products p JOIN cms_catalog_configs c ON c.digest=p.config_hash')->fetchAll();
         $existing=array_column($db,null,'id');$codes=[];$slugs=[];
         foreach($db as $x){if($x['code_key']!==null)$codes[$x['code_key']]=$x['id'];$slugs[$x['slug_key']]=$x['id'];}
-        $rows=[];$conflicts=0;
+        $rows=[];$conflicts=$configAction==='conflict'?1:0;
         foreach($document['rows'] as $r){
             $id=$r['id'];$v=$r['values'];$p=$existing[$id]??null;
             $code=CatalogSchema::key((string)($v['code']??''));$slug=CatalogSchema::key($v['slug']);
             $action='new';$reason='';
             if($p){
-                if($p['source_hash']===$r['source_hash']&&(int)$p['source_version']===$r['version'])$action='same';
-                elseif($p['archived']||$p['local_edited']){$action='conflict';$reason='local';}
-                elseif($r['version']<=(int)$p['source_version']){$action='conflict';$reason='version';}
+                $same=$p['source_hash']===$r['source_hash']&&(int)$p['source_version']===$r['version'];
+                $newConfig=$document['config']['config_revision']>(int)$p['config_revision'];
+                if($same){
+                    // Option/field metadata has its own version lifecycle. A newer
+                    // config can bind a fresh revision without rewriting local edits.
+                    $action=$newConfig&&!$p['archived']&&!$p['local_edited']?'update':'same';
+                }elseif($p['archived']||$p['local_edited']){$action='conflict';$reason='local';}
+                elseif($r['version']<=(int)$p['source_version']||$document['config']['config_revision']<(int)$p['config_revision']){$action='conflict';$reason='version';}
                 else $action='update';
             }
             if(($code!==null&&isset($codes[$code])&&$codes[$code]!==$id)||isset($slugs[$slug])&&$slugs[$slug]!==$id){$action='conflict';$reason='identity';}
@@ -56,7 +65,7 @@ final class CatalogStore {
             if($action==='conflict')$conflicts++;
             $rows[]=['id'=>$id,'name'=>$v['name_fa'],'code'=>$v['code']??'','slug'=>$v['slug'],'action'=>$action,'reason'=>$reason,'expected'=>(int)($p['revision']??0),'source_version'=>$r['version'],'source_hash'=>$r['source_hash']];
         }
-        $counts=array_count_values(array_column($rows,'action'));return ['rows'=>$rows,'counts'=>$counts,'conflicts'=>$conflicts,'skipped'=>$document['skipped'],'fingerprint'=>CatalogSchema::digest([$document['config_hash'],$rows,$document['skipped']])];
+        $counts=array_count_values(array_column($rows,'action'));return ['rows'=>$rows,'counts'=>$counts,'conflicts'=>$conflicts,'config_action'=>$configAction,'config_revision'=>$document['config']['config_revision'],'skipped'=>$document['skipped'],'fingerprint'=>CatalogSchema::digest([$document['config_hash'],$configAction,$rows,$document['skipped']])];
     }
     private function write(string $id,array $v,array $config,string $actor,int $expected,?int $sourceVersion,?string $sourceHash,bool $local):void{
         $hash=$this->saveConfig($config);$data=$this->meta($v);$revision=$expected+1;
@@ -82,7 +91,7 @@ final class CatalogStore {
         return Database::tx($this->db,function()use($document,$fingerprint,$actor){
             $this->lock();$plan=$this->plan($document);
             if(!hash_equals($fingerprint,$plan['fingerprint'])||$plan['conflicts'])throw new HttpError(409,'پیش نمایش ایمپورت تغییر کرده است.');
-            $byId=array_column($document['rows'],null,'id');
+            $this->saveConfig($document['config']);$byId=array_column($document['rows'],null,'id');
             foreach($plan['rows'] as $r){
                 if($r['action']==='same')continue;
                 $p=$byId[$r['id']];$values=$this->importAssets($p['values'],$actor);
@@ -108,6 +117,17 @@ final class CatalogStore {
             // The product changed locally; later Entry imports cannot overwrite it.
             $this->write($id,$values,$config,$actor,$expected,$p&&$p['source_version']!==null?(int)$p['source_version']:null,$p['source_hash']??null,true);
             $this->audit->event($actor,'catalog.save',$id,['revision'=>$expected+1]);return $id;
+        });
+    }
+    public function restore(string $id,int $expected,int $from,string $actor):void{
+        Database::tx($this->db,function()use($id,$expected,$from,$actor){
+            $this->lock();$current=$this->get($id);
+            if((int)$current['revision']!==$expected||$from<1||$from>=$expected||$current['archived'])throw new HttpError(409,'نسخه محصول تغییر کرده است.');
+            $old=$this->get($id,$from);$this->checkIdentity($id,$old['values']);
+            // Historical data and media were already validated. Restore creates
+            // a new immutable local revision, never rewrites source history.
+            $this->write($id,$old['values'],$old['config'],$actor,$expected,$current['source_version']!==null?(int)$current['source_version']:null,$current['source_hash'],true);
+            $this->audit->event($actor,'catalog.restore_revision',$id,['from'=>$from,'revision'=>$expected+1]);
         });
     }
     public function archive(string $id,int $expected,bool $value,string $actor):void{

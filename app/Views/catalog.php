@@ -1,9 +1,9 @@
 <?php if(!defined('CORE_BOOT')){http_response_code(404);exit;}?>
 <section class="card" data-size="sm"><div class="card-content">
  <div class="section-head catalog-heading"><div><h2><?=e(t('کاتالوگ محصولات'))?></h2><p><?=e(t('اطلاعات ساختاری محصولات، مستقل از قالب سایت.'))?></p></div><div class="catalog-actions">
- <a class="btn" data-variant="outline" href="<?=e(url('admin/catalog/schema'))?>"><?=ui_icon('grid-3x3')?><?=e(t('ساختار کاتالوگ'))?></a>
- <?php if($auth->can('catalog.import')):?><a class="btn" data-variant="outline" href="<?=e(url('admin/catalog/import'))?>"><?=ui_icon('file-spreadsheet')?><?=e(t('ایمپورت کاتالوگ'))?></a><?php endif;?>
- <?php if($auth->can('catalog.edit')):?><a class="btn" data-variant="primary" href="<?=e(url('admin/catalog/new'))?>"><?=ui_icon('plus')?><?=e(t('محصول جدید'))?></a><?php endif;?>
+ <a class="btn" data-variant="outline" href="<?=e(url('admin/catalog/schema'))?>"><?=ui_icon('grid-3x3')?><span><?=e(t('ساختار کاتالوگ'))?></span></a>
+ <?php if($auth->can('catalog.import')):?><a class="btn" data-variant="outline" href="<?=e(url('admin/catalog/import'))?>"><?=ui_icon('file-spreadsheet')?><span><?=e(t('ایمپورت کاتالوگ'))?></span></a><?php endif;?>
+ <?php if($auth->can('catalog.edit')):?><a class="btn" data-variant="primary" href="<?=e(url('admin/catalog/new'))?>"><?=ui_icon('plus')?><span><?=e(t('محصول جدید'))?></span></a><?php endif;?>
  </div></div>
  <?php if(!$rows):?><div class="empty"><header><figure><?=ui_icon('grid-3x3')?></figure><p><?=e(t('هنوز محصولی ثبت نشده است.'))?></p></header></div>
  <?php else:?><div class="table-container" role="region" tabindex="0" aria-label="<?=e(t('محصولات'))?>"><table id="catalog-grid" class="table" data-nik-grid>

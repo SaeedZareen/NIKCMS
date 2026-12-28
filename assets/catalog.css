@@ -23,7 +23,19 @@
 .catalog-field-preview{margin-block:5px;max-width:180px;max-height:100px;object-fit:contain}
 .catalog-asset-summary{overflow-wrap:anywhere;color:var(--muted-foreground)}
 .catalog-field input[type=color]{height:32px;width:100%;padding:2px}
+/* Basecoat switches a vertical tab list to a side-by-side flex row;
+   this editor deliberately keeps the form below the complete tab grid. */
+.admin-app .catalog-editor-panel.tabs{flex-direction:column}
+.catalog-editor-panel>form{min-width:0;width:100%}
 .admin-app .catalog-tabs[role=tablist]{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.admin-app .catalog-tabs[role=tablist]>[role=tab]{flex-direction:column;min-height:54px}
+.admin-app .catalog-tabs[role=tablist]>[role=tab]>span{width:100%;text-align:center;overflow-wrap:anywhere}
+@media(min-width:768px) and (max-width:1199px){
+ .admin-app .catalog-tabs[role=tablist]{grid-auto-flow:row;grid-template-columns:repeat(12,minmax(0,1fr))}
+ .admin-app .catalog-tabs[role=tablist]>[role=tab]{grid-column:span 3}
+ .admin-app .catalog-tabs[role=tablist]:has(>:nth-child(7)):not(:has(>:nth-child(8)))>[role=tab]:nth-child(n+5){grid-column:span 4}
+}
+
 /* Nine module cards never leave a standalone card on a row. */
 .module-grid[data-count="9"]{grid-template-columns:repeat(3,minmax(0,1fr))}
 .module-grid[data-count="9"]>.module-col{grid-column:span 1}
@@ -37,5 +49,10 @@
  .catalog-row{grid-template-columns:minmax(0,1fr)}
  .catalog-row>.btn{justify-self:end}
  .admin-app .catalog-tabs[role=tablist]{grid-auto-flow:row;grid-template-columns:minmax(0,1fr)}
+ .admin-app .catalog-tabs[role=tablist]>[role=tab]{flex-direction:row;min-height:39px}
+ .admin-app .catalog-tabs[role=tablist]>[role=tab]>span{width:auto}
+ .catalog-editor-panel .editor-form-footer>.btn{width:100%}
  .module-grid[data-count="9"]{grid-template-columns:minmax(0,1fr)}
 }
+.catalog-split-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:8px;overflow-wrap:anywhere}
+@media(max-width:767px){.catalog-split-results{grid-template-columns:minmax(0,1fr)}}
