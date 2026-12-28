@@ -13,9 +13,11 @@
 <?php if(!$publicView):?><link rel="stylesheet" href="<?=e(asset('admin.css'))?>"><?php endif;?>
 <?php if($admin&&$user):?><link rel="stylesheet" href="<?=e(asset('vendor/ui/dataTables.dateTime.css'))?>"><link rel="stylesheet" href="<?=e(asset('tables.css'))?>"><?php endif;?>
 <link rel="stylesheet" href="<?=e(asset('layout-manager.css'))?>">
+<link rel="stylesheet" href="<?=e(asset('page-builder.css'))?>">
 <script src="<?=e(asset('vendor/ui/basecoat.min.js'))?>" defer></script>
 <script src="<?=e(asset('core.js'))?>" defer></script>
 <?php if($admin&&$user):?><?php foreach(['jquery.min.js','dataTables.min.js','dataTables.buttons.min.js','jszip.min.js','buttons.colVis.min.js','buttons.html5.min.js','buttons.print.min.js','dataTables.responsive.min.js','dataTables.dateTime.js','dataTables.searchBuilder.min.js','dataTables.colReorder.min.js'] as $js):?><script src="<?=e(asset('vendor/ui/'.$js))?>" defer></script><?php endforeach;?><script src="<?=e(asset('tables.js'))?>" defer></script><?php endif;?>
+<?php if(in_array($route,['admin/pages/new','admin/pages/edit','admin/pages/translate','admin/pages/save'],true)):?><script src="<?=e(asset('vendor/sortablejs/Sortable.min.js'))?>" defer></script><script src="<?=e(asset('page-builder.js'))?>" defer></script><?php endif;?>
 <?php if($route==='admin/layout'):?><script src="<?=e(asset('vendor/sortablejs/Sortable.min.js'))?>" defer></script><script src="<?=e(asset('layout-manager.js'))?>" defer></script><?php endif;?>
 <?php if($route==='admin/theme'):?><script src="<?=e(asset('theme.js'))?>" defer></script><?php endif;?>
 </head>

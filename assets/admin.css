@@ -165,3 +165,12 @@
 /* Explicit AA contrast for the small Mira group labels and unselected tabs. */
 .admin-app .sidebar [role=group]>h3{color:var(--muted-foreground)}
 .admin-app .tabs > [role=tablist]>[role=tab][aria-selected=false]{color:var(--muted-foreground)}
+/* Seven modules for the content administrator: balanced 4 + 3 on desktop. */
+@media(min-width:1200px){
+ .module-grid[data-count="7"] .module-col{grid-column:span 3}
+ .module-grid[data-count="7"] .module-col:nth-child(n+5){grid-column:span 4}
+}
+@media(min-width:640px) and (max-width:1199px){
+ .module-grid[data-count="7"] .module-col{grid-column:span 6}
+ .module-grid[data-count="7"] .module-col:nth-child(n+5){grid-column:span 4}
+}

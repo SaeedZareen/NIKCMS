@@ -64,6 +64,7 @@ if(class_exists(PDO::class)) {
         'GET admin/layout'=>'layout.view','POST admin/layout/save'=>'layout.edit','POST admin/layout/publish'=>'layout.publish',
         'POST admin/layout/unpublish'=>'layout.publish','POST admin/layout/restore'=>'layout.edit','GET admin/layout/preview'=>'layout.view',
         'GET layout/logo'=>null,
+        'GET admin/media'=>'content.view','POST admin/media/upload'=>'content.edit','POST admin/media/archive'=>'content.edit','GET admin/media/view'=>'content.view','GET media'=>null,
     ];
     $actual=$router->manifest();ksort($actual);ksort($expected);
     expect($actual===$expected,'Route/permission manifest changed without an explicit contract update');
@@ -71,3 +72,19 @@ if(class_exists(PDO::class)) {
 } else {
     throw new RuntimeException('PDO must be loaded for module contract test');
 }
+
+// The block contract rejects HTML/executable fields, missing media, invalid pairs and URL schemes.
+$blockId='11111111-2222-4333-8444-555555555555';
+$valid=static fn($type,$data)=>json_value([['id'=>$blockId,'type'=>$type,'data'=>$data]]);
+$mediaKind=static fn($id)=>$id===$blockId?'image':null;
+$rows=Core\Services\Blocks::validate($valid('text',['text'=>'<script>no</script>']),$mediaKind);
+expect($rows[0]['data']['text']==='<script>no</script>','Content remains text; renderer escapes');
+foreach(['javascript:alert(1)','//evil.example','https://user:pw@example.com','/\\evil.example'] as $url)expect(!Core\Services\Blocks::safeUrl($url),'Unsafe link rejected');
+expect(Core\Services\Blocks::safeUrl('/contact')&&Core\Services\Blocks::safeUrl('https://example.com/contact'),'Safe link accepted');
+fails(fn()=>Core\Services\Blocks::validate($valid('raw',['html'=>'<script>']),$mediaKind),422);
+fails(fn()=>Core\Services\Blocks::validate($valid('text',['text'=>'text','html'=>'bad']),$mediaKind),422);
+fails(fn()=>Core\Services\Blocks::validate($valid('image',['media'=>$blockId,'alt'=>'']),$mediaKind),422);
+fails(fn()=>Core\Services\Blocks::validate($valid('document',['heading'=>'doc','media'=>$blockId]),$mediaKind),422);
+fails(fn()=>Core\Services\Blocks::validate($valid('cta',['heading'=>'cta','button'=>'go','href'=>'javascript:alert(1)']),$mediaKind),422);
+fails(fn()=>Core\Services\MediaStore::inspect('<svg xmlns="http://www.w3.org/2000/svg"></svg>'),422);
+echo "PASS: typed blocks, media kinds, required fields and safe URL validation.\n";

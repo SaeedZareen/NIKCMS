@@ -9,3 +9,6 @@
 ## 0.6.0 confidence checkpoint
 
 After vendor/package generation, the existing e2e suite checks the extracted FULL and UPDATE archives. `tests/visual-contract.js` measures rendered geometry in the browser, with screenshots and JSON results. `tests/release_smoke.py` independently tests the real package using a persistent browser profile without request interception. Set `NIKCMS_SMOKE_BROWSER` to chromium, firefox, or webkit; with `NIKCMS_PREVIOUS_ZIP` pointing to the verified 0.5.1 FULL archive it runs the warm-cache UPDATE-only scenario. All tests use disposable loopback databases, never the demo host.
+
+## 0.7.0 page builder and media
+The same CI gates additionally test the additive 004 migration from an actual installed 0.6.0 package, typed page content and media MIME/authorization, reorder/duplicate/remove, public access only via a published reference, archive and draft isolation.

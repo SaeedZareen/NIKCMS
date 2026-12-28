@@ -3,7 +3,7 @@ namespace Core\Core;
 if(!defined('CORE_BOOT')){http_response_code(404);exit;}
 use PDO;
 final class Migrations {
-    public const LATEST='003';
+    public const LATEST='004';
     public static function apply(PDO $db):void{
         // DDL in MySQL is not transactional; statements are idempotent and
         // a migration is recorded only after its complete list succeeds.
@@ -23,7 +23,7 @@ final class Migrations {
         try{
             $version=self::installedVersion($db);
             if($version===self::LATEST)return;
-            if(!in_array($version,['001','002'],true))throw new HttpError(409,'نسخه دیتابیس برای این ارتقا معتبر نیست.');
+            if(!in_array($version,['001','002','003'],true))throw new HttpError(409,'نسخه دیتابیس برای این ارتقا معتبر نیست.');
             self::apply($db);
             if(self::installedVersion($db)!==self::LATEST)throw new HttpError(503,'ارتقا کامل نشد. مجددا تلاش کنید.');
         }finally{Database::query($db,'SELECT RELEASE_LOCK(?)',[$lock]);}

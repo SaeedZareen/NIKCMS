@@ -469,10 +469,18 @@ with tempfile.TemporaryDirectory() as d:
     with ZipFile(update_zip) as archive:archive.extractall(work)
     psrv.terminate();psrv.wait(timeout=10)
     psrv=subprocess.Popen([str(php),*php_args,'-d','session.save_path='+str(sess),'-S','127.0.0.1:18891','-t',str(work)],stdout=log,stderr=log);time.sleep(.5)
-    nav('admin');assert p.locator('html').get_attribute('data-core-version')==expected_version;deployed_ui()
-    assert all(v==sql(f'SELECT * FROM {dbname}.{t}') for t,v in snapshots.items()),'upgrade changed persisted records'
+    nav('admin');assert p.locator('html').get_attribute('data-core-version')==expected_version
+    p.get_by_role('heading',name='ارتقای ساختار دیتابیس').wait_for()
+    token_upgrade=p.locator('input[name=_csrf]').first.input_value()
+    assert owner_http.post('/index.php?r=upgrade',data={'_csrf':'wrong','backup':'1'}).status_code==403
+    assert owner_http.post('/index.php?r=upgrade',data={'_csrf':token_upgrade}).status_code==422
+    assert http.post('/index.php?r=upgrade',data={'_csrf':token2,'backup':'1'}).status_code==403
+    p.locator('#backup').check();p.get_by_role('button',name='اجرای ارتقا').click();p.get_by_role('heading',name='داشبورد',exact=True).wait_for();deployed_ui()
+    assert all(v==sql(f'SELECT * FROM {dbname}.{t}') for t,v in snapshots.items() if t!='cms_migrations'),'upgrade changed persisted records'
+    assert sql(f'SELECT MAX(version) FROM {dbname}.cms_migrations').strip()=='004'
+    assert sql(f'SELECT COUNT(*) FROM {dbname}.cms_media').strip()=='0'
     assert (work/'storage/config.php').read_bytes()==cfg
-    print('PASS: actual baseline -> current overlay, persisted accounts/settings/layout/revisions unchanged, no schema migration.')
+    print('PASS: actual baseline -> current overlay, persisted accounts/settings/layout/revisions unchanged, additive schema 004.')
    nav('admin/theme');p.locator('#primary_color').fill('#003087');p.locator('#accent_color').fill('#C9A227');p.locator('#public_font').select_option('noto');p.locator('#admin_font').select_option('vazirmatn')
    p.locator('#text_color').fill('#FFFFFF');p.locator('#contrast-report').filter(has_text='ناکافی').wait_for();p.get_by_role('button',name='ذخیره تنظیمات ظاهر').click();p.get_by_text('ترکیب رنگ متن و پس زمینه کنتراست کافی ندارد.',exact=True).wait_for()
    p.locator('#primary_color').fill('#003087');p.locator('#accent_color').fill('#C9A227');p.locator('#public_font').select_option('noto');p.locator('#admin_font').select_option('vazirmatn')
@@ -567,7 +575,7 @@ with tempfile.TemporaryDirectory() as d:
    def symmetry(selector,expected):
     rows=p.locator(selector).evaluate_all("""els=>{let rows={};for(const e of els){const r=e.getBoundingClientRect();if(r.width&&r.height){const y=Math.round(r.y);rows[y]=(rows[y]||0)+1}}return Object.values(rows)}""")
     assert rows==expected,(selector,rows,expected)
-   nav('admin');p.set_viewport_size({'width':1024,'height':900});symmetry('.module-grid .module-card',[2,2,2]);symmetry('.metric',[2,2])
+   nav('admin');p.set_viewport_size({'width':1024,'height':900});symmetry('.module-grid .module-card',[2,2,2,2]);symmetry('.metric',[2,2])
    p.set_viewport_size({'width':390,'height':844});symmetry('.metric',[2,2])
    nav('admin/layout');symmetry('#layout-tabs>[role=tab]',[1,1,1,1,1])
    if bc():
@@ -649,7 +657,7 @@ with tempfile.TemporaryDirectory() as d:
    assert axef.is_file(),'Install the pinned axe-core development dependency before running acceptance'
    if axef.exists():
     for lc in ['fa','en','ar','ru']:
-     for route in ['admin','admin/theme','admin/languages','admin/settings','admin/pages','admin/pages/new','admin/pages/edit&id='+entry_id,'admin/layout','admin/users','admin/profile','admin/system','admin/audit','admin/layout/preview','admin/layout/preview&mode=mobile','page&slug=core-test']:
+     for route in ['admin','admin/theme','admin/languages','admin/settings','admin/pages','admin/media','admin/pages/new','admin/pages/edit&id='+entry_id,'admin/layout','admin/users','admin/profile','admin/system','admin/audit','admin/layout/preview','admin/layout/preview&mode=mobile','page&slug=core-test']:
       for w in [390,1440]:
        p.set_viewport_size({'width':w,'height':900})
        nav(route+'&ui='+lc+'&lang='+lc);p.evaluate('document.fonts.ready')
@@ -740,6 +748,83 @@ with tempfile.TemporaryDirectory() as d:
     printed.close()
     print('PASS: real print output escapes cell and title HTML.')
 
+
+   # Page builder and media: real browser interactions plus independent public HTTP.
+   import uuid
+   from PIL import Image
+   p.set_viewport_size({'width':1440,'height':1000})
+   nav('admin/media&ui=fa&lang=fa')
+   media_png=Path(d)/'content-image.png';Image.new('RGB',(480,250),'#003087').save(media_png)
+   p.locator('#media-label').fill('تصویر آزمون')
+   p.locator('#media-file').set_input_files(str(media_png));p.get_by_role('button',name='ثبت رسانه').click()
+   p.get_by_text('رسانه ثبت شد.',exact=True).wait_for();p.locator('#media-grid_wrapper').wait_for()
+   media_id=sql(f"SELECT id FROM {dbname}.cms_media WHERE label='تصویر آزمون'").strip()
+   assert media_id
+   nav('admin/pages/new&ui=fa&lang=fa')
+   p.locator('#title').fill('صفحه بلوکی آزمون');p.locator('#slug').fill('builder-qa');p.locator('#body').fill('مقدمه')
+   def make_block(kind,fields):
+    p.locator('#block-type').select_option(kind);p.locator('#add-block').click();block=p.locator('.builder-card').last
+    for key,value in fields.items():
+     inp=block.locator(f'[data-block-field={key}]')
+     if key=='media':inp.select_option(value)
+     else:inp.fill(value)
+    return block
+   make_block('hero',{'heading':'بخش شاخص آزمون','text':'محتوا','media':media_id,'alt':'تصویر آزمون','button':'تماس','href':'/contact'})
+   make_block('text',{'heading':'عنوان دوم','text':'<script>alert(1)</script>'})
+   make_block('cards',{'heading':'ویژگی ها','title1':'یک','text1':'متن اول','title2':'دو','text2':'متن دوم','title3':'سه','text3':'متن سوم'})
+   make_block('faq',{'heading':'پرسش ها','question1':'سوال اول','answer1':'پاسخ اول'})
+   p.locator('.builder-card').nth(1).get_by_role('button',name='انتقال به بالا').click()
+   assert json.loads(p.locator('#blocks-json').input_value())[0]['type']=='text'
+   p.locator('.builder-card').first.get_by_role('button',name='تکثیر بلوک').click()
+   assert p.locator('.builder-card').count()==5
+   p.once('dialog',lambda dialog:dialog.accept());p.locator('.builder-card').nth(1).get_by_role('button',name='حذف بلوک').click()
+   assert p.locator('.builder-card').count()==4
+   for width in [320,390,768,1440,1920]:
+    p.set_viewport_size({'width':width,'height':900})
+    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+    verify_geometry('builder-populated','fa',width)
+   p.set_viewport_size({'width':1440,'height':1000})
+   p.screenshot(path=str(artifacts/'builder-populated.png'),full_page=True)
+   p.get_by_role('button',name='ذخیره پیش نویس',exact=True).click();p.get_by_text('پیش نویس ذخیره شد.',exact=True).wait_for()
+   bid=p.locator('form[data-draft-form] input[name=id]').input_value()
+   assert json.loads(p.locator('#blocks-json').input_value())[0]['type']=='text'
+   with httpx.Client(base_url=url,trust_env=False,follow_redirects=False) as anon:
+    media_path='/index.php?r=media&slug=builder-qa&id='+media_id
+    assert anon.get(media_path).status_code==404
+    assert anon.get('/index.php?r=admin/media/view&id='+media_id).status_code in (302,303)
+    p.get_by_role('button',name='انتشار نسخه ذخیره شده').click();p.get_by_text('صفحه منتشر شد.',exact=True).wait_for()
+    public=anon.get('/index.php?r=page&slug=builder-qa');assert public.status_code==200
+    assert '&lt;script&gt;alert(1)&lt;/script&gt;' in public.text
+    im=anon.get(media_path);assert im.status_code==200 and im.headers['content-type']=='image/png' and im.content==media_png.read_bytes()
+    assert anon.get('/index.php?r=media&slug=core-test&id='+media_id).status_code==404
+    nav('admin/media&ui=fa&lang=fa')
+    p.get_by_role('button',name='بایگانی',exact=True).click();p.get_by_text('وضعیت رسانه تغییر کرد.',exact=True).wait_for()
+    assert anon.get(media_path).status_code==200
+    nav('admin/pages/edit&id='+bid+'&ui=fa&lang=fa')
+    assert p.locator('.builder-card').count()==4
+    p.locator('.builder-card').first.locator('[data-block-field=text]').fill('پیش نویس جدید')
+    p.get_by_role('button',name='ذخیره پیش نویس',exact=True).click();p.get_by_text('پیش نویس ذخیره شد.',exact=True).wait_for()
+    assert 'پیش نویس جدید' not in anon.get('/index.php?r=page&slug=builder-qa').text
+    nav('admin/pages/preview&id='+bid+'&lang=fa');assert p.locator('.published-blocks').get_by_text('پیش نویس جدید').count()==1
+    p.locator('.block-faq summary').first.click();assert p.locator('.block-faq details').first.get_attribute('open') is not None
+    p.screenshot(path=str(artifacts/'builder-preview.png'),full_page=True)
+    nav('admin/pages/edit&id='+bid+'&ui=fa&lang=fa')
+    p.get_by_role('button',name='لغو انتشار').click();p.get_by_text('انتشار صفحه لغو شد.',exact=True).wait_for()
+    assert anon.get(media_path).status_code==404
+   # Direct malformed payload and upload checks must fail without modifying media or page records.
+   nav('admin/pages/edit&id='+bid+'&ui=fa&lang=fa');token_block=p.locator('input[name=_csrf]').first.input_value()
+   owner_req=httpx.Client(base_url=url,trust_env=False,follow_redirects=False)
+   for cookie in ctx.cookies():owner_req.cookies.set(cookie['name'],cookie['value'])
+   old_rev=sql(f"SELECT current_revision FROM {dbname}.cms_entries WHERE id='{bid}'").strip()
+   bad_block=json.dumps([{'id':str(uuid.uuid4()),'type':'raw','data':{'html':'<script>alert(1)</script>'}}])
+   bad=owner_req.post('/index.php?r=admin/pages/save',data={'_csrf':token_block,'id':bid,'revision':old_rev,'title':'bad','slug':'builder-qa','body':'','blocks':bad_block})
+   assert bad.status_code==422;assert sql(f"SELECT current_revision FROM {dbname}.cms_entries WHERE id='{bid}'").strip()==old_rev
+   assert owner_req.post('/index.php?r=admin/media/upload',data={'_csrf':'bad','label':'bad'},files={'upload':('x.svg',b'<svg/>','image/svg+xml')}).status_code==403
+   before=sql(f'SELECT COUNT(*) FROM {dbname}.cms_media').strip()
+   owner_req.post('/index.php?r=admin/media/upload',data={'_csrf':token_block,'label':'bad'},files={'upload':('x.svg',b'<svg xmlns="http://www.w3.org/2000/svg"></svg>','image/svg+xml')})
+   assert sql(f'SELECT COUNT(*) FROM {dbname}.cms_media').strip()==before
+   owner_req.close()
+   print('PASS: typed blocks, reorder/duplicate/remove, stored preview, publication isolation, media archive/reference gate, MIME, CSRF, XSS and malformed payloads.',flush=True)
 
    # Include the populated multi-page fixture in the final persisted report
    # and ensure an aggregated geometry failure at this later step is fatal.

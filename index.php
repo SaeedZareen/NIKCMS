@@ -8,7 +8,7 @@ define('CORE_VERSION', trim((string) file_get_contents(CORE_ROOT . '/VERSION')))
 // Do not silently use older static files after a partial cPanel extraction.
 $releaseFile=CORE_ROOT.'/app/asset-release.php';
 $release=is_file($releaseFile)?require $releaseFile:null;
-$requiredAssets=['vendor/ui/basecoat-mira.css','vendor/ui/basecoat.min.js','core.css','admin.css','tables.css','core.js','tables.js','layout-manager.css'];
+$requiredAssets=['vendor/ui/basecoat-mira.css','vendor/ui/basecoat.min.js','core.css','admin.css','tables.css','core.js','tables.js','layout-manager.css','page-builder.css','page-builder.js'];
 $valid=is_string($release)&&preg_match('/^[0-9]+\.[0-9]+\.[0-9]+-[a-f0-9]{16}$/D',$release)&&str_starts_with($release,CORE_VERSION.'-');
 if($valid)foreach($requiredAssets as $f)if(!is_file(CORE_ROOT.'/assets/releases/'.$release.'/'.$f)){$valid=false;break;}
 if(!$valid){

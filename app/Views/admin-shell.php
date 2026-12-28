@@ -2,8 +2,8 @@
 if (!defined('CORE_BOOT')) { http_response_code(404); exit; }
 use Core\Core\Locale;
 use Core\Core\Registry;
-$navIcons=['admin'=>'layout-dashboard','admin/pages'=>'file-text','admin/layout'=>'panels-top-left','admin/theme'=>'palette','admin/languages'=>'languages','admin/settings'=>'settings','admin/users'=>'users','admin/audit'=>'list-checks','admin/system'=>'server','admin/profile'=>'circle-user'];
-$groups=['مدیریت سامانه'=>['admin','admin/pages','admin/layout'],'تنظیمات سایت'=>['admin/theme','admin/languages','admin/settings'],'کاربران و نقش ها'=>['admin/users','admin/audit','admin/system','admin/profile']];
+$navIcons=['admin'=>'layout-dashboard','admin/pages'=>'file-text','admin/media'=>'images','admin/layout'=>'panels-top-left','admin/theme'=>'palette','admin/languages'=>'languages','admin/settings'=>'settings','admin/users'=>'users','admin/audit'=>'list-checks','admin/system'=>'server','admin/profile'=>'circle-user'];
+$groups=['مدیریت سامانه'=>['admin','admin/pages','admin/media','admin/layout'],'تنظیمات سایت'=>['admin/theme','admin/languages','admin/settings'],'کاربران و نقش ها'=>['admin/users','admin/audit','admin/system','admin/profile']];
 ?>
 <div class="admin-shell">
   <aside class="sidebar" id="adminMenu" data-side="<?=$direction==='rtl'?'right':'left'?>" data-initial-open="true" aria-hidden="false">
