@@ -616,11 +616,20 @@ with tempfile.TemporaryDirectory() as d:
    nav('admin/layout/preview&lang=fa');open_desktop_menu()
    eventually("getComputedStyle(document.querySelector('.site-frame')).backgroundColor==='rgb(11, 18, 32)'")
    eventually("getComputedStyle(document.querySelector('.site-desktop-nav>ul>li>button, .site-navbar .nav-link')).color==='rgb(241, 245, 249)'")
+   panel=p.locator('.site-desktop-nav [data-popover][aria-hidden=false]').first
+   panel.locator('a').first.focus()
+   # Assert actual dark-theme Basecoat surface tokens, an opaque menu,
+   # and the focused item's foreground/background rather than CSS declarations.
+   eventually("getComputedStyle(document.querySelector('.layout-preview-body .card')).backgroundColor==='rgb(16, 24, 38)'")
+   assert panel.evaluate("(e)=>getComputedStyle(e).opacity==='1' && getComputedStyle(e).backgroundColor==='rgb(16, 24, 38)'")
+   assert panel.locator('a').first.evaluate("(e)=>getComputedStyle(e).color==='rgb(241, 245, 249)' && getComputedStyle(e).backgroundColor==='rgb(11, 18, 32)'")
    p.screenshot(path=str(artifacts / 'corecms-v031-dark-preview.png'),full_page=True)
    axef=root/'node_modules/axe-core/axe.min.js'
    if axef.exists():
     p.evaluate(axef.read_text());a=p.evaluate("""async()=>await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})""")
-    assert not a['violations'],[(v['id'],[n['target'] for n in v['nodes']][:5]) for v in a['violations']]
+    if a['violations']:
+     (artifacts/'dark-preview-axe.json').write_text(json.dumps(a['violations'],ensure_ascii=False,indent=2))
+    assert not a['violations'],[(v['id'],[(n['target'],n.get('failureSummary')) for n in v['nodes']][:5]) for v in a['violations']]
    nav('admin/theme&lang=fa')
    for k,v in oldcolors.items():p.locator('#'+k).fill(v)
    p.get_by_role('button',name='ذخیره تنظیمات ظاهر').click();p.get_by_text('تنظیمات ظاهر ذخیره شد.',exact=True).wait_for()
