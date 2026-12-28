@@ -664,8 +664,9 @@ with tempfile.TemporaryDirectory() as d:
        if route.startswith('admin') and '/preview' not in route:
         # Visual contract, measured at the rendered component, not inferred from CSS.
         assert p.evaluate("parseFloat(getComputedStyle(document.body).fontSize)<=13 && getComputedStyle(document.body).fontWeight==='400'"),(route,lc,w,'density')
-        bad_controls=p.evaluate("()=>[...document.querySelectorAll('main .btn, main .label, main .input, main select.select')].filter(e=>e.getBoundingClientRect().width>1&&e.getBoundingClientRect().height>1&&getComputedStyle(e).visibility==='visible'&&(parseFloat(getComputedStyle(e).fontSize)>13.1 || parseFloat(getComputedStyle(e).fontWeight)>500)).map(e=>[e.className,getComputedStyle(e).fontSize,getComputedStyle(e).fontWeight])")
+        bad_controls=p.evaluate("()=>[...document.querySelectorAll('main .btn, main .label, main .input, main select.select')].filter(e=>e.getBoundingClientRect().width>1&&e.getBoundingClientRect().height>1&&getComputedStyle(e).visibility==='visible'&&(parseFloat(getComputedStyle(e).fontSize)>13.1 || parseFloat(getComputedStyle(e).fontWeight)>500)).map(e=>[e.className,e.getAttribute('data-size'),e.textContent.trim().slice(0,100),getComputedStyle(e).fontSize,getComputedStyle(e).fontWeight,getComputedStyle(e).transitionProperty])")
         assert not bad_controls,(route,lc,w,bad_controls)
+        assert p.evaluate("()=>[...document.querySelectorAll('main .btn')].every(e=>!getComputedStyle(e).transitionProperty.split(',').map(s=>s.trim()).some(s=>['all','font-size','font-weight','width','height'].includes(s)))"),(route,lc,w,'control typography/layout must not animate')
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),(route,lc,w,'route overflow')
        verify_geometry(route,lc,w)
        p.screenshot(path=str(artifacts/('review-'+lc+'-'+re.sub('[^a-z0-9]+','-',route)+'-'+str(w)+'.png')),full_page=False)

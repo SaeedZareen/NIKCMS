@@ -1,6 +1,12 @@
 /* Layout of the NIKCMS shell on the actual Basecoat Mira component kit. */
 .admin-app{--sidebar-width:13.5rem;--sidebar-mobile-width:min(17rem,90vw);font-size:13px}
 .admin-app .btn,.admin-app .input,.admin-app select.select,.admin-app .textarea,.admin-app .label{font-weight:400}
+/* DataTables adapts dynamically created controls to the native Basecoat
+   component classes. Animate colors and focus feedback only, never layout
+   or typography while those classes are assigned or a table redraws. */
+.admin-app .btn{transition-property:color,background-color,border-color,box-shadow,opacity}
+.admin-app .btn:not([data-size=xs]){font-size:12px}
+
 .admin-app .label{display:block;font-size:12px;margin-bottom:4px;color:var(--foreground)}
 .admin-app .input:not([type=checkbox]),.admin-app select.select,.admin-app .textarea{width:100%;font-size:12px}
 .admin-app .textarea{min-height:80px;resize:vertical}
