@@ -1,0 +1,41 @@
+/* Native Basecoat components, only layout and responsive symmetry here. */
+.catalog-heading{align-items:center}
+.catalog-actions{display:flex;gap:6px;align-items:stretch;flex-wrap:wrap}
+.catalog-actions .btn{height:100%}
+.catalog-upload{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;align-items:center}
+.catalog-upload>button{align-self:center}
+.catalog-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.catalog-metrics>.card>.card-content{display:grid;gap:4px;text-align:center;justify-items:center}
+.catalog-metrics strong{font-size:16px;font-weight:500}
+.catalog-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.catalog-field{min-width:0}
+.catalog-field.full{grid-column:1/-1}
+.catalog-rows{display:grid;gap:8px}
+.catalog-row{display:grid;grid-template-columns:minmax(0,1fr) 32px;align-items:center;gap:6px;padding:8px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card)}
+.catalog-row-fields{min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:start}
+.catalog-row-fields[data-count="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.catalog-row-fields[data-count="1"]{grid-template-columns:minmax(0,1fr)}
+.catalog-row-fields .label{margin-bottom:4px}
+.catalog-row-fields>div{min-width:0}
+.catalog-row-fields [data-field-wide]{grid-column:1/-1}
+.catalog-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.catalog-choices>label{display:flex;gap:5px;align-items:center;padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius);min-width:0;overflow-wrap:anywhere}
+.catalog-field-preview{margin-block:5px;max-width:180px;max-height:100px;object-fit:contain}
+.catalog-asset-summary{overflow-wrap:anywhere;color:var(--muted-foreground)}
+.catalog-field input[type=color]{height:32px;width:100%;padding:2px}
+.admin-app .catalog-tabs[role=tablist]{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+/* Nine module cards never leave a standalone card on a row. */
+.module-grid[data-count="9"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.module-grid[data-count="9"]>.module-col{grid-column:span 1}
+@media(max-width:767px){
+ .catalog-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .catalog-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+ .catalog-actions:has(>:nth-child(3)):not(:has(>:nth-child(4))){grid-template-columns:1fr}
+ .catalog-actions .btn{width:100%}
+ .catalog-upload,.catalog-fields,.catalog-row-fields,.catalog-row-fields[data-count="2"],.catalog-row-fields[data-count="1"],.catalog-choices{grid-template-columns:minmax(0,1fr)}
+ .catalog-field{grid-column:1/-1}
+ .catalog-row{grid-template-columns:minmax(0,1fr)}
+ .catalog-row>.btn{justify-self:end}
+ .admin-app .catalog-tabs[role=tablist]{grid-auto-flow:row;grid-template-columns:minmax(0,1fr)}
+ .module-grid[data-count="9"]{grid-template-columns:minmax(0,1fr)}
+}

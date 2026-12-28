@@ -149,9 +149,9 @@ jobs:
         if: matrix.browser == 'chromium'
         run: |
           mkdir -p "$RUNNER_TEMP/nikcms-prior"
-          git archive 3bc0ff874280f9412d35dbfe6e2cd2210c9e5e5b | tar -x -C "$RUNNER_TEMP/nikcms-prior"
+          git archive 5846309d7f2df6aed70ae928aa98f8a1af490937 | tar -x -C "$RUNNER_TEMP/nikcms-prior"
           (cd "$RUNNER_TEMP/nikcms-prior" && npm ci --ignore-scripts && python scripts/vendor.py && python scripts/package.py)
-          echo "NIKCMS_PREVIOUS_ZIP=$RUNNER_TEMP/nikcms-prior/dist/NIKCMS-v0.6.0-cPanel.zip" >> "$GITHUB_ENV"
+          echo "NIKCMS_PREVIOUS_ZIP=$RUNNER_TEMP/nikcms-prior/dist/NIKCMS-v0.7.0-cPanel.zip" >> "$GITHUB_ENV"
       - run: python -u tests/release_smoke.py
       - uses: actions/upload-artifact@v4
         if: always()

@@ -112,7 +112,7 @@
   }
   // Each page-builder field row fills the available width; even when a
   // block has an odd number of fields it must not leave a half-width orphan.
-  for(const grid of document.querySelectorAll('.builder-fields')){
+  for(const grid of document.querySelectorAll('.builder-fields,.catalog-fields')){
     if(!visible(grid))continue;
     const rect=grid.getBoundingClientRect(), style=getComputedStyle(grid);
     const left=rect.left+parseFloat(style.paddingLeft||0),right=rect.right-parseFloat(style.paddingRight||0),rows={};

@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory() as tmp:
     base=Path(tmp);work=base/'app';work.mkdir()
     with ZipFile(PRIOR or FULL) as z:z.extractall(work)
     prior_version=(work/'VERSION').read_text().strip()
-    if PRIOR:assert prior_version=='0.6.0',prior_version
+    if PRIOR:assert prior_version=='0.7.0',prior_version
     else:assert prior_version==VERSION
     token='fixture-'+secrets.token_urlsafe(24)
     (work/'storage/setup-key.php').write_text("<?php if(!defined('CORE_BOOT')){http_response_code(404);exit;} return '"+token+"';")
@@ -129,7 +129,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert all('/assets/releases/'+VERSION+'-' in a for a in new_assets)
                 assert config==(work/'storage/config.php').read_bytes()
                 assert all(snapshot[t]==sql(f'SELECT * FROM {DB}.{t}') for t in snapshot if t!='cms_migrations')
-                assert sql(f'SELECT MAX(version) FROM {DB}.cms_migrations').strip()=='004'
+                assert sql(f'SELECT MAX(version) FROM {DB}.cms_migrations').strip()=='005'
                 assert sql(f'SELECT COUNT(*) FROM {DB}.cms_media').strip()=='0'
                 print('PASS: warm cached prior real package, UPDATE only, new physical paths and unchanged DB/config; cache hits:',cache_hits,flush=True)
             assert page.locator('#accounts-grid tbody').get_by_text('qa-smoke',exact=True).count()==1

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 — Structured product catalog
+- Source-aligned NIKSA Entry 4.1 schema 2.0 adapter; approved-only atomic import with staging, preflight, version and identity conflicts, idempotency, and media validation.
+- Versioned catalog configs and product revisions, Basecoat tabbed editor, archives, real option/field lists and role permissions.
+- Independent container/fill amount pairs with equivalent-unit duplicate rejection; typed gallery, shades, technical fields, FAQ, documents and related product IDs.
+- Additive migration 005; preserve 004 and earlier data.
+
+
 ## 0.6.0 — Confidence checkpoint
 - Center all table headers and values independently of sort affordances; preserve direction for technical values. Standardized centered Basecoat controls, cards, fact grids, field alignment and responsive tabs.
 - Direct row action button groups avoid clipped menus in responsive table scroll containers.

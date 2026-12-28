@@ -35,6 +35,16 @@ final class MediaStore {
         });
         return $id;
     }
+    /** Entry final export permits 3 MB. Caller must hold the catalog transaction. */
+    public function importBytes(string $label,string $bytes,string $expectedMime,string $actor):string{
+        if(!$this->db->inTransaction()||strlen($bytes)<1||strlen($bytes)>CatalogSchema::MAX_ASSET)throw new HttpError(422,'اطلاعات کاتالوگ نامعتبر است.');
+        [$mime,$w,$h]=self::inspect($bytes);if($mime!==$expectedMime)throw new HttpError(422,'اطلاعات کاتالوگ نامعتبر است.');
+        $hash=hash('sha256',$bytes);$id=Database::query($this->db,'SELECT id FROM cms_media WHERE sha256=? AND mime=? AND archived=0 ORDER BY id LIMIT 1',[$hash,$mime])->fetchColumn();
+        if(is_string($id))return $id;
+        $id=uuid();$label=mb_substr($label,0,160);
+        Database::query($this->db,'INSERT INTO cms_media(id,label,mime,size_bytes,width_px,height_px,sha256,bytes,author_id) VALUES(?,?,?,?,?,?,?,?,?)',[$id,$label,$mime,strlen($bytes),$w,$h,$hash,$bytes,$actor]);
+        $this->audit->event($actor,'media.upload',$id,['mime'=>$mime,'size'=>strlen($bytes),'source'=>'catalog']);return $id;
+    }
     public static function inspect(string $bytes):array{
         $mime=(new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
         if(!isset(self::MIME[$mime]))throw new HttpError(422,'فقط تصویر JPG، PNG، WebP یا PDF مجاز است.');
