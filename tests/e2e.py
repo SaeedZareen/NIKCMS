@@ -138,7 +138,7 @@ with tempfile.TemporaryDirectory() as d:
     assert not bad_assets,bad_assets
    if not baseline:deployed_ui()
 
-   def bc():return p.locator('html').get_attribute('data-core-version')==expected_version
+   def bc():return p.locator('body[data-basecoat-icons]').count()==1
    def tab_panel(id):
     return p.locator('#'+id+'.tab-panel:not([hidden]), #'+id+'.show.active, #'+id+'.tab-pane.active')
    def desktop_menu():
