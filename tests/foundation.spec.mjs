@@ -31,6 +31,12 @@ test('real installer, access, CSRF, persistence, eight themes and responsive bro
   await page.locator('#password').fill(pw);
   await page.getByRole('button',{name:'ورود',exact:true}).click();
   await expect(page.getByRole('heading',{name:'داشبورد',exact:true})).toBeVisible();
+  for(const width of [390,768,1440,1920]){
+    await page.setViewportSize({width,height:900});
+    await page.waitForTimeout(350);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1), 'dashboard '+width).toBeTruthy();
+    expect(await page.evaluate(()=>[...document.querySelectorAll('.status-card h2')].every(e=>{const r=document.createRange();r.selectNodeContents(e);return r.getClientRects().length===1&&getComputedStyle(e).textAlign==='center'})),'dashboard titles '+width).toBeTruthy();
+  }
   await page.screenshot({path:testInfo.outputPath('dashboard-wide.png'),fullPage:true});
   expect((await page.request.post(href('/admin/appearance'),{form:{theme:'vega'}})).status()).toBe(403);
   await get('/admin/appearance');await expect(page.locator('html')).toHaveAttribute('data-ui-theme','mira');

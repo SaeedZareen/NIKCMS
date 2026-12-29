@@ -76,3 +76,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 @media(max-width:767px){.status-grid{grid-template-columns:1fr}.topbar-location>.muted,.topbar-location>span[aria-hidden],.account-name{display:none}.topbar{padding:10px 16px}.workspace{padding:16px}.task{grid-template-columns:34px minmax(0,1fr)}.task>:last-child{grid-column:2;justify-self:start}.page-heading{align-items:flex-start}.page-heading>.badge{margin-block-start:8px}.btn{min-height:42px}.form-grid,.preview-controls{grid-template-columns:1fr}.preview-actions{grid-template-columns:1fr}.auth-page{padding:16px}.actions{display:grid;grid-template-columns:1fr}.actions form .btn,.actions>a{width:100%}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 .brand{flex-direction:row!important}.sidebar nav>footer{flex-direction:row!important}
+/* A centered card's header must not collapse to min-content width. */
+.status-card>header,.status-card>section{width:100%}
+.status-card>header>h2{white-space:nowrap;text-align:center}
