@@ -17,7 +17,12 @@ require dirname(__DIR__).'/vendor/autoload.php';
 
 try {
     $request=Request::createFromGlobals();
-    $response=(new Kernel(dirname(__DIR__),$base))->handle($request);
+    $path=parse_url($request->getRequestUri(),PHP_URL_PATH);
+    if (!in_array($path, [$base.'/', $base.'/index.php'], true)) {
+        $response=new Response('صفحه مورد نظر یافت نشد.',404,['Content-Type'=>'text/plain; charset=UTF-8']);
+    } else {
+        $response=(new Kernel(dirname(__DIR__),$base))->handle($request);
+    }
 } catch (\Symfony\Component\HttpFoundation\Exception\BadRequestException) {
     $response=new Response('درخواست نامعتبر است.',400,['Content-Type'=>'text/plain; charset=UTF-8']);
 } catch (\Throwable $e) {
