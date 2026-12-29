@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["schema_version","revision","config_revision","groups","fields","lists","products"],
+  "properties": {
+    "schema_version": {"const":"2.0"},
+    "revision": {"type":"integer","minimum":0},
+    "config_revision": {"type":"integer","minimum":0},
+    "groups": {"type":"array","items":{"type":"object","required":["id","label"],"properties":{"id":{"type":"string"},"label":{"type":"string"}}}},
+    "fields": {"type":"array","items":{"type":"object","required":["key","type","label"],"properties":{"key":{"type":"string"},"type":{"type":"string"},"label":{"type":"string"}}}},
+    "lists": {"type":"object","additionalProperties":{"type":"array","items":{"type":"object","required":["id","label","active"],"properties":{"id":{"type":"string"},"label":{"type":"string"},"active":{"type":"boolean"}}}}},
+    "products": {"type":"array","maxItems":1000,"items":{
+      "type":"object","required":["id","version","status","values","created_at","updated_at"],
+      "properties":{
+        "id":{"type":"string","format":"uuid"},"version":{"type":"integer","minimum":1},
+        "status":{"enum":["approved","draft","submitted","returned"]},
+        "created_at":{"type":"string","format":"date-time"},"updated_at":{"type":"string","format":"date-time"},
+        "values":{"type":"object","properties":{
+          "packaging":{"type":["array","null"],"maxItems":100,"items":{
+            "type":"object","required":["id","container_id","quantity","unit"],
+            "properties":{"id":{"type":"string","format":"uuid"},"container_id":{"type":["string","null"]},"quantity":{"type":["number","null"],"exclusiveMinimum":0,"maximum":1000000},"unit":{"enum":["l","ml","kg","g",null]}}
+          }}
+        }}
+      }
+    }}
+  }
+}

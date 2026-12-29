@@ -1,0 +1,54 @@
+import DataTable from 'datatables.net-dt';
+import 'datatables.net-buttons-dt';
+import 'datatables.net-colreorder-dt';
+import 'datatables.net-responsive-dt';
+import 'datatables.net-searchbuilder-dt';
+import JSZip from 'jszip';
+DataTable.Buttons.jszip(JSZip);
+const enhance=()=>{
+  const table=document.getElementById('catalog-table');
+  if (!table || DataTable.isDataTable(table)) return;
+  const exportOptions={columns:':visible:not(.no-export)'};
+  const dt=new DataTable(table,{
+    autoWidth:false,responsive:true,colReorder:true,order:[],pageLength:10,
+    lengthMenu:[10,25,50,100],
+    layout:{
+      top2Start:{buttons:[
+        {extend:'copyHtml5',text:'کپی',exportOptions},
+        {extend:'csvHtml5',text:'CSV',exportOptions},
+        {extend:'excelHtml5',text:'Excel',exportOptions},
+        {extend:'print',text:'چاپ',exportOptions},
+        {extend:'colvis',text:'ستون ها',columns:':not(.no-export)'}
+      ]},
+      topStart:'pageLength',topEnd:'search',
+      top3Start:{searchBuilder:{columns:[0,1,2,3]}},
+      bottomStart:'info',bottomEnd:'paging'
+    },
+    columnDefs:[{targets:-1,orderable:false,searchable:false,responsivePriority:1}],
+    language:{
+      search:'جستجو:',lengthMenu:'نمایش _MENU_ ردیف',info:'نمایش _START_ تا _END_ از _TOTAL_ ردیف',
+      infoEmpty:'بدون محصول',infoFiltered:'(از _MAX_ ردیف)',zeroRecords:'محصولی یافت نشد',emptyTable:'جدول خالی است',
+      paginate:{first:'اول',last:'آخر',previous:'قبلی',next:'بعدی'},
+      buttons:{colvis:'ستون ها',colvisRestore:'بازیابی ستون ها',copyTitle:'کپی جدول',copySuccess:{1:'یک ردیف کپی شد',_:'%d ردیف کپی شد'}},
+      searchBuilder:{title:{0:'فیلتر پیشرفته',_:'فیلتر پیشرفته (%d)'},add:'افزودن شرط',clearAll:'پاک کردن',condition:'شرط',data:'ستون',logicAnd:'و',logicOr:'یا',value:'مقدار',deleteTitle:'حذف شرط',leftTitle:'کاهش سطح',rightTitle:'افزایش سطح',search:'جستجو',valueJoiner:'و',
+        conditions:{
+          string:{contains:'شامل',empty:'خالی',endsWith:'پایان با',equals:'برابر',not:'نابرابر',notContains:'شامل نیست',notEmpty:'غیرخالی',notEndsWith:'پایان نمی یابد',notStartsWith:'شروع نمی شود',startsWith:'شروع با'},
+          number:{between:'بین',empty:'خالی',equals:'برابر',gt:'بزرگتر',gte:'بزرگتر یا مساوی',lt:'کوچکتر',lte:'کوچکتر یا مساوی',not:'نابرابر',notBetween:'خارج بازه',notEmpty:'غیرخالی'}
+        }}
+    }
+  });
+  const wrap=table.closest('.dt-container');
+  function styleControls(){
+    if(!wrap)return;
+    for(const button of wrap.querySelectorAll('button')){
+      button.classList.add('btn');button.dataset.variant='outline';
+    }
+    for(const input of wrap.querySelectorAll('input:not([type=checkbox])'))input.classList.add('input');
+    for(const select of wrap.querySelectorAll('select'))select.classList.add('select');
+  }
+  styleControls();
+  new MutationObserver(styleControls).observe(wrap,{childList:true,subtree:true});
+  table.dataset.tableReady='true';
+  window.NikCatalogTable=dt;
+};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',enhance,{once:true});else enhance();

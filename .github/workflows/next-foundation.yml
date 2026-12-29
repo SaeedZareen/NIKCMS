@@ -1,7 +1,7 @@
-name: Next foundation — independently tested
+name: Next catalog translation — independent acceptance
 on:
   push:
-    branches: [next/connector-foundation]
+    branches: [next/catalog-translation]
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,7 +34,7 @@ jobs:
       - name: PHP syntax, unit and schema contract
         run: |
           find src public tests -name '*.php' -print0 | xargs -0 -n1 php -l
-          vendor/bin/phpunit --bootstrap vendor/autoload.php tests/FoundationTest.php
+          vendor/bin/phpunit --bootstrap vendor/autoload.php tests
           vendor/bin/phpstan analyse --level=2 src --no-progress
       - uses: actions/upload-artifact@v4
         if: always()

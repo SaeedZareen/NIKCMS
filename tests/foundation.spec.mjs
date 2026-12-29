@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs/promises';
+import {testCatalog} from './catalog-flow.mjs';
 const styles=['vega','nova','maia','lyra','mira','luma','sera','rhea'];
 const owner='qa-owner',pw='Fixture-owner-2026!',token='fixture-key-1038-9dA3-very-long-token-99';
 const href=r=>'/index.php?r='+encodeURIComponent(r);
@@ -69,5 +70,10 @@ test('real installer, access, CSRF, persistence, eight themes and responsive bro
   await expect(page.locator('#admin-menu')).toHaveAttribute('aria-hidden','true');
   await page.getByRole('button',{name:'خروج',exact:true}).click();await expect(page.getByRole('heading',{name:'ورود به نیکسا پینت تست'})).toBeVisible();
   await get('/admin/appearance');await expect(page.getByRole('heading',{name:'ورود به نیکسا پینت تست'})).toBeVisible();
+  await page.locator('#username').fill(owner);
+  await page.locator('#password').fill(pw);
+  await page.getByRole('button',{name:'ورود',exact:true}).click();
+  await page.setViewportSize({width:1440,height:900});
+  await testCatalog({page,request},testInfo);
   expect(external).toEqual([]);expect(failed).toEqual([]);expect(errors).toEqual([]);
 });

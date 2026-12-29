@@ -1,0 +1,5 @@
+{% extends 'shell.twig' %}
+{% block content %}
+<header class="page-heading"><div><h1>ارتقای ساختار هسته</h1><p class="muted">این ارتقا فقط برای ساختار آزمایشی Next نسخه ۱ است، نه سامانه قبلی.</p></div></header>
+<section class="card"><header><h2>افزودن ماژول محصولات</h2><p>پیش از ادامه از فایل ها و دیتابیس نسخه پشتیبان تهیه کنید.</p></header><footer><form method="post" action="{{ url('/admin/upgrade') }}"><input type="hidden" name="_csrf" value="{{ csrf('upgrade') }}"><button class="btn" type="submit">تایید ارتقا پس از تهیه پشتیبان</button></form></footer></section>
+{% endblock %}

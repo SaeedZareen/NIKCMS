@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace NikCms\Core;
 
 use NikCms\Auth\Authentication;
+use NikCms\Catalog\{CatalogSchema,CatalogStore,ProductLocales,ImportStage,CatalogController};
 use Symfony\Component\HttpFoundation\{Request,Response,RedirectResponse};
 use Symfony\Component\Routing\{Route,RouteCollection,RequestContext};
 use Symfony\Component\Routing\Matcher\UrlMatcher;
@@ -34,6 +35,14 @@ final class Kernel
             'logout'=>['/logout',['POST']],
             'dashboard'=>['/admin',['GET']],
             'appearance'=>['/admin/appearance',['GET','POST']],
+            'upgrade'=>['/admin/upgrade',['GET','POST']],
+            'products'=>['/admin/products',['GET']],
+            'catalog_import'=>['/admin/products/import',['GET','POST']],
+            'catalog_commit'=>['/admin/products/import/commit',['POST']],
+            'product_edit'=>['/admin/products/edit',['GET','POST']],
+            'product_preview'=>['/admin/products/preview',['GET']],
+            'product_publish'=>['/admin/products/publish',['POST']],
+            'public_product'=>['/product',['GET']],
         ] as $name=>[$path,$methods]) {
             $routes->add($name,new Route($path, methods:$methods));
         }
@@ -61,7 +70,8 @@ final class Kernel
         }
         if ($name === 'install') return $this->view->render('error.twig',['title'=>'نصب انجام شده','message'=>'راه اندازی اولیه قبلا انجام شده است.'],409);
         $db=Database::connect($this->config->db());
-        if ((int)$db->query('SELECT MAX(version) FROM nk_schema')->fetchColumn() !== 1) {
+        $schema=(int)$db->query('SELECT MAX(version) FROM nk_schema')->fetchColumn();
+        if (!in_array($schema,[1,CatalogSchema::VERSION],true)) {
             return $this->view->render('error.twig',['title'=>'نیاز به بررسی ساختار','message'=>'ساختار دیتابیس با این نسخه سازگار نیست.'],503);
         }
         $auth=new Authentication($db,$this->config->storage);
@@ -71,6 +81,10 @@ final class Kernel
         $theme=$settings->get('theme');
         $theme=Theme::valid($theme) ? $theme : Theme::DEFAULT;
         $common=['site'=>$site,'theme'=>$theme,'user'=>$user,'route'=>$name];
+        if ($name === 'public_product' && $schema===CatalogSchema::VERSION) {
+            $catalog=new CatalogController(new CatalogStore($db),new ProductLocales($db),new ImportStage($this->config->storage),$this->view,$this->csrf);
+            return $catalog->publicPage($request->query->getString('locale'),$request->query->getString('slug'),$common);
+        }
         if ($name === 'home') return $this->view->render('private.twig', $common);
         if ($name === 'login') {
             if ($user!==null) return $this->redirect('/admin');
@@ -92,6 +106,32 @@ final class Kernel
             if (!$this->csrfValid($request,'logout')) return $this->error(403);
             $auth->logout();
             return $this->redirect('/login');
+        }
+        if ($schema===1) {
+            if ($user['role']!=='owner') return $this->error(403);
+            if ($name!=='upgrade') return $this->redirect('/admin/upgrade');
+            if (!$request->isMethod('POST')) return $this->view->render('upgrade.twig',$common+['title'=>'ارتقای ساختار']);
+            if (!$this->csrfValid($request,'upgrade')) return $this->error(403);
+            $lock='nk-upgrade-'.substr(hash('sha256',(string)$db->query('SELECT DATABASE()')->fetchColumn()),0,40);
+            $q=$db->prepare('SELECT GET_LOCK(?,5)');$q->execute([$lock]);
+            if ((int)$q->fetchColumn()!==1) return $this->error(409);
+            try {
+                if ((int)$db->query('SELECT MAX(version) FROM nk_schema')->fetchColumn()===1) {
+                    CatalogSchema::apply($db);
+                    $db->beginTransaction();
+                    try {
+                        $db->exec('INSERT INTO nk_schema(version) VALUES(2)');
+                        Database::audit($db,$user['id'],'schema.upgraded',['version'=>2]);
+                        $db->commit();
+                    } catch (\Throwable $e) {if ($db->inTransaction()) $db->rollBack();throw $e;}
+                }
+            } finally {$q=$db->prepare('SELECT RELEASE_LOCK(?)');$q->execute([$lock]);}
+            return $this->redirect('/admin');
+        }
+        if ($name==='upgrade') return $this->redirect('/admin');
+        if (in_array($name,['products','catalog_import','catalog_commit','product_edit','product_preview','product_publish'],true)) {
+            $catalog=new CatalogController(new CatalogStore($db),new ProductLocales($db),new ImportStage($this->config->storage),$this->view,$this->csrf);
+            return $catalog->handle($name,$request,$user,$common);
         }
         if ($name === 'dashboard') {
             return $this->view->render('dashboard.twig',$common+['title'=>'داشبورد']);

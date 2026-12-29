@@ -1,0 +1,16 @@
+/* DataTables is the data engine. Basecoat tokens and components remain the UI. */
+#catalog-table_wrapper{min-width:0;width:100%;font-size:.92rem;color:var(--foreground)}
+#catalog-table_wrapper .dt-layout-row{gap:10px;display:flex;flex-wrap:wrap;align-items:center;margin-block:12px}
+#catalog-table_wrapper .dt-layout-cell{min-width:0;max-width:100%}
+#catalog-table_wrapper .dt-buttons{display:flex;flex-wrap:wrap;gap:6px;max-width:100%}
+#catalog-table_wrapper .dt-button{font:400 .9rem var(--font-sans);background:var(--background);color:var(--foreground);border:1px solid var(--border);border-radius:var(--radius);margin:0;min-height:36px}
+#catalog-table_wrapper .dt-button:hover{background:var(--accent);color:var(--accent-foreground)}
+#catalog-table_wrapper :is(th,td){text-align:center;vertical-align:middle}
+#catalog-table_wrapper .dt-search input{width:min(100%,240px)}
+#catalog-table_wrapper .dtsb-searchBuilder{max-width:100%;min-width:0}
+#catalog-table_wrapper .dtsb-criteria{display:flex;flex-wrap:wrap;gap:8px;max-width:100%}
+#catalog-table_wrapper .dt-layout-table{display:block;max-width:100%;overflow:auto}
+#catalog-table_wrapper .dt-layout-table>*{display:block;width:100%}
+#catalog-table_wrapper .dt-paging-button{min-width:32px;text-align:center;padding:6px}
+#catalog-table_wrapper .dt-paging-button.current{background:var(--primary);color:var(--primary-foreground)!important}
+@media(max-width:767px){#catalog-table_wrapper .dt-layout-row{display:grid;grid-template-columns:1fr}#catalog-table_wrapper .dt-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#catalog-table_wrapper .dt-buttons>button:last-child{grid-column:1/-1}#catalog-table_wrapper .dt-search input{width:100%}}

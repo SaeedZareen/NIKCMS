@@ -11,6 +11,7 @@
         <h3 id="workspace-nav">فضای کار</h3>
         <ul><li><a href="{{ url('/admin') }}"{% if route == 'dashboard' %} aria-current="page"{% endif %}>{{ icon('layout-dashboard') }}<span>داشبورد</span></a></li></ul>
       </div>
+      <div role="group" aria-labelledby="content-nav"><h3 id="content-nav">محتوای سایت</h3><ul><li><a href="{{ url('/admin/products') }}"{% if route in ['products','catalog_import','product_edit','product_preview'] %} aria-current="page"{% endif %}>{{ icon('box') }}<span>محصولات</span></a></li></ul></div>
       {% if user.role == 'owner' %}
       <div role="group" aria-labelledby="settings-nav">
         <h3 id="settings-nav">تنظیمات سامانه</h3>
@@ -18,7 +19,7 @@
       </div>
       {% endif %}
     </section>
-    <footer><span class="badge" data-variant="outline">نسخه توسعه</span><span class="version" dir="ltr">0.1.0 α1</span></footer>
+    <footer><span class="badge" data-variant="outline">نسخه توسعه</span><span class="version" dir="ltr">{{ version }}</span></footer>
   </nav>
 </aside>
 <main id="main" class="admin-main">

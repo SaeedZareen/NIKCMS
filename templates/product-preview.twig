@@ -1,0 +1,5 @@
+{% extends 'shell.twig' %}
+{% block content %}
+<header class="page-heading"><div><h1>پیش نمایش خصوصی محصول</h1><p class="muted">زبان: {{ language.label }} | این نسخه هنوز خودکار منتشر نمی شود.</p></div><a class="btn" data-variant="outline" href="{{ url('/admin/products/edit',{'id':product.id,'locale':language.code}) }}">بازگشت به ویرایش</a></header>
+<article class="card" lang="{{ language.code }}" dir="{{ language.direction }}"><header><h2>{{ draft.title }}</h2><p>{{ draft.seo_description }}</p></header><section><p>{{ draft.description }}</p></section></article>
+{% endblock %}

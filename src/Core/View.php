@@ -21,6 +21,7 @@ final class View
         $manifest=is_file($path) ? json_decode((string)file_get_contents($path), true) : [];
         $hash=is_array($manifest) && is_string($manifest['hash'] ?? null) ? $manifest['hash'] : 'dev';
         $this->twig->addGlobal('asset_hash', $hash);
+        $this->twig->addGlobal('version', trim((string)file_get_contents($root.'/VERSION')));
         $this->twig->addGlobal('themes', Theme::ALL);
         $this->twig->addFunction(new TwigFunction('csrf', fn(string $id): string => $csrf->getToken($id)->getValue()));
         $this->twig->addFunction(new TwigFunction('url', fn(string $route, array $params = []): string => $this->url($route,$params)));

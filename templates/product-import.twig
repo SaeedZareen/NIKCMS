@@ -1,0 +1,11 @@
+{% extends 'shell.twig' %}
+{% block content %}
+<header class="page-heading"><div><p class="eyebrow">محصولات</p><h1>ورود اطلاعات محصولات</h1><p class="muted">فقط محصولات تایید شده Entry 4.1 با ساختار JSON 2.0</p></div><a class="btn" data-variant="outline" href="{{ url('/admin/products') }}">محصولات</a></header>
+<section class="card"><header><h2>۱. انتخاب فایل</h2><p>در این مرحله هیچ اطلاعاتی منتشر یا جایگزین نمی شود.</p></header><section><form class="form form-stack" method="post" enctype="multipart/form-data" action="{{ url('/admin/products/import') }}"><input type="hidden" name="_csrf" value="{{ csrf('catalog-import') }}"><div class="field"><label class="label" for="catalog">فایل JSON</label><input name="catalog" id="catalog" class="input" type="file" accept=".json,application/json" required></div><div><button class="btn" type="submit">بررسی فایل</button></div></form></section></section>
+{% if plan is not null %}
+<section class="card"><header><h2>۲. پیش نمایش اختلاف</h2><p>جدید: {{ plan.new }} | بدون تغییر: {{ plan.same }} | تعارض: {{ plan.conflicts }} | تایید نشده: {{ plan.unapproved }}</p></header>
+<section><div class="table-wrap"><table class="table" aria-label="پیش نمایش ورود"><thead><tr><th>نام محصول</th><th>کد</th><th>نسخه</th><th>وضعیت</th></tr></thead><tbody>{% for row in plan.rows %}<tr><td>{{ row.name }}</td><td dir="ltr">{{ row.code|default('—') }}</td><td>{{ row.version }}</td><td>{% if row.state=='new' %}جدید{% elseif row.state=='same' %}بدون تغییر{% else %}تعارض{% endif %}</td></tr>{% endfor %}</tbody></table></div></section>
+<footer class="actions">{% if stale or plan.conflicts>0 %}<p class="muted">ورود دارای تعارض یا پیش نمایش منقضی است؛ دوباره فایل را بررسی کنید.</p>{% else %}<form method="post" action="{{ url('/admin/products/import/commit') }}"><input type="hidden" name="_csrf" value="{{ csrf('catalog-commit') }}"><button class="btn" type="submit">ثبت اطلاعات تایید شده</button></form>{% endif %}</footer>
+</section>
+{% endif %}
+{% endblock %}

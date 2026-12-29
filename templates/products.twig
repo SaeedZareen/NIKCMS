@@ -1,0 +1,16 @@
+{% extends 'shell.twig' %}
+{% block head %}<link rel="stylesheet" href="{{ asset('vendor/catalog-table.css') }}"><link rel="stylesheet" href="{{ asset('catalog.css') }}"><script defer src="{{ asset('vendor/catalog-table.js') }}"></script>{% endblock %}
+{% block content %}
+<header class="page-heading"><div><p class="eyebrow">محتوای سایت</p><h1>محصولات</h1><p class="muted">اطلاعات فنی Entry و محتوای قابل انتشار</p></div>{% if user.role=='owner' %}<a class="btn" href="{{ url('/admin/products/import') }}">ورود JSON</a>{% endif %}</header>
+<section class="card">
+<header><h2>فهرست محصولات</h2><p>{{ products|length }} محصول</p></header>
+<section>
+{% if products is empty %}<p class="muted">هنوز محصولی وارد نشده است.</p>{% else %}
+
+<div class="table-wrap"><table id="catalog-table" class="table" aria-label="محصولات"><thead><tr><th scope="col">نام محصول</th><th scope="col">کد</th><th scope="col">نسخه فنی</th><th scope="col">زبان منتشر شده</th><th class="no-export" scope="col">مدیریت</th></tr></thead><tbody>
+{% for product in products %}<tr><td>{{ product.name_fa }}</td><td dir="ltr">{{ product.source_code|default('—') }}</td><td>{{ product.source_version }}</td><td>{{ product.published }}</td><td><a class="btn" data-variant="outline" href="{{ url('/admin/products/edit',{'id':product.id,'locale':'fa'}) }}">مدیریت محصول</a></td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+</section>
+</section>
+{% endblock %}
