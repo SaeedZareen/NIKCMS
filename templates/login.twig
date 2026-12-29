@@ -1,0 +1,18 @@
+{% extends 'base.twig' %}
+{% block body %}
+<main class="auth-page" id="main">
+<section class="card auth-card">
+<header><span class="brand-icon">{{ icon('box') }}</span><h1>ورود به {{ site }}</h1><p>حساب مدیریت سامانه</p></header>
+<section>
+{% if message %}<div class="alert" role="alert">{{ message }}</div>{% endif %}
+<form class="form form-stack" method="post" action="{{ url('/login') }}">
+<input type="hidden" name="_csrf" value="{{ csrf('login') }}">
+<div class="field"><label class="label" for="username">نام کاربری</label><input class="input" id="username" name="username" autocomplete="username" dir="ltr" required></div>
+<div class="field"><label class="label" for="password">رمز عبور</label><input class="input" id="password" name="password" type="password" autocomplete="current-password" dir="ltr" required></div>
+<button class="btn" type="submit">ورود</button>
+</form>
+</section>
+<footer><span class="muted" dir="ltr">NIKCMS</span></footer>
+</section>
+</main>
+{% endblock %}

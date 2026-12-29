@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-ui-theme="{{ theme }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{{ title }} | {{ site }}</title>
+  <link rel="stylesheet" href="{{ asset('vendor/' ~ theme ~ '.css') }}">
+  <link rel="stylesheet" href="{{ asset('vendor/vazirmatn/400.css') }}">
+  <link rel="stylesheet" href="{{ asset('vendor/noto-sans/400.css') }}">
+  <link rel="stylesheet" href="{{ asset('admin.css') }}">
+  <script defer src="{{ asset('vendor/basecoat.js') }}"></script>
+  <script defer src="{{ asset('admin.js') }}"></script>
+</head>
+<body>
+<a class="skip" href="#main">رفتن به محتوای اصلی</a>
+{% block body %}{% endblock %}
+</body>
+</html>

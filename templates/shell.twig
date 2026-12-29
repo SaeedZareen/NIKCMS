@@ -1,0 +1,44 @@
+{% extends 'base.twig' %}
+{% block body %}
+<aside id="admin-menu" class="sidebar" data-side="right" aria-hidden="false">
+  <nav aria-label="ناوبری مدیریت">
+    <header class="brand">
+      <span class="brand-icon">{{ icon('box') }}</span>
+      <span><span class="brand-title">NIKCMS</span><small>{{ site }}</small></span>
+    </header>
+    <section>
+      <div role="group" aria-labelledby="workspace-nav">
+        <h3 id="workspace-nav">فضای کار</h3>
+        <ul><li><a href="{{ url('/admin') }}"{% if route == 'dashboard' %} aria-current="page"{% endif %}>{{ icon('layout-dashboard') }}<span>داشبورد</span></a></li></ul>
+      </div>
+      {% if user.role == 'owner' %}
+      <div role="group" aria-labelledby="settings-nav">
+        <h3 id="settings-nav">تنظیمات سامانه</h3>
+        <ul><li><a href="{{ url('/admin/appearance') }}"{% if route == 'appearance' %} aria-current="page"{% endif %}>{{ icon('palette') }}<span>ظاهر پنل</span></a></li></ul>
+      </div>
+      {% endif %}
+    </section>
+    <footer><span class="badge-outline">نسخه توسعه</span><span class="version" dir="ltr">0.1.0 α1</span></footer>
+  </nav>
+</aside>
+<main id="main" class="admin-main">
+  <header class="topbar">
+    <div class="topbar-location">
+      <button class="btn-icon-outline menu-toggle" type="button" aria-label="منوی مدیریت" data-sidebar-toggle="admin-menu" aria-controls="admin-menu" aria-expanded="true">{{ icon('menu') }}</button>
+      <span class="muted">مدیریت سامانه</span><span aria-hidden="true">/</span><span>{{ title }}</span>
+    </div>
+    <div class="topbar-actions">
+      <span class="account-name" dir="ltr">{{ user.username }}</span>
+      <form method="post" action="{{ url('/logout') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf('logout') }}">
+        <button class="btn-outline" type="submit">{{ icon('log-out') }}<span>خروج</span></button>
+      </form>
+    </div>
+  </header>
+  <div class="workspace">
+      {% if message %}<div class="alert" role="status">{{ message }}</div>{% endif %}
+      {% block content %}{% endblock %}
+  </div>
+  <footer class="workspace-footer"><span>{{ site }}</span><span dir="ltr">NIKCMS • Foundation</span></footer>
+</main>
+{% endblock %}

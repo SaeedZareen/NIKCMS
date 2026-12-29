@@ -1,27 +1,10 @@
-# Private, deployment-specific files (never commit).
-/storage/*
-!/storage/.htaccess
-!/storage/index.php
-/app/setup-token.php
-/.env
-/.env.*
-!/.env.example
-*.sql
-*.sqlite
-*.log
-*.zip
-*.tar.gz
 /vendor/
 /node_modules/
-/.pytest_cache/
-__pycache__/
-test-results/
-dist/
-.DS_Store
-
-# Reproducible, generated UI vendor bundle; included in cPanel release artifacts.
-/assets/vendor/ui/
-/.basecoat-reference/
-
-/assets/releases/
-/app/asset-release.php
+/public/assets/vendor/
+/public/assets/build.json
+/storage/*
+!/storage/.gitkeep
+/dist/
+/test-results/
+/playwright-report/
+/.phpunit.cache/

@@ -1,0 +1,30 @@
+{% extends 'base.twig' %}
+{% block body %}
+<main class="auth-page" id="main">
+<section class="card auth-card install-card">
+<header><p class="eyebrow">NIKCMS | مرحله اول</p><h1>راه اندازی اولیه</h1><p>تنظیمات سایت، دیتابیس خالی و حساب مالک</p></header>
+<section>
+{% if message %}<div class="alert" role="alert">{{ message }}</div>{% endif %}
+{% if not token_ready %}<div class="alert" role="status">کلید یکبار مصرف راه اندازی را طبق راهنمای نصب در فایل مخصوص ایجاد کنید.</div>{% endif %}
+<form method="post" action="{{ url('/install') }}" class="form form-stack">
+<input type="hidden" name="_csrf" value="{{ csrf('install') }}">
+<div class="field"><label class="label" for="token">کلید یکبار مصرف</label><input id="token" name="token" type="password" dir="ltr" class="input" required autocomplete="off"></div>
+<div class="field"><label class="label" for="site">نام سایت</label><input id="site" name="site" class="input" maxlength="120" required></div>
+<fieldset><legend>اتصال دیتابیس</legend><div class="form-grid">
+<div class="field"><label class="label" for="host">آدرس میزبان</label><input id="host" name="host" class="input" value="localhost" dir="ltr" required></div>
+<div class="field"><label class="label" for="port">پورت</label><input id="port" name="port" class="input" inputmode="numeric" value="3306" dir="ltr" required></div>
+<div class="field"><label class="label" for="database">نام دیتابیس</label><input id="database" name="database" class="input" dir="ltr" required></div>
+<div class="field"><label class="label" for="dbuser">نام کاربری دیتابیس</label><input id="dbuser" name="dbuser" class="input" dir="ltr" required></div>
+<div class="field full"><label class="label" for="dbpass">رمز دیتابیس</label><input id="dbpass" name="dbpass" type="password" class="input" dir="ltr" autocomplete="off"></div>
+</div></fieldset>
+<fieldset><legend>مالک سامانه</legend><div class="form-grid">
+<div class="field full"><label class="label" for="username">نام کاربری انگلیسی</label><input id="username" name="username" class="input" dir="ltr" required autocomplete="username"></div>
+<div class="field"><label class="label" for="password">رمز عبور</label><input id="password" name="password" type="password" class="input" dir="ltr" required minlength="12" maxlength="72" autocomplete="new-password"></div>
+<div class="field"><label class="label" for="confirm">تکرار رمز عبور</label><input id="confirm" name="confirm" type="password" class="input" dir="ltr" required minlength="12" maxlength="72" autocomplete="new-password"></div>
+</div><p class="muted">حداقل 12 کاراکتر؛ رمز مستقل و قوی انتخاب کنید.</p></fieldset>
+<button class="btn" type="submit"{% if not token_ready %} disabled{% endif %}>راه اندازی سامانه</button>
+</form>
+</section>
+</section>
+</main>
+{% endblock %}

@@ -1,4 +1,0 @@
-<?php if(!defined('CORE_BOOT')){http_response_code(404);exit;} ?>
-<section class="login-card card" data-size="sm"><div class="card-content"><div class="kicker"><?=e($site)?></div><h1><?=e(t('ورود به پنل مدیریت'))?></h1><p class="text-muted-foreground"><?=e(t('با حساب کاربری خود وارد شوید.'))?></p>
-<?php if(!empty($loginError)):?><div class="alert" role="alert" data-variant="destructive"><?=e(t($loginError))?></div><?php endif;?>
-<form method="post" action="<?=e(url('login'))?>"><?=csrf_field()?><div class="mb-3"><label for="username" class="label"><?=e(t('نام کاربری'))?></label><input id="username" name="username" class="input ltr" required autocomplete="username"></div><div class="mb-3"><label for="password" class="label"><?=e(t('رمز عبور'))?></label><input id="password" name="password" type="password" class="input ltr" required autocomplete="current-password"></div><button class="btn w-full" data-variant="primary"><?=e(t('ورود'))?></button></form></div></section>

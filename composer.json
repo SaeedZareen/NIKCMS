@@ -1,0 +1,36 @@
+{
+  "name": "nikcms/connector",
+  "description": "White-label template connector for shared hosting",
+  "type": "project",
+  "require": {
+    "php": "~8.5.0",
+    "ext-pdo": "*",
+    "ext-pdo_mysql": "*",
+    "ext-mbstring": "*",
+    "ext-intl": "*",
+    "symfony/http-foundation": "7.4.*",
+    "symfony/routing": "7.4.*",
+    "symfony/validator": "7.4.*",
+    "symfony/security-csrf": "7.4.*",
+    "symfony/cache": "7.4.*",
+    "symfony/rate-limiter": "7.4.*",
+    "symfony/lock": "7.4.*",
+    "twig/twig": "3.*",
+    "opis/json-schema": "2.*"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "13.*",
+    "phpstan/phpstan": "2.*"
+  },
+  "autoload": {
+    "psr-4": {
+      "NikCms\\": "src/"
+    }
+  },
+  "config": {
+    "sort-packages": true,
+    "allow-plugins": false,
+    "optimize-autoloader": true
+  },
+  "license": "proprietary"
+}

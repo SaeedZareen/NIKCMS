@@ -1,0 +1,5 @@
+DirectoryIndex index.php
+Options -Indexes
+<FilesMatch "^(?!index\.php$).*\.(php|phtml|phar)$">
+    Require all denied
+</FilesMatch>

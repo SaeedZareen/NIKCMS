@@ -1,0 +1,492 @@
+{
+  "schema_version": "2.0",
+  "revision": 0,
+  "config_revision": 0,
+  "groups": [
+    {
+      "id": "identity",
+      "label": "هویت و معرفی"
+    },
+    {
+      "id": "features",
+      "label": "ویژگی ها و دسته بندی"
+    },
+    {
+      "id": "media",
+      "label": "گالری و فام ها"
+    },
+    {
+      "id": "technical",
+      "label": "مشخصات فنی"
+    },
+    {
+      "id": "usage",
+      "label": "راهنمای اجرا و نگهداری"
+    },
+    {
+      "id": "docs",
+      "label": "اسناد و ارتباطات"
+    }
+  ],
+  "fields": [
+    {
+      "key": "name_fa",
+      "label": "نام فارسی",
+      "group": "identity",
+      "type": "text",
+      "required": true,
+      "active": true,
+      "system": true
+    },
+    {
+      "key": "name_en",
+      "label": "نام انگلیسی",
+      "group": "identity",
+      "type": "text",
+      "required": false,
+      "active": true,
+      "system": true
+    },
+    {
+      "key": "slug",
+      "label": "شناسه URL (Slug)",
+      "group": "identity",
+      "type": "text",
+      "required": true,
+      "active": true,
+      "system": true
+    },
+    {
+      "key": "code",
+      "label": "کد محصول",
+      "group": "identity",
+      "type": "text",
+      "required": false,
+      "active": true,
+      "system": true
+    },
+    {
+      "key": "category",
+      "label": "دسته محصول",
+      "group": "identity",
+      "type": "select",
+      "required": true,
+      "active": true,
+      "system": true,
+      "list": "category"
+    },
+    {
+      "key": "short_description",
+      "label": "توضیح کوتاه محصول",
+      "group": "identity",
+      "type": "textarea",
+      "required": true,
+      "active": true,
+      "system": true
+    },
+    {
+      "key": "gloss",
+      "label": "براقیت",
+      "group": "features",
+      "type": "select",
+      "required": false,
+      "active": true,
+      "system": true,
+      "list": "gloss"
+    },
+    {
+      "key": "chemistry",
+      "label": "نوع پوشش",
+      "group": "features",
+      "type": "select",
+      "required": false,
+      "active": true,
+      "system": true,
+      "list": "chemistry"
+    },
+    {
+      "key": "location",
+      "label": "محل کاربرد",
+      "group": "features",
+      "type": "multi",
+      "required": false,
+      "active": true,
+      "system": true,
+      "list": "location"
+    },
+    {
+      "key": "base",
+      "label": "پایه",
+      "group": "features",
+      "type": "select",
+      "required": false,
+      "active": true,
+      "system": true,
+      "list": "base"
+    },
+    {
+      "key": "packaging",
+      "label": "ظرف و حجم بسته بندی",
+      "group": "features",
+      "type": "packaging",
+      "required": false,
+      "active": true,
+      "system": true,
+      "list": "package_containers"
+    },
+    {
+      "key": "gallery",
+      "label": "تصاویر محصول",
+      "group": "media",
+      "type": "images",
+      "required": false,
+      "active": true,
+      "system": true
+    },
+    {
+      "key": "colors",
+      "label": "فام های موجود",
+      "group": "media",
+      "type": "colors",
+      "required": false,
+      "active": true,
+      "system": true
+    },
+    {
+      "key": "resin",
+      "label": "نوع رزین",
+      "group": "technical",
+      "type": "select",
+      "required": false,
+      "active": true,
+      "system": true,
+      "list": "resin"
+    },
+    {
+      "key": "dry_touch",
+      "label": "زمان خشک شدن سطحی",
+      "group": "technical",
+      "type": "text",
+      "required": false,
+      "active": true,
+      "system": true
+    },
+    {
+      "key": "dry_full",
+      "label": "زمان خشک شدن کامل",
+      "group": "technical",
+      "type": "text",
+      "required": false,
+      "active": true,
+      "system": true
+    },
+    {
+      "key": "coverage",
+      "label": "پوشش دهی تقریبی",
+      "group": "technical",
+      "type": "text",
+      "required": false,
+      "active": true,
+      "system": true
+    },
+    {
+      "key": "thinner",
+      "label": "رقیق کننده پیشنهادی",
+      "group": "technical",
+      "type": "select",
+      "required": false,
+      "active": true,
+      "system": true,
+      "list": "thinner"
+    },
+    {
+      "key": "surfaces",
+      "label": "سطوح مورد استفاده",
+      "group": "technical",
+      "type": "multi",
+      "required": false,
+      "active": true,
+      "system": true,
+      "list": "surfaces"
+    },
+    {
+      "key": "tools",
+      "label": "ابزارهای اجرا",
+      "group": "technical",
+      "type": "multi",
+      "required": false,
+      "active": true,
+      "system": true,
+      "list": "tools"
+    },
+    {
+      "key": "voc",
+      "label": "VOC (مقدار و واحد)",
+      "group": "technical",
+      "type": "text",
+      "required": false,
+      "active": true,
+      "system": true
+    },
+    {
+      "key": "application",
+      "label": "راهنمای اجرا",
+      "group": "usage",
+      "type": "textarea",
+      "required": false,
+      "active": true,
+      "system": true
+    },
+    {
+      "key": "storage",
+      "label": "روش نگهداری",
+      "group": "usage",
+      "type": "textarea",
+      "required": false,
+      "active": true,
+      "system": true
+    },
+    {
+      "key": "faq",
+      "label": "سوالات متداول",
+      "group": "usage",
+      "type": "faq",
+      "required": false,
+      "active": true,
+      "system": true
+    },
+    {
+      "key": "tds",
+      "label": "برگه مشخصات فنی (TDS)",
+      "group": "docs",
+      "type": "file",
+      "required": false,
+      "active": true,
+      "system": true
+    },
+    {
+      "key": "msds",
+      "label": "برگه ایمنی (MSDS)",
+      "group": "docs",
+      "type": "file",
+      "required": false,
+      "active": true,
+      "system": true
+    },
+    {
+      "key": "color_catalog",
+      "label": "کاتالوگ رنگ",
+      "group": "docs",
+      "type": "file",
+      "required": false,
+      "active": true,
+      "system": true
+    },
+    {
+      "key": "related",
+      "label": "محصولات مرتبط",
+      "group": "docs",
+      "type": "related",
+      "required": false,
+      "active": true,
+      "system": true
+    },
+    {
+      "key": "consultation_url",
+      "label": "لینک مشاوره / استعلام",
+      "group": "docs",
+      "type": "url",
+      "required": false,
+      "active": true,
+      "system": true
+    }
+  ],
+  "lists": {
+    "category": [
+      {
+        "id": "category_1",
+        "label": "رنگ های روغنی",
+        "active": true
+      },
+      {
+        "id": "category_2",
+        "label": "رنگ های پایه آب",
+        "active": true
+      },
+      {
+        "id": "category_3",
+        "label": "آستر",
+        "active": true
+      },
+      {
+        "id": "category_4",
+        "label": "تینر",
+        "active": true
+      }
+    ],
+    "gloss": [
+      {
+        "id": "gloss_1",
+        "label": "براق (Gloss)",
+        "active": true
+      },
+      {
+        "id": "gloss_2",
+        "label": "نیمه براق (Semi-gloss)",
+        "active": true
+      },
+      {
+        "id": "gloss_3",
+        "label": "مات (Matt)",
+        "active": true
+      }
+    ],
+    "chemistry": [
+      {
+        "id": "chemistry_1",
+        "label": "روغنی (آلکیدی)",
+        "active": true
+      },
+      {
+        "id": "chemistry_2",
+        "label": "اکریلیک",
+        "active": true
+      },
+      {
+        "id": "chemistry_3",
+        "label": "اپوکسی",
+        "active": true
+      },
+      {
+        "id": "chemistry_4",
+        "label": "پلی یورتان",
+        "active": true
+      }
+    ],
+    "location": [
+      {
+        "id": "location_1",
+        "label": "داخلی",
+        "active": true
+      },
+      {
+        "id": "location_2",
+        "label": "خارجی",
+        "active": true
+      }
+    ],
+    "base": [
+      {
+        "id": "base_1",
+        "label": "حلالی",
+        "active": true
+      },
+      {
+        "id": "base_2",
+        "label": "پایه آب",
+        "active": true
+      }
+    ],
+    "resin": [
+      {
+        "id": "resin_1",
+        "label": "آلکید",
+        "active": true
+      },
+      {
+        "id": "resin_2",
+        "label": "اکریلیک",
+        "active": true
+      },
+      {
+        "id": "resin_3",
+        "label": "اپوکسی",
+        "active": true
+      },
+      {
+        "id": "resin_4",
+        "label": "پلی یورتان",
+        "active": true
+      }
+    ],
+    "thinner": [
+      {
+        "id": "thinner_1",
+        "label": "تینر نیکسا",
+        "active": true
+      },
+      {
+        "id": "thinner_2",
+        "label": "آب",
+        "active": true
+      }
+    ],
+    "surfaces": [
+      {
+        "id": "surfaces_1",
+        "label": "چوب",
+        "active": true
+      },
+      {
+        "id": "surfaces_2",
+        "label": "فلز",
+        "active": true
+      },
+      {
+        "id": "surfaces_3",
+        "label": "گچ",
+        "active": true
+      },
+      {
+        "id": "surfaces_4",
+        "label": "سیمان",
+        "active": true
+      },
+      {
+        "id": "surfaces_5",
+        "label": "بتن",
+        "active": true
+      }
+    ],
+    "tools": [
+      {
+        "id": "tools_1",
+        "label": "قلم مو",
+        "active": true
+      },
+      {
+        "id": "tools_2",
+        "label": "غلطک",
+        "active": true
+      },
+      {
+        "id": "tools_3",
+        "label": "پیستوله",
+        "active": true
+      }
+    ],
+    "package_containers": [
+      {
+        "id": "container_can",
+        "label": "قوطی فلزی",
+        "active": true
+      },
+      {
+        "id": "container_bucket",
+        "label": "سطل پلاستیکی",
+        "active": true
+      },
+      {
+        "id": "container_jerrycan",
+        "label": "دبه پلاستیکی",
+        "active": true
+      },
+      {
+        "id": "container_gallon",
+        "label": "گالن فلزی",
+        "active": true
+      }
+    ]
+  },
+  "products": []
+}

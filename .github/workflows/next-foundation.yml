@@ -1,0 +1,98 @@
+name: Next foundation — independently tested
+on:
+  push:
+    branches: [next/connector-foundation]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: next-foundation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_mysql, mbstring, intl, dom
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      # First branch bootstrap only. A generated lock is a reviewable artifact;
+      # no release may be built until it is committed.
+      - run: |
+          if test -f composer.lock; then composer install --prefer-dist --no-interaction;
+          else composer update --prefer-dist --no-interaction; fi
+          composer validate --strict
+          composer audit
+      - run: npm ci --ignore-scripts && npm run build
+      - run: npm audit --audit-level=high
+      - name: PHP syntax, unit and schema contract
+        run: |
+          find src public tests -name '*.php' -print0 | xargs -0 -n1 php -l
+          vendor/bin/phpunit --bootstrap vendor/autoload.php tests/FoundationTest.php
+          vendor/bin/phpstan analyse --level=2 src --no-progress
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-lock
+          path: composer.lock
+  browser:
+    needs: dependencies
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {database: '10.11', browser: chromium}
+          - {database: '11.4', browser: firefox}
+          - {database: '10.11', browser: webkit}
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    services:
+      mariadb:
+        image: mariadb:${{ matrix.database }}
+        env:
+          MARIADB_DATABASE: nikcms_test
+          MARIADB_USER: nikcms_test
+          MARIADB_PASSWORD: ci-fixture-only-password
+          MARIADB_ROOT_PASSWORD: ci-fixture-only-root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_mysql, mbstring, intl, dom
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: dependency-lock
+      - run: composer install --prefer-dist --no-interaction
+      - run: npm ci --ignore-scripts && npm run build
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: printf '%s' 'fixture-key-1038-9dA3-very-long-token-99' > storage/setup-token.txt
+      - shell: bash
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: foundation-${{ matrix.database }}-${{ matrix.browser }}
+          path: |
+            test-results/
+            playwright-report/

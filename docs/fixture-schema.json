@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Empty catalogue contract fixture",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "revision",
+    "config_revision",
+    "groups",
+    "fields",
+    "lists",
+    "products"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "2.0"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "config_revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "groups": {
+      "type": "array"
+    },
+    "fields": {
+      "type": "array",
+      "minItems": 29,
+      "maxItems": 29
+    },
+    "lists": {
+      "type": "object",
+      "minProperties": 10,
+      "maxProperties": 10
+    },
+    "products": {
+      "type": "array",
+      "maxItems": 0
+    }
+  }
+}

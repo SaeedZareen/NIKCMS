@@ -1,0 +1,16 @@
+{% extends 'shell.twig' %}
+{% block content %}
+<header class="page-heading"><div><p class="eyebrow">فضای کار</p><h1>داشبورد</h1><p class="muted">راه اندازی و مدیریت هسته سایت</p></div><span class="badge-outline">{{ icon('shield-check') }} <span>سایت خصوصی</span></span></header>
+<section class="card welcome-card">
+  <header><h2>به فضای مدیریت {{ site }} خوش آمدید</h2><p>هسته نصب شده و این محیط برای توسعه و پذیرش مرحله ای آماده است.</p></header>
+  <section class="task-list">
+    <div class="task"><span class="task-icon">{{ icon('check-circle') }}</span><div><h3>راه اندازی اولیه</h3><p class="muted">اتصال دیتابیس و حساب مالک</p></div><span class="badge">انجام شده</span></div>
+    <div class="task"><span class="task-icon">{{ icon('palette') }}</span><div><h3>انتخاب ظاهر پنل</h3><p class="muted">هشت استایل استاندارد، امکان پیش نمایش قبل از ذخیره</p></div>{% if user.role == 'owner' %}<a class="btn-outline" href="{{ url('/admin/appearance') }}">تنظیم ظاهر</a>{% else %}<span class="badge-outline">مختص مالک</span>{% endif %}</div>
+  </section>
+</section>
+<section class="status-grid" aria-label="وضعیت فعلی">
+  <article class="card status-card"><header><span class="task-icon">{{ icon('shield-check') }}</span><h2>حساب مالک</h2></header><section><p>فعال</p><span class="muted">ورود امن و نشست فعال</span></section></article>
+  <article class="card status-card"><header><span class="task-icon">{{ icon('palette') }}</span><h2>استایل پنل</h2></header><section><p dir="ltr">{{ theme|capitalize }}</p><span class="muted">دارایی های محلی</span></section></article>
+  <article class="card status-card"><header><span class="task-icon">{{ icon('globe') }}</span><h2>سایت عمومی</h2></header><section><p>خصوصی</p><span class="muted">آماده اتصال محتوای سایت</span></section></article>
+</section>
+{% endblock %}
