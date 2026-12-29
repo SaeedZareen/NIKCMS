@@ -8,7 +8,8 @@ DataTable.Buttons.jszip(JSZip);
 const enhance=()=>{
   const table=document.getElementById('catalog-table');
   if (!table || DataTable.isDataTable(table)) return;
-  const exportOptions={columns:':visible:not(.no-export)'};
+  // DataTables 3 uses native Element.matches, not jQuery's :visible pseudo-class.
+  const exportOptions={columns:(index,data,node)=>!node.classList.contains('no-export')&&dt.column(index).visible()};
   const dt=new DataTable(table,{
     autoWidth:false,responsive:true,colReorder:true,order:[],pageLength:10,
     lengthMenu:[10,25,50,100],

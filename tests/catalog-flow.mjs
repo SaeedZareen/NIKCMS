@@ -37,13 +37,13 @@ export async function testCatalog({page,request},testInfo){
   await expect(page.locator('#catalog-table tbody')).toContainText('محصولی یافت نشد');
   await page.locator('#catalog-table_wrapper input[type=search]').fill('');
   await expect(page.getByRole('button',{name:'Excel',exact:true})).toBeVisible();
-  const download=page.waitForEvent('download');await page.getByRole('button',{name:'Excel',exact:true}).click();
+  const download=page.waitForEvent('download',{timeout:15000});await page.getByRole('button',{name:'Excel',exact:true}).click();
   const excel=await download;
   expect(excel.suggestedFilename()).toMatch(/\.xlsx$/);
   const xlsx=await JSZip.loadAsync(await fs.readFile(await excel.path()));
   const sheet=await xlsx.file('xl/worksheets/sheet1.xml').async('string');
   expect(sheet).toContain('FIXTURE-001');
-  const csvDownload=page.waitForEvent('download');
+  const csvDownload=page.waitForEvent('download',{timeout:15000});
   await page.getByRole('button',{name:'CSV',exact:true}).click();
   const csv=await csvDownload;
   expect(await fs.readFile(await csv.path(),'utf8')).toContain('FIXTURE-001');
