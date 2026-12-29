@@ -1,5 +1,6 @@
 import {expect} from '@playwright/test';
 import fs from 'node:fs/promises';
+import JSZip from 'jszip';
 
 const route=(r,params={})=>'/index.php?'+new URLSearchParams({r,...params}).toString();
 export async function testCatalog({page,request},testInfo){
@@ -28,7 +29,7 @@ export async function testCatalog({page,request},testInfo){
   expect((await request.get(route('/admin/products'))).status()).toBe(200); // follows redirect to login; explicit body below
   expect(await (await request.get(route('/admin/products'))).text()).toContain('ورود به');
   await page.getByRole('button',{name:'ثبت اطلاعات تایید شده'}).click();
-  await expect(page.getByRole('status')).toContainText('1 محصول جدید');
+  await expect(page.locator('.alert[role=status]')).toContainText('1 محصول جدید');
   await expect(page.locator('#catalog-table')).toHaveAttribute('data-table-ready','true');
   await page.locator('#catalog-table_wrapper input[type=search]').fill('FIXTURE-001');
   await expect(page.locator('#catalog-table tbody')).toContainText('محصول آزمایشی پوشش');
@@ -37,7 +38,18 @@ export async function testCatalog({page,request},testInfo){
   await page.locator('#catalog-table_wrapper input[type=search]').fill('');
   await expect(page.getByRole('button',{name:'Excel',exact:true})).toBeVisible();
   const download=page.waitForEvent('download');await page.getByRole('button',{name:'Excel',exact:true}).click();
-  expect((await download).suggestedFilename()).toMatch(/\.xlsx$/);
+  const excel=await download;
+  expect(excel.suggestedFilename()).toMatch(/\.xlsx$/);
+  const xlsx=await JSZip.loadAsync(await fs.readFile(await excel.path()));
+  const sheet=await xlsx.file('xl/worksheets/sheet1.xml').async('string');
+  expect(sheet).toContain('FIXTURE-001');
+  const csvDownload=page.waitForEvent('download');
+  await page.getByRole('button',{name:'CSV',exact:true}).click();
+  const csv=await csvDownload;
+  expect(await fs.readFile(await csv.path(),'utf8')).toContain('FIXTURE-001');
+  await page.getByRole('button',{name:'فیلتر پیشرفته',exact:true}).click();
+  await expect(page.locator('.dtsb-searchBuilder')).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.screenshot({path:testInfo.outputPath('products-table.png'),fullPage:true});
   await page.getByRole('link',{name:'مدیریت محصول',exact:true}).click();
   await expect(page.getByRole('table',{name:'بسته بندی ها'}).locator('tbody tr')).toHaveCount(4);
@@ -72,7 +84,7 @@ export async function testCatalog({page,request},testInfo){
   await page.getByRole('button',{name:'بررسی فایل'}).click();
   await expect(page.getByRole('table',{name:'پیش نمایش ورود'})).toContainText('بدون تغییر');
   await page.getByRole('button',{name:'ثبت اطلاعات تایید شده'}).click();
-  await expect(page.getByRole('status')).toContainText('0 محصول جدید');
+  await expect(page.locator('.alert[role=status]')).toContainText('0 محصول جدید');
   const changed=structuredClone(files);changed.products[0].version=2;changed.products[0].values.name_fa='Changed source';
   await page.goto(route('/admin/products/import'));await page.locator('#catalog').setInputFiles(payload(changed));
   await page.getByRole('button',{name:'بررسی فایل'}).click();

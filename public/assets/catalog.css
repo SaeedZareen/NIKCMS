@@ -14,3 +14,20 @@
 #catalog-table_wrapper .dt-paging-button{min-width:32px;text-align:center;padding:6px}
 #catalog-table_wrapper .dt-paging-button.current{background:var(--primary);color:var(--primary-foreground)!important}
 @media(max-width:767px){#catalog-table_wrapper .dt-layout-row{display:grid;grid-template-columns:1fr}#catalog-table_wrapper .dt-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#catalog-table_wrapper .dt-buttons>button:last-child{grid-column:1/-1}#catalog-table_wrapper .dt-search input{width:100%}}
+/* One compact toolbar and one footer; SearchBuilder is an on-demand real popover. */
+#catalog-table_wrapper .dt-layout-row:not(.dt-layout-table){justify-content:space-between}
+#catalog-table_wrapper .dt-layout-start,#catalog-table_wrapper .dt-layout-end{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#catalog-table_wrapper .dt-search,#catalog-table_wrapper .dt-length{display:flex;align-items:center;gap:8px;white-space:nowrap;margin:0}
+#catalog-table_wrapper .dt-length select{min-width:64px;width:auto}
+#catalog-table_wrapper .dt-search input{min-width:160px;width:180px}
+#catalog-table_wrapper .dt-info{padding:0!important}
+div.dt-button-collection{background:var(--popover)!important;color:var(--popover-foreground)!important;border-color:var(--border)!important;max-width:calc(100vw - 32px)}
+div.dt-button-collection .dt-button,div.dt-button-collection button.dtsb-button{font:400 .9rem var(--font-sans)!important;background:var(--background)!important;color:var(--foreground)!important;border:1px solid var(--border)!important;border-radius:var(--radius)!important;min-height:36px;padding:7px 12px}
+div.dt-button-collection .dtsb-criteria{display:flex!important;flex-wrap:wrap;gap:8px;max-width:100%}
+@media(max-width:767px){
+ #catalog-table_wrapper .dt-buttons{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #catalog-table_wrapper .dt-buttons>button:last-child{grid-column:auto}
+ #catalog-table_wrapper .dt-layout-start,#catalog-table_wrapper .dt-layout-end{width:100%;justify-content:space-between}
+ #catalog-table_wrapper .dt-search{width:100%;justify-content:space-between}
+ #catalog-table_wrapper .dt-search input{flex:1;min-width:0;width:auto}
+}
