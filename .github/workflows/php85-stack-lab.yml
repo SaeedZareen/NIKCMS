@@ -13,7 +13,7 @@ jobs:
         working-directory: lab/php85
     env:
       LAB_SETUP_TOKEN: ci-lab-setup-token-35986-not-production
-      LAB_MOUNT: ${{ runner.temp }}/nikcms-lab-www
+      LAB_MOUNT: /tmp/nikcms-stack-lab-www
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
