@@ -92,3 +92,68 @@ jobs:
           path: |
             test-results/
             playwright-report/
+  apache-package:
+    needs: dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_mysql, mbstring, intl, dom
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader && composer audit --no-dev
+      - run: npm ci --ignore-scripts && npm run build
+      - run: python3 scripts/package.py && (cd dist && sha256sum -c SHA256SUMS)
+      - name: Extract fresh package and create isolated database and Apache
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/nk-package"
+          unzip -q dist/*-FRESH-TEST.zip -d "$RUNNER_TEMP/nk-package"
+          test ! -f "$RUNNER_TEMP/nk-package/storage/config.json"
+          token="$(openssl rand -hex 32)"
+          ownerpass="$(openssl rand -hex 24)"
+          dbpass="$(openssl rand -hex 24)"
+          rootpass="$(openssl rand -hex 24)"
+          for secret in "$token" "$ownerpass" "$dbpass" "$rootpass"; do echo "::add-mask::$secret"; done
+          printf '%s' "$token" > "$RUNNER_TEMP/nk-package/storage/setup-token.txt"
+          sudo chown -R 33:33 "$RUNNER_TEMP/nk-package/storage"
+          sudo chmod 755 "$RUNNER_TEMP/nk-package/storage"
+          sudo chmod 600 "$RUNNER_TEMP/nk-package/storage/setup-token.txt"
+          docker network create next-package-net
+          docker run -d --name db-next --network next-package-net -e MARIADB_DATABASE=nk_install -e MARIADB_USER=nk_test -e MARIADB_PASSWORD="$dbpass" -e MARIADB_ROOT_PASSWORD="$rootpass" mariadb:10.11
+          docker build -f tests/Apache.Dockerfile -t next-package-apache tests/
+          for n in $(seq 1 60); do
+            if docker exec db-next healthcheck.sh --connect --innodb_initialized; then break; fi
+            sleep 2
+          done
+          docker exec db-next healthcheck.sh --connect --innodb_initialized
+          docker exec -e MYSQL_PWD="$rootpass" db-next mariadb -uroot -e "CREATE DATABASE nk_occupied; CREATE TABLE nk_occupied.keep_me (id INT PRIMARY KEY); INSERT INTO nk_occupied.keep_me VALUES (42); GRANT ALL ON nk_occupied.* TO 'nk_test'@'%';"
+          docker run -d --name apache-next --network next-package-net -p 127.0.0.1:8086:80 -v "$RUNNER_TEMP/nk-package:/var/www/app:ro" -v "$RUNNER_TEMP/nk-package/storage:/var/www/app/storage:rw" next-package-apache
+          {
+            echo "NK_SMOKE_ROOT=$RUNNER_TEMP/nk-package"
+            echo "NK_SMOKE_TOKEN=$token"
+            echo "NK_SMOKE_OWNER_PASSWORD=$ownerpass"
+            echo "NK_SMOKE_DB_PASSWORD=$dbpass"
+            echo "NK_SMOKE_DB_ROOT_PASSWORD=$rootpass"
+          } >> "$GITHUB_ENV"
+      - name: Run real extracted-package HTTP acceptance
+        run: |
+          python3 tests/apache_smoke.py
+          test "$(docker exec -e MYSQL_PWD="$NK_SMOKE_DB_ROOT_PASSWORD" db-next mariadb -uroot -Nse 'SELECT id FROM nk_occupied.keep_me')" = 42
+          test "$(docker exec -e MYSQL_PWD="$NK_SMOKE_DB_ROOT_PASSWORD" db-next mariadb -uroot -Nse 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema="nk_occupied"')" = 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fresh-install-test-package
+          path: |
+            dist/*-FRESH-TEST.zip
+            dist/SHA256SUMS
+      - if: always()
+        run: docker logs apache-next || true

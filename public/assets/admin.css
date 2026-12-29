@@ -79,3 +79,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 /* A centered card's header must not collapse to min-content width. */
 .status-card>header,.status-card>section{width:100%}
 .status-card>header>h2{white-space:nowrap;text-align:center}
+/* Off-canvas navigation must not contribute to page width (including WebKit).
+   The inactive sidebar is already inert; keep it non-rendered at its close state. */
+.sidebar[aria-hidden=true]{visibility:hidden;pointer-events:none}
+@media(max-width:767px){.sidebar + .admin-main{margin-inline:0!important;width:100%;min-width:0}}

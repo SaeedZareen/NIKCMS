@@ -33,6 +33,7 @@ test('real installer, access, CSRF, persistence, eight themes and responsive bro
   await expect(page.getByRole('heading',{name:'داشبورد',exact:true})).toBeVisible();
   for(const width of [390,768,1440,1920]){
     await page.setViewportSize({width,height:900});
+    await expect(page.locator('#admin-menu')).toHaveAttribute('aria-hidden', width<768?'true':'false');
     await page.waitForTimeout(350);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1), 'dashboard '+width).toBeTruthy();
     expect(await page.evaluate(()=>[...document.querySelectorAll('.status-card h2')].every(e=>{const r=document.createRange();r.selectNodeContents(e);return r.getClientRects().length===1&&getComputedStyle(e).textAlign==='center'})),'dashboard titles '+width).toBeTruthy();

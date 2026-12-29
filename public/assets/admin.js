@@ -7,3 +7,22 @@ document.addEventListener('click', event => {
   if (sidebar && typeof sidebar.toggle === 'function') sidebar.toggle();
 });
 document.documentElement.dataset.runtime = 'ready';
+// Some WebKit resize paths lag the component's range media query change event.
+// On breakpoint crossing, use its own open/close API; never duplicate focus handling.
+const mobileQuery = window.matchMedia('(max-width: 767px)');
+let previousMobile = mobileQuery.matches;
+function syncSidebarBreakpoint() {
+  const mobile = mobileQuery.matches;
+  if (mobile === previousMobile) return;
+  previousMobile = mobile;
+  const sidebar = document.querySelector('.sidebar');
+  if (!sidebar) return;
+  if (mobile && typeof sidebar.close === 'function') sidebar.close();
+  if (!mobile && typeof sidebar.open === 'function') sidebar.open();
+}
+mobileQuery.addEventListener('change', syncSidebarBreakpoint);
+window.addEventListener('resize', syncSidebarBreakpoint);
+document.addEventListener('basecoat:initialized', event => {
+  const sidebar = event.target;
+  if (sidebar instanceof Element && sidebar.matches('.sidebar') && mobileQuery.matches && typeof sidebar.close === 'function') sidebar.close();
+}, true);
