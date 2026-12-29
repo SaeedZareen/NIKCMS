@@ -81,5 +81,5 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .status-card>header>h2{white-space:nowrap;text-align:center}
 /* Off-canvas navigation must not contribute to page width (including WebKit).
    The inactive sidebar is already inert; keep it non-rendered at its close state. */
-.sidebar[aria-hidden=true]{visibility:hidden;pointer-events:none}
-@media(max-width:767px){.sidebar + .admin-main{margin-inline:0!important;width:100%;min-width:0}}
+.sidebar[aria-hidden=true]{display:none!important;pointer-events:none}
+@media(max-width:767px){.sidebar + .admin-main{margin-inline:0!important;width:100%;min-width:0;transition-property:none!important}}

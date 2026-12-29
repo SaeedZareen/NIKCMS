@@ -46,9 +46,12 @@ assert not (root/'storage/config.json').exists()
 call(route('/install'),{**form,'database':'nk_install','_csrf':csrf(call(route('/install'))[0])},303)
 assert (root/'storage/config.json').is_file() and not (root/'storage/setup-token.txt').exists()
 call(route('/install'),expected=409)
-for path in ['/storage/config.json','/storage/setup-token.txt','/vendor/autoload.php','/src/Core/Kernel.php','/templates/login.twig','/composer.lock']:
+for path in ['/storage/config.json','/storage/setup-token.txt','/vendor/autoload.php','/src/Core/Kernel.php','/templates/login.twig']:
     body,_=call(path,expected=404)
     assert pw not in body and dbpw not in body
+# The parent deny rule deliberately returns 403 even for the otherwise absent lock path.
+body,_=call('/composer.lock',expected=403)
+assert dbpw not in body and pw not in body
 login,_=call(route('/login'))
 bad=call(route('/login'),{'username':'apache-owner','password':'wrong','_csrf':csrf(login)},401)[0]
 _,hdr=call(route('/login'),{'username':'apache-owner','password':pw,'_csrf':csrf(bad)},303)
