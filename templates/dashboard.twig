@@ -1,11 +1,11 @@
 {% extends 'shell.twig' %}
 {% block content %}
-<header class="page-heading"><div><p class="eyebrow">فضای کار</p><h1>داشبورد</h1><p class="muted">راه اندازی و مدیریت هسته سایت</p></div><span class="badge-outline">{{ icon('shield-check') }} <span>سایت خصوصی</span></span></header>
+<header class="page-heading"><div><p class="eyebrow">فضای کار</p><h1>داشبورد</h1><p class="muted">راه اندازی و مدیریت هسته سایت</p></div><span class="badge" data-variant="outline">{{ icon('shield-check') }} <span>سایت خصوصی</span></span></header>
 <section class="card welcome-card">
   <header><h2>به فضای مدیریت {{ site }} خوش آمدید</h2><p>هسته نصب شده و این محیط برای توسعه و پذیرش مرحله ای آماده است.</p></header>
   <section class="task-list">
     <div class="task"><span class="task-icon">{{ icon('check-circle') }}</span><div><h3>راه اندازی اولیه</h3><p class="muted">اتصال دیتابیس و حساب مالک</p></div><span class="badge">انجام شده</span></div>
-    <div class="task"><span class="task-icon">{{ icon('palette') }}</span><div><h3>انتخاب ظاهر پنل</h3><p class="muted">هشت استایل استاندارد، امکان پیش نمایش قبل از ذخیره</p></div>{% if user.role == 'owner' %}<a class="btn-outline" href="{{ url('/admin/appearance') }}">تنظیم ظاهر</a>{% else %}<span class="badge-outline">مختص مالک</span>{% endif %}</div>
+    <div class="task"><span class="task-icon">{{ icon('palette') }}</span><div><h3>انتخاب ظاهر پنل</h3><p class="muted">هشت استایل استاندارد، امکان پیش نمایش قبل از ذخیره</p></div>{% if user.role == 'owner' %}<a class="btn" data-variant="outline" href="{{ url('/admin/appearance') }}">تنظیم ظاهر</a>{% else %}<span class="badge" data-variant="outline">مختص مالک</span>{% endif %}</div>
   </section>
 </section>
 <section class="status-grid" aria-label="وضعیت فعلی">

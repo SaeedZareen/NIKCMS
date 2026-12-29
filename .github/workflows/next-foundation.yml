@@ -23,12 +23,11 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      # First branch bootstrap only. A generated lock is a reviewable artifact;
-      # no release may be built until it is committed.
-      - run: |
-          if test -f composer.lock; then composer install --prefer-dist --no-interaction;
-          else composer update --prefer-dist --no-interaction; fi
+      - name: Locked dependency installation and advisories
+        run: |
+          test -f composer.lock
           composer validate --strict
+          composer install --prefer-dist --no-interaction
           composer audit
       - run: npm ci --ignore-scripts && npm run build
       - run: npm audit --audit-level=high
@@ -80,9 +79,6 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - uses: actions/download-artifact@v4
-        with:
-          name: dependency-lock
       - run: composer install --prefer-dist --no-interaction
       - run: npm ci --ignore-scripts && npm run build
       - run: npx playwright install --with-deps ${{ matrix.browser }}

@@ -31,6 +31,7 @@ test('real installer, access, CSRF, persistence, eight themes and responsive bro
   await page.locator('#password').fill(pw);
   await page.getByRole('button',{name:'ورود',exact:true}).click();
   await expect(page.getByRole('heading',{name:'داشبورد',exact:true})).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('dashboard-wide.png'),fullPage:true});
   expect((await page.request.post(href('/admin/appearance'),{form:{theme:'vega'}})).status()).toBe(403);
   await get('/admin/appearance');await expect(page.locator('html')).toHaveAttribute('data-ui-theme','mira');
   for(const style of styles){
@@ -43,6 +44,8 @@ test('real installer, access, CSRF, persistence, eight themes and responsive bro
       await expect(page.getByRole('heading',{name:'ظاهر پنل',exact:true})).toBeVisible();
       const geometry=await page.evaluate(()=>[...document.querySelectorAll('th,td')].every(e=>getComputedStyle(e).textAlign==='center'&&getComputedStyle(e).verticalAlign==='middle'));
       expect(geometry).toBeTruthy();
+      const controls=await page.evaluate(()=>[...document.querySelectorAll('.btn')].filter(e=>e.getBoundingClientRect().width>0).every(e=>{const s=getComputedStyle(e);return ['flex','inline-flex'].includes(s.display)&&s.alignItems==='center'&&s.justifyContent==='center'&&s.textAlign==='center'}));
+      expect(controls,style+' centered controls at '+width).toBeTruthy();
       expect(await page.evaluate(()=>[...document.querySelectorAll('h1,h2,h3,button,a')].filter(e=>e.getBoundingClientRect().width>0).every(e=>Number(getComputedStyle(e).fontWeight)===400))).toBeTruthy();
     }
     await page.screenshot({path:testInfo.outputPath(style+'-wide.png'),fullPage:true});
@@ -53,6 +56,10 @@ test('real installer, access, CSRF, persistence, eight themes and responsive bro
   await page.reload();await expect(page.locator('html')).toHaveAttribute('data-ui-theme','rhea');
   await page.setViewportSize({width:390,height:844});await page.waitForTimeout(350);
   await page.screenshot({path:testInfo.outputPath('mobile.png'),fullPage:true});
+  await page.getByRole('button',{name:'منوی مدیریت'}).click();
+  await expect(page.locator('#admin-menu')).toHaveAttribute('aria-hidden','false');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#admin-menu')).toHaveAttribute('aria-hidden','true');
   await page.getByRole('button',{name:'خروج',exact:true}).click();await expect(page.getByRole('heading',{name:'ورود به نیکسا پینت تست'})).toBeVisible();
   await get('/admin/appearance');await expect(page.getByRole('heading',{name:'ورود به نیکسا پینت تست'})).toBeVisible();
   expect(external).toEqual([]);expect(failed).toEqual([]);expect(errors).toEqual([]);

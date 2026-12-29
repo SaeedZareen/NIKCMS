@@ -1,15 +1,15 @@
 {% extends 'shell.twig' %}
 {% block content %}
-<header class="page-heading"><div><p class="eyebrow">تنظیمات سامانه</p><h1>ظاهر پنل</h1><p class="muted">یک استایل را پیش نمایش و سپس ذخیره کنید.</p></div><span class="badge-outline">فعال: <bdi>{{ current_theme|capitalize }}</bdi></span></header>
+<header class="page-heading"><div><p class="eyebrow">تنظیمات سامانه</p><h1>ظاهر پنل</h1><p class="muted">یک استایل را پیش نمایش و سپس ذخیره کنید.</p></div><span class="badge" data-variant="outline">فعال: <bdi>{{ current_theme|capitalize }}</bdi></span></header>
 <section class="card">
   <header><h2>استایل های Basecoat</h2><p>اختلاف تنها در ظاهر است؛ چیدمان و قابلیت ها یکسان هستند.</p></header>
   <section class="theme-grid">
   {% for option in themes %}
-  <a class="theme-option" href="{{ url('/admin/appearance',{'preview':option}) }}" {% if option == theme %}aria-current="true"{% endif %}><span dir="ltr">{{ option|capitalize }}</span>{% if option == current_theme %}<span class="badge-outline">فعال</span>{% elseif option == theme %}<span class="badge-outline">پیش نمایش</span>{% else %}<span class="muted">انتخاب</span>{% endif %}</a>
+  <a class="theme-option" href="{{ url('/admin/appearance',{'preview':option}) }}" {% if option == theme %}aria-current="true"{% endif %}><span dir="ltr">{{ option|capitalize }}</span>{% if option == current_theme %}<span class="badge" data-variant="outline">فعال</span>{% elseif option == theme %}<span class="badge" data-variant="outline">پیش نمایش</span>{% else %}<span class="muted">انتخاب</span>{% endif %}</a>
   {% endfor %}
   </section>
   <footer class="actions">
-    <a class="btn-outline" href="{{ url('/admin/appearance') }}">بازگشت به استایل فعال</a>
+    <a class="btn" data-variant="outline" href="{{ url('/admin/appearance') }}">بازگشت به استایل فعال</a>
     <form method="post" action="{{ url('/admin/appearance') }}">
       <input type="hidden" name="_csrf" value="{{ csrf('theme') }}">
       <input type="hidden" name="theme" value="{{ theme }}">
@@ -24,8 +24,8 @@
       <div class="field"><label class="label" for="example-input">فیلد نمونه</label><input id="example-input" class="input" placeholder="متن نمونه"></div>
       <div class="field"><label class="label" for="example-select">فهرست نمونه</label><select class="select" id="example-select"><option>گزینه اول</option><option>گزینه دوم</option></select></div>
     </div>
-    <div class="preview-actions"><button class="btn" type="button">عملیات اصلی</button><button class="btn-outline" type="button">عملیات فرعی</button><button class="btn-ghost" type="button">عملیات ساده</button></div>
-    <div class="table-wrap"><table class="table"><caption class="sr-only">پیش نمایش جدول</caption><thead><tr><th scope="col">عنوان</th><th scope="col">وضعیت</th><th scope="col">کد</th></tr></thead><tbody><tr><td>رکورد نمونه</td><td><span class="badge">فعال</span></td><td dir="ltr">A-101</td></tr><tr><td>رکورد دوم</td><td><span class="badge-outline">پیش نویس</span></td><td dir="ltr">A-102</td></tr></tbody></table></div>
+    <div class="preview-actions"><button class="btn" type="button">عملیات اصلی</button><button class="btn" data-variant="outline" type="button">عملیات فرعی</button><button class="btn" data-variant="ghost" type="button">عملیات ساده</button></div>
+    <div class="table-wrap"><table class="table" aria-label="پیش نمایش جدول"><thead><tr><th scope="col">عنوان</th><th scope="col">وضعیت</th><th scope="col">کد</th></tr></thead><tbody><tr><td>رکورد نمونه</td><td><span class="badge">فعال</span></td><td dir="ltr">A-101</td></tr><tr><td>رکورد دوم</td><td><span class="badge" data-variant="outline">پیش نویس</span></td><td dir="ltr">A-102</td></tr></tbody></table></div>
   </section>
 </section>
 {% endblock %}
