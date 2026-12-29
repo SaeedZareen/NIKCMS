@@ -1,0 +1,9 @@
+Options -Indexes
+DirectoryIndex index.php
+RewriteEngine On
+# Reject direct access to private deployment inputs, including nested files.
+RewriteRule ^(?:vendor|storage|templates)(?:/|$) - [F,NC,L]
+RewriteRule ^(?:composer\.(?:json|lock)|VERSION|\.env)(?:/|$) - [F,NC,L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [L]

@@ -1,0 +1,54 @@
+name: Isolated PHP 8.5 stack lab
+on:
+  push:
+    branches: [lab/php85-stack-connector]
+permissions:
+  contents: read
+jobs:
+  zip-install-upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    defaults:
+      run:
+        working-directory: lab/php85
+    env:
+      LAB_SETUP_TOKEN: ci-lab-setup-token-35986-not-production
+      LAB_MOUNT: ${{ runner.temp }}/nikcms-lab-www
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_mysql, mbstring, intl, dom
+          tools: composer:v2
+          coverage: none
+      - run: composer update --no-dev --no-interaction --prefer-dist --optimize-autoloader
+      - run: composer audit --no-dev
+      - run: php -l public/index.php
+      - run: python3 build.py
+      - name: Simulate cPanel Apache document root
+        run: |
+          mkdir -p "$LAB_MOUNT"
+          unzip -q out/lab-v1.zip -d "$LAB_MOUNT"
+          docker network create nikcms-stack-lab
+          docker run -d --name db-stack-lab --network nikcms-stack-lab -e MARIADB_DATABASE=nikcms_lab -e MARIADB_USER=nikcms_lab -e MARIADB_PASSWORD=lab-db-password-fixture -e MARIADB_ROOT_PASSWORD=lab-root-password-fixture mariadb:11.4
+          docker build -t nikcms-stack-lab-apache .
+          for n in $(seq 1 60); do
+            if docker exec db-stack-lab healthcheck.sh --connect --innodb_initialized; then break; fi
+            sleep 2
+          done
+          docker exec db-stack-lab healthcheck.sh --connect --innodb_initialized
+          docker run -d --name apache-stack-lab --network nikcms-stack-lab -p 127.0.0.1:8085:80 -v "$LAB_MOUNT:/var/www/html:ro" -e LAB_DB_HOST=db-stack-lab -e LAB_DB_NAME=nikcms_lab -e LAB_DB_USER=nikcms_lab -e LAB_DB_PASSWORD=lab-db-password-fixture -e LAB_SETUP_TOKEN nikcms-stack-lab-apache
+      - name: Test HTTP install, ZIP overlay, migration, permissions and localization
+        run: python3 -u test.py | tee out/http-test.txt
+        shell: bash -eo pipefail {0}
+      - name: Container logs
+        if: always()
+        run: docker logs apache-stack-lab || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-stack-lab-evidence
+          path: |
+            lab/php85/composer.lock
+            lab/php85/out/http-test.txt
