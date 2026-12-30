@@ -1,7 +1,7 @@
-name: Next site connector — independent acceptance
+name: Next catalog history and media — independent acceptance
 on:
   push:
-    branches: [next/site-connector]
+    branches: [next/catalog-history-media]
   workflow_dispatch:
 permissions:
   contents: read

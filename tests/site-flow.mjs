@@ -42,7 +42,7 @@ export async function testSite({page,request},testInfo){
   await page.locator('#media-label').fill('Fixture logo');
   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgMGgHAADrALid2Cn5AAAAAElFTkSuQmCC','base64');
   await page.locator('#media-image').setInputFiles({name:'logo.png',mimeType:'image/png',buffer:png});
-  await page.getByRole('button',{name:'افزودن تصویر'}).click();
+  await page.getByRole('button',{name:'افزودن فایل'}).click();
   await expect(page.getByRole('img',{name:'Fixture logo'})).toBeVisible();
   const mediaUrl=await page.getByRole('img',{name:'Fixture logo'}).getAttribute('src');
   expect((await request.get(mediaUrl)).status()).toBe(404);
@@ -50,7 +50,7 @@ export async function testSite({page,request},testInfo){
   expect(await page.getByRole('img',{name:'Fixture logo'}).evaluate(img=>img.naturalWidth)).toBe(1);
   await page.locator('#media-label').fill('Rejected');
   await page.locator('#media-image').setInputFiles({name:'fake.png',mimeType:'image/png',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>')});
-  await page.getByRole('button',{name:'افزودن تصویر'}).click();
+  await page.getByRole('button',{name:'افزودن فایل'}).click();
   await expect(page.locator('body')).toContainText('تنها تصویر معتبر');
   await navigate('layout');
   await page.locator('#site-logo').selectOption({label:'Fixture logo'});

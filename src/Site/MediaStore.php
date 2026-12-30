@@ -19,14 +19,20 @@ final readonly class MediaStore
     {
         $q=$this->db->prepare('SELECT * FROM nk_site_media WHERE id=?');$q->execute([$id]);$row=$q->fetch();return is_array($row)?$row:null;
     }
-    public function exists(int $id):bool{return $this->find($id)!==null;}
+    public function exists(int $id):bool{$row=$this->find($id);return $row!==null&&in_array($row['mime'],['image/png','image/jpeg','image/webp'],true);}
     public function add(string $content,string $label,int $actor):int
     {
         if(strlen($content)>self::MAX_BYTES||$content===''||trim($label)===''||mb_strlen($label)>120)throw new \DomainException('نام یا اندازه فایل معتبر نیست.');
-        $info=@getimagesizefromstring($content);
         $mime=(new \finfo(FILEINFO_MIME_TYPE))->buffer($content);
-        if(!is_array($info)||!in_array($mime,['image/png','image/jpeg','image/webp'],true)||($info['mime']??'')!==$mime||
-           $info[0]<1||$info[1]<1||$info[0]>5000||$info[1]>5000||$info[0]*$info[1]>16000000)throw new \DomainException('تنها تصویر معتبر PNG، JPG یا WebP پذیرفته می شود.');
+        $width=0;$height=0;
+        if($mime==='application/pdf'){
+            if(!str_starts_with($content,'%PDF-')||!str_ends_with(rtrim($content),"%%EOF"))throw new \DomainException('سند PDF معتبر نیست.');
+        }else{
+            $info=@getimagesizefromstring($content);
+            if(!is_array($info)||!in_array($mime,['image/png','image/jpeg','image/webp'],true)||($info['mime']??'')!==$mime||
+               $info[0]<1||$info[1]<1||$info[0]>5000||$info[1]>5000||$info[0]*$info[1]>16000000)throw new \DomainException('تنها تصویر معتبر PNG، JPG، WebP یا سند PDF پذیرفته می شود.');
+            $width=$info[0];$height=$info[1];
+        }
         $digest=hash('sha256',$content);
         $folder=$this->storage.'/media';
         if(!is_dir($folder)&&!@mkdir($folder,0700)&&!is_dir($folder))throw new \RuntimeException('Media storage unavailable');
@@ -42,7 +48,7 @@ final readonly class MediaStore
         $this->db->beginTransaction();
         try{
             $q=$this->db->prepare('INSERT INTO nk_site_media(digest,label,mime,bytes,width,height,actor_id) VALUES(?,?,?,?,?,?,?)');
-            $q->execute([$digest,trim($label),$mime,strlen($content),$info[0],$info[1],$actor]);
+            $q->execute([$digest,trim($label),$mime,strlen($content),$width,$height,$actor]);
             $id=(int)$this->db->lastInsertId();
             Database::audit($this->db,$actor,'site.media.added',['id'=>$id,'digest'=>$digest]);$this->db->commit();return $id;
         }catch(\PDOException $e){if($this->db->inTransaction())$this->db->rollBack();if($e->getCode()==='23000')throw new \DomainException('این تصویر قبلا ثبت شده است.');throw $e;}
@@ -51,7 +57,9 @@ final readonly class MediaStore
     public function publicReference(int $id):bool
     {
         $q=$this->db->prepare("SELECT 1 FROM nk_site_documents d JOIN nk_site_revisions r ON r.id=d.published_id JOIN nk_languages l ON l.code=d.locale AND l.enabled=1 WHERE d.template_key='layout' AND JSON_UNQUOTE(JSON_EXTRACT(r.document,'$.logo_id'))=? LIMIT 1");
-        $q->execute([(string)$id]);return $q->fetchColumn()!==false;
+        $q->execute([(string)$id]);if($q->fetchColumn()!==false)return true;
+        $q=$this->db->prepare('SELECT 1 FROM nk_product_revision_media m JOIN nk_product_locales p ON p.published_id=m.revision_id JOIN nk_languages l ON l.code=p.locale AND l.enabled=1 WHERE m.media_id=? LIMIT 1');
+        $q->execute([$id]);return $q->fetchColumn()!==false;
     }
     /** @param array<string,mixed> $record */
     public function content(array $record):string

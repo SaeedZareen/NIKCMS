@@ -47,7 +47,7 @@ final readonly class SiteController
                     $this->store->save($key,$locale,$request->request->getInt('version',-1),$input,$user['id']);
                     return $this->redirect('/admin/site/edit',['key'=>$key,'locale'=>$locale]);
                 }
-                return $this->view->render('site-edit.twig',$common+['title'=>'صفحات و ناوبری سایت','key'=>$key,'language'=>$language,'languages'=>$this->store->languages(),'pages'=>TemplateRegistry::PAGES,'state'=>$state,'history'=>$this->store->history($key,$locale),'media'=>$key===TemplateRegistry::SHARED?$this->media->list():[],'targets'=>$key===TemplateRegistry::SHARED?$this->store->productTargets():[]]);
+                return $this->view->render('site-edit.twig',$common+['title'=>'صفحات و ناوبری سایت','key'=>$key,'language'=>$language,'languages'=>$this->store->languages(),'pages'=>TemplateRegistry::PAGES,'state'=>$state,'history'=>$this->store->history($key,$locale),'media'=>$key===TemplateRegistry::SHARED?array_values(array_filter($this->media->list(),static fn(array $m):bool=>$m['mime']!=='application/pdf')):[],'targets'=>$key===TemplateRegistry::SHARED?$this->store->productTargets():[]]);
             }
             if($route==='site_publish'){
                 if(!$owner||!$this->valid($request,'site-publish:'.$key.':'.$locale))return $this->error($common,403,'درخواست مجاز نیست.');
@@ -129,7 +129,7 @@ final readonly class SiteController
     {
         $record=$this->media->find($id);
         if($record===null||($user===null&&!$this->media->publicReference($id)))return new Response('',404);
-        return new Response($this->media->content($record),200,['Content-Type'=>$record['mime'],'Content-Disposition'=>'inline','Cache-Control'=>'private, no-store']);
+        return new Response($this->media->content($record),200,['Content-Type'=>$record['mime'],'Content-Disposition'=>$record['mime']==='application/pdf'?'attachment; filename="document-'.$id.'.pdf"':'inline','Cache-Control'=>'private, no-store']);
     }
     private function valid(Request $r,string $id):bool{return $this->csrf->isTokenValid(new CsrfToken($id,$r->request->getString('_csrf')));}
     /** @param array<string,string> $params */

@@ -67,7 +67,18 @@ appearance,_=call(route('/admin/appearance'))
 assert 'data-ui-theme="lyra"' in appearance
 # Exercise the additive migration from a schema-2 fixture in this isolated DB.
 # Drop only tables introduced in schema 3; prior catalog/user/settings tables remain.
-sql="DROP TABLE nk_site_routes; DROP TABLE nk_site_documents; DROP TABLE nk_site_revisions; DROP TABLE nk_site_media; DELETE FROM nk_schema WHERE version=3;"
+# Seed a historical 002-shaped catalog record with a published English route, from synthetic data only.
+fixture_id='ab123100-1302-4000-8000-000000000001'
+fixture_sql=f"""INSERT INTO nk_catalog_imports(digest,source_revision,config_revision,metadata_json,actor_id) VALUES(REPEAT('a',64),1,1,'{{"lists":{{}}}}',1);
+SET @imp=LAST_INSERT_ID();
+INSERT INTO nk_products(id,name_fa,source_code,source_version,source_hash,source_values,import_id) VALUES('{fixture_id}','Migration fixture','MIG-1',1,REPEAT('b',64),'{{"packaging":[]}}',@imp);
+INSERT INTO nk_product_locales(product_id,locale,revision) VALUES('{fixture_id}','en',1);
+INSERT INTO nk_product_revisions(product_id,locale,revision,source_version,title,slug,description,seo_title,seo_description,actor_id) VALUES('{fixture_id}','en',1,1,'Migrated fixture','migration-fixture','Preserved text','','',1);
+SET @rev=LAST_INSERT_ID();
+UPDATE nk_product_locales SET draft_id=@rev,published_id=@rev WHERE product_id='{fixture_id}' AND locale='en';
+INSERT INTO nk_product_routes(locale,slug,product_id) VALUES('en','migration-fixture','{fixture_id}');"""
+subprocess.run(['docker','exec','-e','MYSQL_PWD='+os.environ['NK_SMOKE_DB_ROOT_PASSWORD'],'db-next','mariadb','-uroot','nk_install','-e',fixture_sql],check=True)
+sql="DROP TABLE nk_product_revision_media; DROP TABLE nk_product_aliases; DROP TABLE nk_product_sources; DROP TABLE nk_site_routes; DROP TABLE nk_site_documents; DROP TABLE nk_site_revisions; DROP TABLE nk_site_media; DELETE FROM nk_schema WHERE version>=3;"
 subprocess.run(['docker','exec','-e','MYSQL_PWD='+os.environ['NK_SMOKE_DB_ROOT_PASSWORD'],'db-next','mariadb','-uroot','nk_install','-e',sql],check=True)
 call(route('/admin'),expected=303)
 upgrade,_=call(route('/admin/upgrade'))
@@ -75,6 +86,8 @@ assert 'ارتقای ساختار هسته' in upgrade
 call(route('/admin/upgrade'),{'_csrf':csrf(upgrade,1)},303)
 updated,_=call(route('/admin'))
 assert 'apache-owner' in updated
+public,_=call('/index.php?'+urllib.parse.urlencode({'r':'/product','locale':'en','slug':'migration-fixture'}),opener=client())
+assert 'Migrated fixture' in public and 'Preserved text' in public
 appearance,_=call(route('/admin/appearance'))
 assert 'data-ui-theme="lyra"' in appearance
 call(route('/logout'),expected=405)

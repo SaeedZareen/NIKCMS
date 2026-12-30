@@ -1,0 +1,5 @@
+{% for item in record.media %}{% if item.role=='hero' %}<img class="product-hero-image" src="{{ url('/media',{'id':item.media_id}) }}" alt="{{ record.title }}" loading="eager">{% endif %}{% endfor %}
+{% set gallery=record.media|filter(item=>item.role=='gallery') %}
+{% if gallery %}<div class="product-gallery">{% for item in gallery %}<img src="{{ url('/media',{'id':item.media_id}) }}" alt="{{ record.title }} {{ loop.index }}" loading="lazy">{% endfor %}</div>{% endif %}
+{% set docs=record.media|filter(item=>item.role in ['tds','sds']) %}
+{% if docs %}<div class="product-docs">{% for item in docs %}<a class="doc-link" href="{{ url('/media',{'id':item.media_id}) }}" download><span dir="ltr">{{ item.role|upper }} (PDF)</span></a>{% endfor %}</div>{% endif %}
