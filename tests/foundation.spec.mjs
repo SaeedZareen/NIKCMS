@@ -38,6 +38,7 @@ test('real installer, access, CSRF, persistence, eight themes and responsive bro
     await expect(page.locator('#admin-menu')).toHaveAttribute('aria-hidden', width<768?'true':'false');
     await page.waitForTimeout(350);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1), 'dashboard '+width).toBeTruthy();
+    if(width>=768)expect(await page.evaluate(()=>{const nav=document.querySelector('.sidebar>nav').getBoundingClientRect();const main=document.querySelector('.admin-main').getBoundingClientRect();return main.right<=nav.left+1&&Math.abs(main.left)<=1}), 'dashboard sidebar overlap '+width).toBeTruthy();
     expect(await page.evaluate(()=>[...document.querySelectorAll('.status-card h2')].every(e=>{const r=document.createRange();r.selectNodeContents(e);return r.getClientRects().length===1&&getComputedStyle(e).textAlign==='center'})),'dashboard titles '+width).toBeTruthy();
   }
   await page.screenshot({path:testInfo.outputPath('dashboard-wide.png'),fullPage:true});

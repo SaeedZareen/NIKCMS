@@ -95,3 +95,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .media-card p{overflow-wrap:anywhere}
 @media(max-width:1050px){.media-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:500px){.media-grid{grid-template-columns:1fr}}
+
+/* Sidebar reserves actual layout space, not just an overflow-negative visual check. */
+@media(min-width:768px){
+  .sidebar[data-side=right][aria-hidden=false]+.admin-main{width:calc(100% - 228px);margin:0 228px 0 0!important;transition:none!important}
+  .sidebar[data-side=right][aria-hidden=true]+.admin-main{width:100%;margin:0!important;transition:none!important}
+}
+.site-tabs{gap:16px;min-width:0}
+.site-tabs>[role=tablist]{display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.site-tabs>[role=tablist]>[role=tab]{min-height:40px;padding-inline:12px;justify-content:center;text-align:center}
+.site-tabs>[role=tabpanel][hidden]{display:none!important}
+.layout-brand-panel:not([hidden]){display:grid;gap:14px}

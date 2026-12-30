@@ -26,3 +26,12 @@ document.addEventListener('basecoat:initialized', event => {
   const sidebar = event.target;
   if (sidebar instanceof Element && sidebar.matches('.sidebar') && mobileQuery.matches && typeof sidebar.close === 'function') sidebar.close();
 }, true);
+
+// Native form validity remains active across tabs: reveal the owning panel on error.
+document.addEventListener('invalid', event => {
+  const panel=event.target instanceof Element?event.target.closest('.site-tabs [role="tabpanel"]'):null;
+  if(panel && panel.hidden){
+    const tab=document.getElementById(panel.getAttribute('aria-labelledby'));
+    if(tab instanceof HTMLButtonElement)tab.click();
+  }
+},true);

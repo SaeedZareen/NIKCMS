@@ -12,15 +12,22 @@
 <form method="post" class="form form-stack" action="{{ url('/admin/site/edit',{'key':key,'locale':language.code}) }}">
 <input type="hidden" name="_csrf" value="{{ csrf('site-edit:'~key~':'~language.code) }}"><input type="hidden" name="version" value="{{ state.revision }}">
 {% if key=='layout' %}
+<div class="tabs site-tabs" id="layout-tabs">
+<nav role="tablist" aria-label="تنظیمات هدر و فوتر" aria-orientation="horizontal" data-variant="line">
+{% for tab,label in {'brand':'هویت برند','header':'هدر','footer':'فوتر'} %}<button type="button" role="tab" id="layout-tab-{{ tab }}" aria-controls="layout-panel-{{ tab }}" aria-selected="{{ loop.first?'true':'false' }}" tabindex="{{ loop.first?'0':'-1' }}">{{ label }}</button>{% endfor %}
+</nav>
+<div role="tabpanel" id="layout-panel-brand" aria-labelledby="layout-tab-brand" tabindex="0" class="layout-brand-panel">
 <div class="form-grid">{% for name,label in {'brand':'نام برند','tagline':'توضیح برند','phone':'تلفن ثابت','email':'ایمیل','address':'نشانی','copyright':'متن حقوق نشر'} %}
 <div class="field"><label class="label" for="site-{{ name }}">{{ label }}</label><input class="input" id="site-{{ name }}" name="{{ name }}" value="{{ state.data[name] }}" dir="{{ name in ['phone','email']?'ltr':language.direction }}" {{ name=='brand'?'required':'' }}></div>{% endfor %}</div>
 <div class="field"><label class="label" for="site-logo">لوگوی سایت</label><select class="select" id="site-logo" name="logo_id"><option value="">بدون لوگو</option>{% for image in media %}<option value="{{ image.id }}" {{ image.id==state.data.logo_id|default('')?'selected':'' }}>{{ image.label }}</option>{% endfor %}</select><a href="{{ url('/admin/site/media') }}">کتابخانه رسانه</a></div>
+</div>
 {% for zone,limit in {'header':4,'footer':8} %}
-<fieldset><legend>{{ zone=='header'?'پیوندهای اصلی هدر':'پیوندهای سریع فوتر' }}</legend><div class="site-link-grid">
+<div role="tabpanel" id="layout-panel-{{ zone }}" aria-labelledby="layout-tab-{{ zone }}" tabindex="0" hidden><fieldset><legend>{{ zone=='header'?'پیوندهای اصلی هدر':'پیوندهای سریع فوتر' }}</legend><div class="site-link-grid">
 {% for n in 0..(limit-1) %}{% set row=state.data[zone][n]|default({'label':'','target':''}) %}
 <div class="link-editor"><div class="field"><label class="label" for="{{ zone }}-label-{{ n }}">عنوان {{ n+1 }}</label><input class="input" id="{{ zone }}-label-{{ n }}" name="{{ zone }}[{{ n }}][label]" dir="{{ language.direction }}" maxlength="80" value="{{ row.label }}"></div><div class="field"><label class="label" for="{{ zone }}-target-{{ n }}">مقصد {{ n+1 }}</label><select class="select" name="{{ zone }}[{{ n }}][target]" id="{{ zone }}-target-{{ n }}"><option value="">بدون لینک</option>{% for id,label in pages %}<option value="{{ id }}" {{ row.target==id?'selected':'' }}>{{ label }}</option>{% endfor %}</select></div></div>
-{% endfor %}</div><p class="muted">تنها مقصدهای منتشر شده در همین زبان نمایش داده می شوند.</p></fieldset>
+{% endfor %}</div><p class="muted">تنها مقصدهای منتشر شده در همین زبان نمایش داده می شوند.</p></fieldset></div>
 {% endfor %}
+</div>
 {% else %}
 <div class="form-grid"><div class="field"><label class="label" for="site-title">عنوان صفحه</label><input class="input" id="site-title" name="title" value="{{ state.data.title }}" dir="{{ language.direction }}" maxlength="250" required></div>
 <div class="field"><label class="label" for="site-slug">آدرس</label><input class="input" id="site-slug" name="slug" value="{{ state.data.slug }}" dir="ltr" maxlength="180" required></div></div>

@@ -51,10 +51,13 @@ export async function testSite({page,request},testInfo){
   await page.locator('#site-tagline').fill('Test site');
   await page.locator('#site-phone').fill('+49 123 456');
   await page.locator('#site-email').fill('test@example.invalid');
+  await page.getByRole('tab',{name:'هدر',exact:true}).click();
+  await expect(page.getByRole('tabpanel',{name:'هدر'})).toBeVisible();
   await page.locator('#header-label-0').fill('Über uns');
   await page.locator('#header-target-0').selectOption('about');
   await page.locator('#header-label-1').fill('Kontakt');
   await page.locator('#header-target-1').selectOption('contact');
+  await page.getByRole('tab',{name:'فوتر',exact:true}).click();
   await page.locator('#footer-label-0').fill('Über uns');
   await page.locator('#footer-target-0').selectOption('about');
   await page.getByRole('button',{name:'ذخیره پیش نویس'}).click();
@@ -91,7 +94,14 @@ export async function testSite({page,request},testInfo){
     await page.setViewportSize({width,height:900});await page.waitForTimeout(250);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1), 'layout editor '+width).toBeTruthy();
     expect(await page.evaluate(()=>[...document.querySelectorAll('.btn')].filter(e=>e.getBoundingClientRect().width>0).every(e=>{const s=getComputedStyle(e);return s.alignItems==='center'&&s.justifyContent==='center'&&s.textAlign==='center'}))).toBeTruthy();
-    await page.screenshot({path:testInfo.outputPath('layout-editor-'+width+'.png'),fullPage:true});
+    if(width>=768)expect(await page.evaluate(()=>{const n=document.querySelector('.sidebar>nav').getBoundingClientRect();const m=document.querySelector('.admin-main').getBoundingClientRect();return m.right<=n.left+1&&Math.abs(m.left)<=1}), 'no sidebar overlap '+width).toBeTruthy();
+    for(const name of ['هویت برند','هدر','فوتر']){
+      await page.getByRole('tab',{name,exact:true}).click();
+      await expect(page.getByRole('tabpanel',{name,exact:true})).toBeVisible();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+    }
+    await page.getByRole('tab',{name:'هویت برند',exact:true}).click();
+    await page.screenshot({path:testInfo.outputPath('layout-editor-'+width+'.png'),fullPage:false});
   }
   const audit=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
   expect(audit.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
