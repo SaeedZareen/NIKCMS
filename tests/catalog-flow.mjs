@@ -18,6 +18,16 @@ export async function testCatalog({page,request},testInfo){
     {id:'be123100-1302-4000-8000-000000000002',status:'draft',version:1,created_at:date,updated_at:date,values:{name_fa:'پیش نویس آزمایشی'}}
   ];
   const payload=(content)=>({name:'entry-fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(content))});
+  // WebKit can resolve click() before the navigation request even starts.
+  // Wait for the actual server response before cross-context HTTP assertions.
+  const submit=async(name,path,status=303)=>{
+    const target=page.getByRole('button',{name,exact:true});
+    const response=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).searchParams.get('r')===path);
+    const loaded=page.waitForEvent('domcontentloaded');
+    await target.click();expect((await response).status()).toBe(status);await loaded;
+  };
+  const publish=async()=>{await submit('انتشار فقط English','/admin/products/publish');await expect(page.getByRole('link',{name:'مشاهده نسخه منتشر شده'})).toBeVisible();};
+
   await page.goto(route('/admin/products'));
   await expect(page.getByRole('heading',{name:'محصولات',exact:true})).toBeVisible();
   await page.getByRole('link',{name:'ورود JSON'}).click();
@@ -61,14 +71,14 @@ export async function testCatalog({page,request},testInfo){
   await page.locator('#description').fill('Private English draft <script>alert(1)</script>');
   await page.getByRole('tab',{name:'سئو',exact:true}).click();
   await page.locator('#seo-title').fill('English fixture');
-  await page.getByRole('button',{name:'ذخیره پیش نویس'}).click();
+  await submit('ذخیره پیش نویس','/admin/products/edit');
   await expect(page.getByRole('link',{name:'پیش نمایش',exact:true})).toBeVisible();
   expect((await request.get(route('/product',{locale:'en',slug:'english-fixture'}))).status()).toBe(404);
   await page.getByRole('link',{name:'پیش نمایش',exact:true}).click();
   await expect(page.locator('article[lang=en]')).toContainText('Private English draft <script>alert(1)</script>');
   await expect(page.locator('article script')).toHaveCount(0);
   await page.getByRole('link',{name:'بازگشت به ویرایش'}).click();
-  await page.getByRole('button',{name:'انتشار فقط English'}).click();
+  await publish();
   const pub=await request.get(route('/product',{locale:'en',slug:'english-fixture'}));
   expect(pub.status()).toBe(200);expect(await pub.text()).toContain('English fixture coating');
   expect(await pub.text()).toContain('&lt;script&gt;');
@@ -120,23 +130,24 @@ export async function testCatalog({page,request},testInfo){
   await page.locator('#gallery-0').selectOption({label:'Fixture product image'});
   await page.getByRole('tab',{name:'معرفی',exact:true}).click();
   await page.locator('#slug').fill('english-fixture-new');
-  await page.getByRole('button',{name:'ذخیره پیش نویس'}).click();
+  await submit('ذخیره پیش نویس','/admin/products/edit');
   expect((await request.get(docPath)).status()).toBe(404);
   await page.getByRole('link',{name:'پیش نمایش',exact:true}).click();
   await expect(page.getByRole('link',{name:'TDS (PDF)'})).toBeVisible();
   await page.getByRole('link',{name:'بازگشت به ویرایش'}).click();
-  await page.getByRole('button',{name:'انتشار فقط English'}).click();
+  await publish();
   const old=await request.get(route('/product',{locale:'en',slug:'english-fixture'}),{maxRedirects:0});
   expect(old.status()).toBe(301);expect(old.headers().location).toContain('english-fixture-new');
   const publicDoc=await request.get(docPath);
   const publicImg=await request.get(productImg);expect(publicImg.status()).toBe(200);expect(await publicImg.body()).toEqual(productPng);
   expect(publicDoc.status()).toBe(200);expect(publicDoc.headers()['content-disposition']).toContain('attachment');
   expect(await publicDoc.body()).toEqual(pdfBuffer);
-  await page.getByRole('button',{name:'انتشار نسخه 1'}).click();
+  await submit('انتشار نسخه 1','/admin/products/publish');
+  await expect(page.getByText('تغییرات منتشر نشده',{exact:true})).toBeVisible();
   expect((await request.get(docPath)).status()).toBe(404);
   expect((await request.get(productImg)).status()).toBe(404);
   expect((await request.get(route('/product',{locale:'en',slug:'english-fixture-new'}),{maxRedirects:0})).status()).toBe(301);
-  await page.getByRole('button',{name:'انتشار فقط English'}).click();
+  await publish();
   expect((await request.get(docPath)).status()).toBe(200);
 
   // A higher approved Entry version is previewed, imported, and snapshotted without changing published technical data.
@@ -152,13 +163,15 @@ export async function testCatalog({page,request},testInfo){
   await page.goto(route('/admin/products/edit',{id,locale:'en'}));
   await expect(page.getByRole('table',{name:'تاریخچه داده فنی'}).locator('tbody tr')).toHaveCount(2);
   await expect(page.getByRole('table',{name:'بسته بندی ها'}).locator('tbody tr').first()).toContainText('2');
-  await page.getByRole('button',{name:'انتشار فقط English'}).click();
+  await submit('انتشار فقط English','/admin/products/publish',409);
   await expect(page.locator('body')).toContainText('نسخه فنی تغییر کرده است');
   await page.goto(route('/admin/products/edit',{id,locale:'en'}));
-  await page.getByRole('button',{name:'ذخیره پیش نویس'}).click();
-  await page.getByRole('button',{name:'انتشار فقط English'}).click();
+  await submit('ذخیره پیش نویس','/admin/products/edit');
+  await publish();
   await page.goto(route('/product',{locale:'en',slug:'english-fixture-new'}));
   await expect(page.locator('.product-packs')).toContainText('2 l');
+  await expect(page.locator('.product-hero-image')).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('product-published-assets.png'),fullPage:true});
   await page.goto(route('/admin/products/import'));await page.locator('#catalog').setInputFiles(payload(files));
   await page.getByRole('button',{name:'بررسی فایل'}).click();
   await expect(page.getByRole('table',{name:'پیش نمایش ورود'})).toContainText('تعارض');

@@ -4,6 +4,14 @@ const route=(r,params={})=>'/index.php?'+new URLSearchParams({r,...params}).toSt
 export async function testSite({page,request},testInfo){
   const navigate=(key,locale='de')=>page.goto(route('/admin/site/edit',{key,locale}));
   const publicPath=(slug,locale='de')=>route('/page',{locale,slug});
+  const publish=async(name='انتشار پیش نویس',path='/admin/site/publish')=>{
+    const response=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).searchParams.get('r')===path);
+    const loaded=page.waitForEvent('domcontentloaded');
+    await page.getByRole('button',{name,exact:true}).click();
+    expect((await response).status()).toBe(303);await loaded;
+    await expect(page.getByRole('table',{name:path.includes('/products/')?'تاریخچه ترجمه':'تاریخچه صفحه'})).toBeVisible();
+  };
+
   await page.goto(route('/admin/site/languages'));
   await page.locator('#language-code').fill('de');
   await page.locator('#language-label').fill('Deutsch');
@@ -16,7 +24,7 @@ export async function testSite({page,request},testInfo){
   await page.locator('#slug').fill('testprodukt');
   await page.locator('#description').fill('Testprodukt Beschreibung');
   await page.getByRole('button',{name:'ذخیره پیش نویس'}).click();
-  await page.getByRole('button',{name:'انتشار فقط Deutsch'}).click();
+  await publish('انتشار فقط Deutsch','/admin/products/publish');
   await navigate('about');
   await expect(page.locator('#site-locale')).toHaveValue('de');
   const fill=async(title,slug,body)=>{
@@ -35,7 +43,7 @@ export async function testSite({page,request},testInfo){
   await expect(page.locator('article script')).toHaveCount(0);
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex,nofollow');
   await page.getByRole('link',{name:'بازگشت به ویرایش'}).click();
-  await page.getByRole('button',{name:'انتشار پیش نویس'}).click();
+  await publish();
   expect((await request.get(publicPath('uber-uns'))).status()).toBe(200);
   expect((await request.get(publicPath('uber-uns','fa'))).status()).toBe(404);
   await page.goto(route('/admin/site/media'));
@@ -74,7 +82,7 @@ export async function testSite({page,request},testInfo){
   await page.locator('#footer-label-0').fill('Über uns');
   await page.locator('#footer-target-0').selectOption('about');
   await page.getByRole('button',{name:'ذخیره پیش نویس'}).click();
-  await page.getByRole('button',{name:'انتشار پیش نویس'}).click();
+  await publish();
   await page.goto(publicPath('uber-uns'));
   await expect(page.locator('header .site-brand')).toHaveText('Fixture Paint');
   await expect(page.locator('.site-logo')).toBeVisible();
@@ -96,18 +104,18 @@ export async function testSite({page,request},testInfo){
   const stale=await page.request.post(route('/admin/site/edit',{key:'about',locale:'de'}),{form:{_csrf:csrf,version:oldVersion,title:'Stale',slug:'stale',body:'Stale'}});
   expect(stale.status()).toBe(409);
   expect((await request.get(publicPath('unternehmen'))).status()).toBe(404);
-  await page.getByRole('button',{name:'انتشار پیش نویس'}).click();
+  await publish();
   const redirect=await request.get(publicPath('uber-uns'),{maxRedirects:0});
   expect(redirect.status()).toBe(301);expect(redirect.headers().location).toContain('unternehmen');
   await page.goto(publicPath('unternehmen'));
   await expect(page.locator('header nav > a')).toHaveAttribute('href',/unternehmen/);
   await expect(page.locator('h1')).toHaveText('Über uns neu');
   await navigate('about');
-  await page.getByRole('button',{name:'انتشار نسخه 1'}).click();
+  await publish('انتشار نسخه 1');
   const rollback=await request.get(publicPath('unternehmen'),{maxRedirects:0});expect(rollback.status()).toBe(301);
   await page.goto(publicPath('uber-uns'));await expect(page.locator('h1')).toHaveText('Über uns');
   // Publish a separate RTL home and keep the German version independent.
-  await navigate('home','fa');await fill('خانه آزمایشی','خانه','محتوای آزمایشی');await page.getByRole('button',{name:'انتشار پیش نویس'}).click();
+  await navigate('home','fa');await fill('خانه آزمایشی','خانه','محتوای آزمایشی');await publish();
   await page.goto(route('/'));await expect(page.locator('html')).toHaveAttribute('dir','rtl');await expect(page.locator('h1')).toHaveText('خانه آزمایشی');
   await navigate('layout');
   for(const width of [390,768,1440]){
