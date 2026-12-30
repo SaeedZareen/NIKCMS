@@ -1,0 +1,102 @@
+<?php
+declare(strict_types=1);
+namespace NikCms\Site;
+
+use NikCms\Core\Database;
+use PDO;
+
+final readonly class SiteStore
+{
+    public function __construct(private PDO $db){}
+    /** @return list<array<string,mixed>> */
+    public function languages(bool $enabled=true):array
+    {
+        return $this->db->query('SELECT code,label,direction,enabled,sort_order FROM nk_languages'.($enabled?' WHERE enabled=1':'').' ORDER BY sort_order,code')->fetchAll();
+    }
+    /** @return array<string,mixed>|null */
+    public function language(string $locale):?array
+    {
+        $q=$this->db->prepare('SELECT code,label,direction FROM nk_languages WHERE enabled=1 AND code=?');
+        $q->execute([$locale]);$v=$q->fetch();return is_array($v)?$v:null;
+    }
+    public function addLanguage(string $code,string $label,string $direction,int $actor):void
+    {
+        // Canonical lower-case BCP47 subset: language, optional script/region/variants.
+        $code=strtolower(trim($code));$label=trim($label);
+        if(strlen($code)>35||!preg_match('/\A[a-z]{2,3}(?:-[a-z]{4})?(?:-[a-z]{2}|-[0-9]{3})?(?:-[a-z0-9]{5,8}|-[0-9][a-z0-9]{3})*\z/',$code)||
+            $label===''||mb_strlen($label)>100||!in_array($direction,['rtl','ltr'],true))throw new \DomainException('کد زبان یا جهت نامعتبر است.');
+        $this->db->beginTransaction();
+        try {
+            $q=$this->db->prepare('INSERT INTO nk_languages(code,label,direction,enabled,sort_order) VALUES(?,?,?,1,100)');
+            $q->execute([$code,$label,$direction]);Database::audit($this->db,$actor,'site.language.added',['locale'=>$code]);$this->db->commit();
+        }catch(\PDOException $e){if($this->db->inTransaction())$this->db->rollBack();if($e->getCode()==='23000')throw new \DomainException('این زبان قبلا تعریف شده است.');throw $e;}
+        catch(\Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
+    }
+    /** @return array<string,mixed> */
+    public function draft(string $key,string $locale):array
+    {
+        $q=$this->db->prepare('SELECT d.revision,d.draft_id,d.published_id,r.document FROM nk_site_documents d LEFT JOIN nk_site_revisions r ON r.id=d.draft_id WHERE d.template_key=? AND d.locale=?');
+        $q->execute([$key,$locale]);$v=$q->fetch();
+        if(!is_array($v))return ['revision'=>0,'draft_id'=>null,'published_id'=>null,'data'=>TemplateRegistry::empty($key)];
+        $v['data']=json_decode((string)$v['document'],true,flags:JSON_THROW_ON_ERROR);unset($v['document']);return $v;
+    }
+    /** @return list<array<string,mixed>> */
+    public function history(string $key,string $locale):array
+    {
+        $q=$this->db->prepare('SELECT id,revision,created_at FROM nk_site_revisions WHERE template_key=? AND locale=? ORDER BY revision DESC LIMIT 50');
+        $q->execute([$key,$locale]);return $q->fetchAll();
+    }
+    /** @param array<string,mixed> $input */
+    public function save(string $key,string $locale,int $expected,array $input,int $actor):void
+    {
+        $content=TemplateRegistry::validate($key,$input);
+        if($this->language($locale)===null)throw new \DomainException('زبان فعال نیست.');
+        $this->db->beginTransaction();
+        try{
+            $q=$this->db->prepare('INSERT IGNORE INTO nk_site_documents(template_key,locale) VALUES(?,?)');$q->execute([$key,$locale]);
+            $state=$this->lock($key,$locale);
+            if((int)$state['revision']!==$expected)throw new \DomainException('نسخه تغییر کرده است. صفحه را دوباره باز کنید.');
+            $revision=$expected+1;
+            $q=$this->db->prepare('INSERT INTO nk_site_revisions(template_key,locale,revision,document,actor_id) VALUES(?,?,?,?,?)');
+            $q->execute([$key,$locale,$revision,json_encode($content,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),$actor]);$id=(int)$this->db->lastInsertId();
+            $q=$this->db->prepare('UPDATE nk_site_documents SET revision=?,draft_id=? WHERE template_key=? AND locale=?');$q->execute([$revision,$id,$key,$locale]);
+            Database::audit($this->db,$actor,'site.document.saved',['template'=>$key,'locale'=>$locale,'revision'=>$revision]);$this->db->commit();
+        }catch(\Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
+    }
+    public function publish(string $key,string $locale,int $expected,int $revision,int $actor):void
+    {
+        if(!TemplateRegistry::valid($key)||$this->language($locale)===null)throw new \DomainException('قالب یا زبان فعال نیست.');
+        $this->db->beginTransaction();
+        try{
+            $state=$this->lock($key,$locale);
+            if((int)$state['revision']!==$expected)throw new \DomainException('پیش نویس تغییر کرده است.');
+            $q=$this->db->prepare('SELECT document FROM nk_site_revisions WHERE id=? AND template_key=? AND locale=?');$q->execute([$revision,$key,$locale]);$raw=$q->fetchColumn();
+            if($raw===false)throw new \DomainException('نسخه یافت نشد.');
+            $doc=TemplateRegistry::validate($key,json_decode((string)$raw,true,flags:JSON_THROW_ON_ERROR));
+            if($key!==TemplateRegistry::SHARED){
+                // Old slugs remain assigned to the same stable key, including after rollback.
+                $q=$this->db->prepare('INSERT IGNORE INTO nk_site_routes(locale,slug,template_key) VALUES(?,?,?)');$q->execute([$locale,$doc['slug'],$key]);
+                $q=$this->db->prepare('SELECT template_key FROM nk_site_routes WHERE locale=? AND slug=? FOR UPDATE');$q->execute([$locale,$doc['slug']]);
+                if($q->fetchColumn()!==$key)throw new \DomainException('آدرس در این زبان قبلا استفاده شده است.');
+            }
+            $q=$this->db->prepare('UPDATE nk_site_documents SET published_id=? WHERE template_key=? AND locale=?');$q->execute([$revision,$key,$locale]);
+            Database::audit($this->db,$actor,'site.document.published',['template'=>$key,'locale'=>$locale,'id'=>$revision]);$this->db->commit();
+        }catch(\Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
+    }
+    /** @return array<string,mixed>|null */
+    public function published(string $key,string $locale):?array
+    {
+        $q=$this->db->prepare('SELECT r.document FROM nk_site_documents d JOIN nk_site_revisions r ON r.id=d.published_id JOIN nk_languages l ON l.code=d.locale AND l.enabled=1 WHERE d.template_key=? AND d.locale=?');
+        $q->execute([$key,$locale]);$v=$q->fetchColumn();return $v===false?null:json_decode((string)$v,true,flags:JSON_THROW_ON_ERROR);
+    }
+    public function keyForSlug(string $locale,string $slug):?string
+    {
+        $q=$this->db->prepare('SELECT template_key FROM nk_site_routes WHERE locale=? AND slug=?');$q->execute([$locale,$slug]);$v=$q->fetchColumn();return is_string($v)?$v:null;
+    }
+    /** @return array<string,mixed> */
+    private function lock(string $key,string $locale):array
+    {
+        $q=$this->db->prepare('SELECT revision,draft_id,published_id FROM nk_site_documents WHERE template_key=? AND locale=? FOR UPDATE');
+        $q->execute([$key,$locale]);$v=$q->fetch();if(!is_array($v))throw new \DomainException('پیش نویس یافت نشد.');return $v;
+    }
+}

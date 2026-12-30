@@ -1,5 +1,5 @@
 """Actual extracted ZIP running under Apache + isolated MariaDB; HTTP only."""
-import os, urllib.request, urllib.error, urllib.parse, http.cookiejar, re, time
+import os, subprocess, urllib.request, urllib.error, urllib.parse, http.cookiejar, re, time
 from pathlib import Path
 
 BASE='http://127.0.0.1:8086'
@@ -63,6 +63,18 @@ call('/assets/vendor/basecoat.js')
 call(route('/admin/appearance'),{'theme':'lyra'},403)
 appearance,_=call(route('/admin/appearance'))
 call(route('/admin/appearance'),{'theme':'lyra','_csrf':csrf(appearance,1)},303)
+appearance,_=call(route('/admin/appearance'))
+assert 'data-ui-theme="lyra"' in appearance
+# Exercise the additive migration from a schema-2 fixture in this isolated DB.
+# Drop only tables introduced in schema 3; prior catalog/user/settings tables remain.
+sql="DROP TABLE nk_site_routes; DROP TABLE nk_site_documents; DROP TABLE nk_site_revisions; DROP TABLE nk_site_media; DELETE FROM nk_schema WHERE version=3;"
+subprocess.run(['docker','exec','-e','MYSQL_PWD='+os.environ['NK_SMOKE_DB_ROOT_PASSWORD'],'db-next','mariadb','-uroot','nk_install','-e',sql],check=True)
+call(route('/admin'),expected=303)
+upgrade,_=call(route('/admin/upgrade'))
+assert 'ارتقای ساختار هسته' in upgrade
+call(route('/admin/upgrade'),{'_csrf':csrf(upgrade,1)},303)
+updated,_=call(route('/admin'))
+assert 'apache-owner' in updated
 appearance,_=call(route('/admin/appearance'))
 assert 'data-ui-theme="lyra"' in appearance
 call(route('/logout'),expected=405)

@@ -83,3 +83,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
    The inactive sidebar is already inert; keep it non-rendered at its close state. */
 .sidebar[aria-hidden=true]{display:none!important;pointer-events:none}
 @media(max-width:767px){.sidebar + .admin-main{margin-inline:0!important;width:100%;min-width:0;transition-property:none!important}}
+.language-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
+.selector-action .btn{width:100%;min-height:39px}
+.site-link-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-block:8px 13px}
+.link-editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;border:1px solid var(--border);border-radius:var(--radius)}
+.textarea{min-height:5rem;resize:vertical;line-height:1.75;font-size:1rem}
+@media(max-width:1100px){.site-link-grid{grid-template-columns:1fr}}
+@media(max-width:767px){.language-grid{grid-template-columns:1fr}.selector-action>span{display:none}.link-editor{grid-template-columns:1fr}}
+.media-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.media-card{padding:12px;gap:8px;align-items:center;text-align:center}.media-card img{width:100%;height:100px;object-fit:contain;background:var(--muted);border-radius:var(--radius)}
+.media-card p{overflow-wrap:anywhere}
+@media(max-width:1050px){.media-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:500px){.media-grid{grid-template-columns:1fr}}

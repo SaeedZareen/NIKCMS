@@ -1,4 +1,4 @@
 <!doctype html>
 <html lang="{{ record.locale }}" dir="{{ record.direction }}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ record.seo_title|default(record.title) }} | {{ site }}</title><meta name="description" content="{{ record.seo_description }}"><link rel="stylesheet" href="{{ asset('vendor/vazirmatn/400.css') }}"><link rel="stylesheet" href="{{ asset('vendor/noto-sans/400.css') }}"><link rel="stylesheet" href="{{ asset('site.css') }}"></head>
-<body><main id="main"><p class="site-brand">{{ site }}</p><article><h1>{{ record.title }}</h1><p>{{ record.description }}</p></article></main></body></html>
+<body>{% if shared %}{% include 'public-header.twig' %}{% endif %}<main id="main"><article><h1>{{ record.title }}</h1><p>{{ record.description }}</p></article></main>{% if shared %}{% include 'public-footer.twig' %}{% endif %}</body></html>

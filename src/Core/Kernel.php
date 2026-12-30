@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace NikCms\Core;
 
 use NikCms\Auth\Authentication;
+use NikCms\Site\{SiteSchema,SiteStore,SiteController,MediaStore};
 use NikCms\Catalog\{CatalogSchema,CatalogStore,ProductLocales,ImportStage,CatalogController};
 use Symfony\Component\HttpFoundation\{Request,Response,RedirectResponse};
 use Symfony\Component\Routing\{Route,RouteCollection,RequestContext};
@@ -43,6 +44,13 @@ final class Kernel
             'product_preview'=>['/admin/products/preview',['GET']],
             'product_publish'=>['/admin/products/publish',['POST']],
             'public_product'=>['/product',['GET']],
+            'public_page'=>['/page',['GET']],
+            'public_media'=>['/media',['GET']],
+            'site_media'=>['/admin/site/media',['GET','POST']],
+            'site_edit'=>['/admin/site/edit',['GET','POST']],
+            'site_preview'=>['/admin/site/preview',['GET']],
+            'site_publish'=>['/admin/site/publish',['POST']],
+            'site_languages'=>['/admin/site/languages',['GET','POST']],
         ] as $name=>[$path,$methods]) {
             $routes->add($name,new Route($path, methods:$methods));
         }
@@ -71,7 +79,7 @@ final class Kernel
         if ($name === 'install') return $this->view->render('error.twig',['title'=>'نصب انجام شده','message'=>'راه اندازی اولیه قبلا انجام شده است.'],409);
         $db=Database::connect($this->config->db());
         $schema=(int)$db->query('SELECT MAX(version) FROM nk_schema')->fetchColumn();
-        if (!in_array($schema,[1,CatalogSchema::VERSION],true)) {
+        if (!in_array($schema,[1,2,SiteSchema::VERSION],true)) {
             return $this->view->render('error.twig',['title'=>'نیاز به بررسی ساختار','message'=>'ساختار دیتابیس با این نسخه سازگار نیست.'],503);
         }
         $auth=new Authentication($db,$this->config->storage);
@@ -81,11 +89,18 @@ final class Kernel
         $theme=$settings->get('theme');
         $theme=Theme::valid($theme) ? $theme : Theme::DEFAULT;
         $common=['site'=>$site,'theme'=>$theme,'user'=>$user,'route'=>$name];
-        if ($name === 'public_product' && $schema===CatalogSchema::VERSION) {
-            $catalog=new CatalogController(new CatalogStore($db),new ProductLocales($db),new ImportStage($this->config->storage),$this->view,$this->csrf);
+        if ($name === 'public_product' && $schema===SiteSchema::VERSION) {
+            $catalog=new CatalogController(new CatalogStore($db),new ProductLocales($db),new ImportStage($this->config->storage),$this->view,$this->csrf,new SiteController(new SiteStore($db),$this->view,$this->csrf,new MediaStore($db,$this->config->storage)));
             return $catalog->publicPage($request->query->getString('locale'),$request->query->getString('slug'),$common);
         }
+        if ($schema===SiteSchema::VERSION && in_array($name,['home','public_page','public_media'],true)){
+            $public=new SiteController(new SiteStore($db),$this->view,$this->csrf,new MediaStore($db,$this->config->storage));
+            if($name==='public_media')return $public->image($request->query->getInt('id'),$user);
+            $locale=$request->query->getString('locale','fa');
+            return $name==='home'?$public->home($locale,$common):$public->publicPage($locale,$request->query->getString('slug'),$common);
+        }
         if ($name === 'home') return $this->view->render('private.twig', $common);
+        if ($name === 'public_page' || $name === 'public_product') return $this->error(503);
         if ($name === 'login') {
             if ($user!==null) return $this->redirect('/admin');
             if ($request->isMethod('POST')) {
@@ -107,7 +122,7 @@ final class Kernel
             $auth->logout();
             return $this->redirect('/login');
         }
-        if ($schema===1) {
+        if ($schema<SiteSchema::VERSION) {
             if ($user['role']!=='owner') return $this->error(403);
             if ($name!=='upgrade') return $this->redirect('/admin/upgrade');
             if (!$request->isMethod('POST')) return $this->view->render('upgrade.twig',$common+['title'=>'ارتقای ساختار']);
@@ -116,12 +131,15 @@ final class Kernel
             $q=$db->prepare('SELECT GET_LOCK(?,5)');$q->execute([$lock]);
             if ((int)$q->fetchColumn()!==1) return $this->error(409);
             try {
-                if ((int)$db->query('SELECT MAX(version) FROM nk_schema')->fetchColumn()===1) {
-                    CatalogSchema::apply($db);
+                $current=(int)$db->query('SELECT MAX(version) FROM nk_schema')->fetchColumn();
+                if ($current<SiteSchema::VERSION) {
+                    if ($current===1) CatalogSchema::apply($db);
+                    SiteSchema::apply($db);
                     $db->beginTransaction();
                     try {
-                        $db->exec('INSERT INTO nk_schema(version) VALUES(2)');
-                        Database::audit($db,$user['id'],'schema.upgraded',['version'=>2]);
+                        if ($current===1) $db->exec('INSERT INTO nk_schema(version) VALUES(2)');
+                        $db->exec('INSERT INTO nk_schema(version) VALUES(3)');
+                        Database::audit($db,$user['id'],'schema.upgraded',['version'=>3]);
                         $db->commit();
                     } catch (\Throwable $e) {if ($db->inTransaction()) $db->rollBack();throw $e;}
                 }
@@ -129,12 +147,15 @@ final class Kernel
             return $this->redirect('/admin');
         }
         if ($name==='upgrade') return $this->redirect('/admin');
+        if (in_array($name,['site_edit','site_preview','site_publish','site_languages','site_media'],true)){
+            return (new SiteController(new SiteStore($db),$this->view,$this->csrf,new MediaStore($db,$this->config->storage)))->handle($name,$request,$user,$common);
+        }
         if (in_array($name,['products','catalog_import','catalog_commit','product_edit','product_preview','product_publish'],true)) {
             $catalog=new CatalogController(new CatalogStore($db),new ProductLocales($db),new ImportStage($this->config->storage),$this->view,$this->csrf);
             return $catalog->handle($name,$request,$user,$common);
         }
         if ($name === 'dashboard') {
-            return $this->view->render('dashboard.twig',$common+['title'=>'داشبورد']);
+            return $this->view->render('dashboard.twig',$common+['title'=>'داشبورد','home_live'=>(new SiteStore($db))->published('home','fa')!==null]);
         }
         if ($name === 'appearance') {
             if ($user['role']!=='owner') return $this->error(403);

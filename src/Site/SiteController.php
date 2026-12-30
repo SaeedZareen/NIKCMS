@@ -1,0 +1,123 @@
+<?php
+declare(strict_types=1);
+namespace NikCms\Site;
+
+use NikCms\Core\View;
+use Symfony\Component\HttpFoundation\{Request,Response,RedirectResponse,File\UploadedFile};
+use Symfony\Component\Security\Csrf\{CsrfToken,CsrfTokenManager};
+
+final readonly class SiteController
+{
+    public function __construct(private SiteStore $store,private View $view,private CsrfTokenManager $csrf,private MediaStore $media){}
+    /** @param array{id:int,username:string,role:string} $user @param array<string,mixed> $common */
+    public function handle(string $route,Request $request,array $user,array $common):Response
+    {
+        $owner=$user['role']==='owner';
+        $locale=$request->query->getString('locale','fa');$key=$request->query->getString('key','home');
+        try{
+            if($route==='site_media'){
+                if($request->isMethod('POST')){
+                    if(!$owner||!$this->valid($request,'site-media'))return $this->error($common,403,'درخواست مجاز نیست.');
+                    $file=$request->files->get('image');
+                    if(!$file instanceof UploadedFile||!$file->isValid()||$file->getSize()>MediaStore::MAX_BYTES)throw new \DomainException('تصویر معتبر و حداکثر 6 مگابایت انتخاب کنید.');
+                    $this->media->add($file->getContent(),$request->request->getString('label'),$user['id']);
+                    return $this->redirect('/admin/site/media');
+                }
+                return $this->view->render('site-media.twig',$common+['title'=>'کتابخانه رسانه','media'=>$this->media->list()]);
+            }
+            if($route==='site_languages'){
+                if(!$owner)return $this->error($common,403,'دسترسی لازم را ندارید.');
+                if($request->isMethod('POST')){
+                    if(!$this->valid($request,'site-language'))return $this->error($common,403,'درخواست معتبر نیست.');
+                    $this->store->addLanguage($request->request->getString('code'),$request->request->getString('label'),$request->request->getString('direction'),$user['id']);
+                    return $this->redirect('/admin/site/languages');
+                }
+                return $this->view->render('site-languages.twig',$common+['title'=>'زبان های سایت','languages'=>$this->store->languages(false)]);
+            }
+            $language=$this->store->language($locale);
+            if(!TemplateRegistry::valid($key)||$language===null)return $this->error($common,404,'قالب یا زبان یافت نشد.');
+            $state=$this->store->draft($key,$locale);
+            if($route==='site_edit'){
+                if($request->isMethod('POST')){
+                    if(!$this->valid($request,'site-edit:'.$key.':'.$locale))return $this->error($common,403,'درخواست معتبر نیست.');
+                    $input=[];foreach(array_keys(TemplateRegistry::empty($key)) as $field){
+                        $input[$field]=in_array($field,['header','footer'],true)?$request->request->all($field):$request->request->getString($field);
+                    }
+                    if($key===TemplateRegistry::SHARED&&$input['logo_id']!==''&&!$this->media->exists((int)$input['logo_id']))throw new \DomainException('لوگو یافت نشد.');
+                    $this->store->save($key,$locale,$request->request->getInt('version',-1),$input,$user['id']);
+                    return $this->redirect('/admin/site/edit',['key'=>$key,'locale'=>$locale]);
+                }
+                return $this->view->render('site-edit.twig',$common+['title'=>'صفحات و ناوبری سایت','key'=>$key,'language'=>$language,'languages'=>$this->store->languages(),'pages'=>TemplateRegistry::PAGES,'state'=>$state,'history'=>$this->store->history($key,$locale),'media'=>$key===TemplateRegistry::SHARED?$this->media->list():[]]);
+            }
+            if($route==='site_publish'){
+                if(!$owner||!$this->valid($request,'site-publish:'.$key.':'.$locale))return $this->error($common,403,'درخواست مجاز نیست.');
+                $this->store->publish($key,$locale,$request->request->getInt('version',-1),$request->request->getInt('revision_id',0),$user['id']);
+                return $this->redirect('/admin/site/edit',['key'=>$key,'locale'=>$locale]);
+            }
+            if($route==='site_preview'){
+                if($state['draft_id']===null)return $this->error($common,404,'پیش نویس ذخیره نشده است.');
+                $page=$key===TemplateRegistry::SHARED?($this->store->published('home',$locale)??['title'=>$state['data']['brand'],'slug'=>'home','lead'=>'','body'=>$state['data']['tagline'],'seo_title'=>'','seo_description'=>'']):$state['data'];
+                $layout=$key===TemplateRegistry::SHARED?$state['data']:$this->store->published(TemplateRegistry::SHARED,$locale);
+                return $this->renderPage($page,$language,$layout,$common,true,$key);
+            }
+            return $this->error($common,404,'صفحه یافت نشد.');
+        }catch(\DomainException $e){return $this->error($common,409,$e->getMessage());}
+    }
+    /** @param array<string,mixed> $common */
+    public function publicPage(string $locale,string $slug,array $common):Response
+    {
+        $language=$this->store->language($locale);
+        $key=$this->store->keyForSlug($locale,$slug);
+        if($language===null||$key===null)return $this->error($common,404,'صفحه یافت نشد.');
+        $page=$this->store->published($key,$locale);
+        if($page===null)return $this->error($common,404,'صفحه یافت نشد.');
+        if($page['slug']!==$slug)return new RedirectResponse($this->view->url('/page',['locale'=>$locale,'slug'=>$page['slug']]),301);
+        return $this->renderPage($page,$language,$this->store->published(TemplateRegistry::SHARED,$locale),$common,false,$key);
+    }
+    /** @param array<string,mixed> $page @param array<string,mixed> $language @param array<string,mixed>|null $layout @param array<string,mixed> $common */
+    private function renderPage(array $page,array $language,?array $layout,array $common,bool $preview,string $key):Response
+    {
+        $shared=$this->publicLayout($language['code'],$layout);
+        $response=$this->view->render('public-page.twig',$common+['title'=>$page['title'],'record'=>$page,'language'=>$language,'shared'=>$shared,'preview'=>$preview,'key'=>$key]);
+        if($preview)$response->headers->set('Cache-Control','private, no-store');
+        return $response;
+    }
+    /** @param array<string,mixed>|null $layout @return array<string,mixed> */
+    public function publicLayout(string $locale,?array $layout=null):array
+    {
+        $layout??=$this->store->published(TemplateRegistry::SHARED,$locale);
+        $layout??=TemplateRegistry::empty(TemplateRegistry::SHARED);
+        $home=$this->store->published('home',$locale);
+        $logo=(int)($layout['logo_id']??0);
+        $layout['logo_url']=$logo>0&&$this->media->exists($logo)?$this->view->url('/media',['id'=>(string)$logo]):null;
+        $layout['home_url']=$home===null?null:$this->view->url('/page',['locale'=>$locale,'slug'=>$home['slug']]);
+        foreach(['header','footer'] as $zone){
+            $links=[];
+            foreach($layout[$zone] as $link){
+                $target=$this->store->published($link['target'],$locale);
+                if($target!==null)$links[]=['label'=>$link['label'],'url'=>$this->view->url('/page',['locale'=>$locale,'slug'=>$target['slug']])];
+            }
+            $layout[$zone]=$links;
+        }
+        return $layout;
+    }
+    /** @param array<string,mixed> $common */
+    public function home(string $locale,array $common):Response
+    {
+        $page=$this->store->published('home',$locale);
+        if($page===null)return $this->view->render('private.twig',$common);
+        return $this->publicPage($locale,$page['slug'],$common);
+    }
+    /** @param array<string,mixed>|null $user */
+    public function image(int $id,?array $user):Response
+    {
+        $record=$this->media->find($id);
+        if($record===null||($user===null&&!$this->media->publicReference($id)))return new Response('',404);
+        return new Response($this->media->content($record),200,['Content-Type'=>$record['mime'],'Content-Disposition'=>'inline','Cache-Control'=>'private, no-store']);
+    }
+    private function valid(Request $r,string $id):bool{return $this->csrf->isTokenValid(new CsrfToken($id,$r->request->getString('_csrf')));}
+    /** @param array<string,string> $params */
+    private function redirect(string $path,array $params=[]):Response{return new RedirectResponse($this->view->url($path,$params),303);}
+    /** @param array<string,mixed> $common */
+    private function error(array $common,int $status,string $message):Response{return $this->view->render('error.twig',$common+['title'=>'درخواست انجام نشد','message'=>$message],$status);}
+}

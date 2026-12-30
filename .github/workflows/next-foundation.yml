@@ -1,7 +1,7 @@
-name: Next catalog translation — independent acceptance
+name: Next site connector — independent acceptance
 on:
   push:
-    branches: [next/catalog-translation]
+    branches: [next/site-connector]
   workflow_dispatch:
 permissions:
   contents: read

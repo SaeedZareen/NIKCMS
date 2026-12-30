@@ -11,11 +11,11 @@
         <h3 id="workspace-nav">فضای کار</h3>
         <ul><li><a href="{{ url('/admin') }}"{% if route == 'dashboard' %} aria-current="page"{% endif %}>{{ icon('layout-dashboard') }}<span>داشبورد</span></a></li></ul>
       </div>
-      <div role="group" aria-labelledby="content-nav"><h3 id="content-nav">محتوای سایت</h3><ul><li><a href="{{ url('/admin/products') }}"{% if route in ['products','catalog_import','product_edit','product_preview'] %} aria-current="page"{% endif %}>{{ icon('box') }}<span>محصولات</span></a></li></ul></div>
+      <div role="group" aria-labelledby="content-nav"><h3 id="content-nav">محتوای سایت</h3><ul><li><a href="{{ url('/admin/products') }}"{% if route in ['products','catalog_import','product_edit','product_preview'] %} aria-current="page"{% endif %}>{{ icon('box') }}<span>محصولات</span></a></li><li><a href="{{ url('/admin/site/edit') }}"{% if route in ['site_edit','site_preview'] %} aria-current="page"{% endif %}>{{ icon('file-text') }}<span>صفحات و ناوبری</span></a></li><li><a href="{{ url('/admin/site/media') }}"{% if route == 'site_media' %} aria-current="page"{% endif %}>{{ icon('file-text') }}<span>کتابخانه رسانه</span></a></li></ul></div>
       {% if user.role == 'owner' %}
       <div role="group" aria-labelledby="settings-nav">
         <h3 id="settings-nav">تنظیمات سامانه</h3>
-        <ul><li><a href="{{ url('/admin/appearance') }}"{% if route == 'appearance' %} aria-current="page"{% endif %}>{{ icon('palette') }}<span>ظاهر پنل</span></a></li></ul>
+        <ul><li><a href="{{ url('/admin/site/languages') }}"{% if route == 'site_languages' %} aria-current="page"{% endif %}>{{ icon('globe') }}<span>زبان های سایت</span></a></li><li><a href="{{ url('/admin/appearance') }}"{% if route == 'appearance' %} aria-current="page"{% endif %}>{{ icon('palette') }}<span>ظاهر پنل</span></a></li></ul>
       </div>
       {% endif %}
     </section>
@@ -40,6 +40,6 @@
       {% if message %}<div class="alert" role="status">{{ message }}</div>{% endif %}
       {% block content %}{% endblock %}
   </div>
-  <footer class="workspace-footer"><span>{{ site }}</span><span dir="ltr">NIKCMS • Foundation</span></footer>
+  <footer class="workspace-footer"><span>{{ site }}</span><span dir="ltr">NIKCMS</span></footer>
 </main>
 {% endblock %}

@@ -1,0 +1,16 @@
+{% extends 'shell.twig' %}
+{% block content %}
+<header class="page-heading"><div><h1>زبان های سایت</h1><p class="muted">زبان محتوای عمومی مستقل از زبان پنل مدیریت است.</p></div></header>
+<section class="card"><header><h2>زبان های تعریف شده</h2></header><section class="table-wrap">
+<table class="table" aria-label="زبان ها"><thead><tr><th>نام</th><th>کد</th><th>جهت</th><th>وضعیت</th></tr></thead><tbody>
+{% for lang in languages %}<tr><td>{{ lang.label }}</td><td dir="ltr">{{ lang.code }}</td><td dir="ltr">{{ lang.direction|upper }}</td><td><span class="badge" data-variant="outline">{{ lang.enabled?'فعال':'غیرفعال' }}</span></td></tr>{% endfor %}
+</tbody></table></section></section>
+<section class="card"><header><h2>افزودن زبان</h2><p>برای مثال ترکی (tr)، آلمانی (de) یا فارسی افغانستان (fa-af).</p></header><section>
+<form class="form form-stack" action="{{ url('/admin/site/languages') }}" method="post">
+<input type="hidden" name="_csrf" value="{{ csrf('site-language') }}">
+<div class="language-grid">
+<div class="field"><label class="label" for="language-code">کد زبان</label><input id="language-code" class="input" name="code" dir="ltr" maxlength="35" placeholder="de" required></div>
+<div class="field"><label class="label" for="language-label">نام نمایشی</label><input id="language-label" class="input" name="label" maxlength="100" required></div>
+<div class="field"><label class="label" for="language-direction">جهت نوشتار</label><select class="select" id="language-direction" name="direction"><option value="ltr">چپ به راست</option><option value="rtl">راست به چپ</option></select></div>
+</div><div class="actions"><button class="btn" type="submit">افزودن زبان</button></div></form></section></section>
+{% endblock %}

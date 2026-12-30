@@ -1,3 +1,4 @@
+import {testSite} from './site-flow.mjs';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs/promises';
@@ -75,5 +76,7 @@ test('real installer, access, CSRF, persistence, eight themes and responsive bro
   await page.getByRole('button',{name:'ورود',exact:true}).click();
   await page.setViewportSize({width:1440,height:900});
   await testCatalog({page,request},testInfo);
+  await page.setViewportSize({width:1440,height:900});
+  await testSite({page,request},testInfo);
   expect(external).toEqual([]);expect(failed).toEqual([]);expect(errors).toEqual([]);
 });

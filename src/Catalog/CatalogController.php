@@ -9,7 +9,7 @@ use Symfony\Component\Security\Csrf\{CsrfToken,CsrfTokenManager};
 final readonly class CatalogController
 {
     public function __construct(private CatalogStore $store,private ProductLocales $locales,private ImportStage $stage,
-        private View $view,private CsrfTokenManager $csrf) {}
+        private View $view,private CsrfTokenManager $csrf,private ?\NikCms\Site\SiteController $site=null) {}
 
     /** @param array{id:int,username:string,role:string} $user @param array<string,mixed> $common */
     public function handle(string $route,Request $request,array $user,array $common): Response
@@ -80,7 +80,7 @@ final readonly class CatalogController
     {
         $record=$this->locales->published($locale,$slug);
         if ($record===null) return $this->error($common,404,'محصول منتشر نشده یا یافت نشد.');
-        return $this->view->render('public-product.twig',$common+['title'=>$record['title'],'record'=>$record]);
+        return $this->view->render('public-product.twig',$common+['title'=>$record['title'],'record'=>$record,'shared'=>$this->site?->publicLayout($locale)]);
     }
 
     private function valid(Request $request,string $name): bool {return $this->csrf->isTokenValid(new CsrfToken($name,$request->request->getString('_csrf')));}

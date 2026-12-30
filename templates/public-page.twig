@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="{{ language.code }}" dir="{{ language.direction }}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ record.seo_title|default(record.title) }} | {{ shared.brand|default(site) }}</title><meta name="description" content="{{ record.seo_description }}">{% if preview %}<meta name="robots" content="noindex,nofollow">{% endif %}<link rel="stylesheet" href="{{ asset('vendor/vazirmatn/400.css') }}"><link rel="stylesheet" href="{{ asset('vendor/noto-sans/400.css') }}"><link rel="stylesheet" href="{{ asset('site.css') }}"></head>
+<body>{% if preview %}<div class="preview-strip" lang="fa" dir="rtl">پیش نمایش خصوصی <a href="{{ url('/admin/site/edit',{'key':key,'locale':language.code}) }}">بازگشت به ویرایش</a></div>{% endif %}
+{% include 'public-header.twig' %}
+<main id="main"><article><h1>{{ record.title }}</h1>{% if record.lead %}<p class="page-lead">{{ record.lead }}</p>{% endif %}<p>{{ record.body }}</p></article></main>
+{% include 'public-footer.twig' %}</body></html>
