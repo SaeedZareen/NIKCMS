@@ -32,6 +32,7 @@ final readonly class CatalogStore
     /** @return array{rows:list<array<string,mixed>>,fingerprint:string,conflicts:int,new:int,updated:int,same:int,unapproved:int} */
     public function preview(EntryEnvelope $source): array
     {
+        $labels=[];foreach($source->metadata['fields'] as $field)if(is_array($field)&&is_string($field['key']??null)&&is_string($field['label']??null))$labels[$field['key']]=$field['label'];
         $rows=[];$conflicts=0;$new=0;$same=0;$updated=0;
         $q=$this->db->prepare('SELECT id,source_version,source_hash,source_values FROM nk_products WHERE id=?');
         $code=$this->db->prepare('SELECT id FROM nk_products WHERE source_code=?');
@@ -53,7 +54,8 @@ final readonly class CatalogStore
                 foreach(array_unique(array_merge(array_keys($old),array_keys($p['values']))) as $field)
                     if(!array_key_exists($field,$old)||!array_key_exists($field,$p['values'])||$old[$field]!==$p['values'][$field])$changes[]=$field;
             }
-            $rows[]=['id'=>$p['id'],'name'=>$p['name_fa'],'code'=>$p['code'],'version'=>$p['version'],'state'=>$state,'changes'=>$changes,
+            $changedLabels=array_map(static fn(string $field):string=>$labels[$field]??$field,$changes);
+            $rows[]=['id'=>$p['id'],'name'=>$p['name_fa'],'code'=>$p['code'],'version'=>$p['version'],'state'=>$state,'changes'=>$changes,'change_labels'=>$changedLabels,
              'stored_version'=>is_array($current)?(int)$current['source_version']:null,'stored_hash'=>is_array($current)?$current['source_hash']:null];
         }
         $fingerprint=hash('sha256',$source->digest.json_encode($rows,JSON_THROW_ON_ERROR));

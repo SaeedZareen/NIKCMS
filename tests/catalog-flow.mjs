@@ -54,7 +54,8 @@ export async function testCatalog({page,request},testInfo){
   await page.getByRole('link',{name:'مدیریت محصول',exact:true}).click();
   await expect(page.getByRole('table',{name:'بسته بندی ها'}).locator('tbody tr')).toHaveCount(4);
   await expect(page.getByRole('table',{name:'بسته بندی ها'})).toContainText('قوطی فلزی');
-  await page.getByRole('link',{name:/English/}).click();
+  await page.locator('#product-locale').selectOption('en');
+  await page.getByRole('button',{name:'باز کردن زبان'}).click();
   await page.locator('#product-title').fill('English fixture coating');
   await page.locator('#slug').fill('english-fixture');
   await page.locator('#description').fill('Private English draft <script>alert(1)</script>');

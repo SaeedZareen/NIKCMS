@@ -75,6 +75,7 @@ test('real installer, access, CSRF, persistence, eight themes and responsive bro
   await page.locator('#username').fill(owner);
   await page.locator('#password').fill(pw);
   await page.getByRole('button',{name:'ورود',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'داشبورد',exact:true})).toBeVisible();
   await page.setViewportSize({width:1440,height:900});
   await testCatalog({page,request},testInfo);
   await page.setViewportSize({width:1440,height:900});
