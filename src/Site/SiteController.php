@@ -41,13 +41,13 @@ final readonly class SiteController
                 if($request->isMethod('POST')){
                     if(!$this->valid($request,'site-edit:'.$key.':'.$locale))return $this->error($common,403,'درخواست معتبر نیست.');
                     $input=[];foreach(array_keys(TemplateRegistry::empty($key)) as $field){
-                        $input[$field]=in_array($field,['header','footer'],true)?$request->request->all($field):$request->request->getString($field);
+                        $input[$field]=in_array($field,['header','footer','external'],true)?$request->request->all($field):$request->request->getString($field);
                     }
                     if($key===TemplateRegistry::SHARED&&$input['logo_id']!==''&&!$this->media->exists((int)$input['logo_id']))throw new \DomainException('لوگو یافت نشد.');
                     $this->store->save($key,$locale,$request->request->getInt('version',-1),$input,$user['id']);
                     return $this->redirect('/admin/site/edit',['key'=>$key,'locale'=>$locale]);
                 }
-                return $this->view->render('site-edit.twig',$common+['title'=>'صفحات و ناوبری سایت','key'=>$key,'language'=>$language,'languages'=>$this->store->languages(),'pages'=>TemplateRegistry::PAGES,'state'=>$state,'history'=>$this->store->history($key,$locale),'media'=>$key===TemplateRegistry::SHARED?$this->media->list():[]]);
+                return $this->view->render('site-edit.twig',$common+['title'=>'صفحات و ناوبری سایت','key'=>$key,'language'=>$language,'languages'=>$this->store->languages(),'pages'=>TemplateRegistry::PAGES,'state'=>$state,'history'=>$this->store->history($key,$locale),'media'=>$key===TemplateRegistry::SHARED?$this->media->list():[],'targets'=>$key===TemplateRegistry::SHARED?$this->store->productTargets():[]]);
             }
             if($route==='site_publish'){
                 if(!$owner||!$this->valid($request,'site-publish:'.$key.':'.$locale))return $this->error($common,403,'درخواست مجاز نیست.');
@@ -91,11 +91,17 @@ final readonly class SiteController
         $logo=(int)($layout['logo_id']??0);
         $layout['logo_url']=$logo>0&&$this->media->exists($logo)?$this->view->url('/media',['id'=>(string)$logo]):null;
         $layout['home_url']=$home===null?null:$this->view->url('/page',['locale'=>$locale,'slug'=>$home['slug']]);
+        $layout['external']=$layout['external']??[];
         foreach(['header','footer'] as $zone){
             $links=[];
             foreach($layout[$zone] as $link){
-                $target=$this->store->published($link['target'],$locale);
-                if($target!==null)$links[]=['label'=>$link['label'],'url'=>$this->view->url('/page',['locale'=>$locale,'slug'=>$target['slug']])];
+                $url=$this->targetUrl($link['target'],$locale);
+                $children=[];
+                foreach($link['children']??[] as $child){
+                    $childUrl=$this->targetUrl($child['target'],$locale);
+                    if($childUrl!==null)$children[]=['label'=>$child['label'],'url'=>$childUrl];
+                }
+                if($url!==null||$children!==[])$links[]=['label'=>$link['label'],'url'=>$url,'children'=>$children];
             }
             $layout[$zone]=$links;
         }
@@ -107,6 +113,16 @@ final readonly class SiteController
         $page=$this->store->published('home',$locale);
         if($page===null)return $this->view->render('private.twig',$common);
         return $this->publicPage($locale,$page['slug'],$common);
+    }
+    private function targetUrl(string $target,string $locale):?string
+    {
+        if(str_starts_with($target,'product:')){
+            $slug=$this->store->productSlug(substr($target,8),$locale);
+            return $slug===null?null:$this->view->url('/product',['locale'=>$locale,'slug'=>$slug]);
+        }
+        if(!isset(TemplateRegistry::PAGES[$target]))return null;
+        $doc=$this->store->published($target,$locale);
+        return $doc===null?null:$this->view->url('/page',['locale'=>$locale,'slug'=>$doc['slug']]);
     }
     /** @param array<string,mixed>|null $user */
     public function image(int $id,?array $user):Response

@@ -10,6 +10,13 @@ export async function testSite({page,request},testInfo){
   await page.getByRole('button',{name:'افزودن زبان'}).click();
   await expect(page.getByRole('table',{name:'زبان ها'})).toContainText('Deutsch');
   expect((await page.request.post(route('/admin/site/languages'),{form:{code:'xx',label:'X',direction:'ltr'}})).status()).toBe(403);
+  const productId='be123100-1302-4000-8000-000000000001';
+  await page.goto(route('/admin/products/edit',{id:productId,locale:'de'}));
+  await page.locator('#product-title').fill('Deutsches Testprodukt');
+  await page.locator('#slug').fill('testprodukt');
+  await page.locator('#description').fill('Testprodukt Beschreibung');
+  await page.getByRole('button',{name:'ذخیره پیش نویس'}).click();
+  await page.getByRole('button',{name:'انتشار فقط Deutsch'}).click();
   await navigate('about');
   await expect(page.locator('#site-locale')).toHaveValue('de');
   const fill=async(title,slug,body)=>{
@@ -57,6 +64,12 @@ export async function testSite({page,request},testInfo){
   await page.locator('#header-target-0').selectOption('about');
   await page.locator('#header-label-1').fill('Kontakt');
   await page.locator('#header-target-1').selectOption('contact');
+  await page.locator('#header-label-2').fill('Produkte');
+  await page.getByText('زیرمنوهای گروه 3',{exact:true}).click();
+  await page.locator('#header-2-child-label-0').fill('Testprodukt');
+  await page.locator('#header-2-child-target-0').selectOption('product:'+productId);
+  await page.locator('#external-label-0').fill('Partner');
+  await page.locator('#external-url-0').fill('https://example.invalid/partner');
   await page.getByRole('tab',{name:'فوتر',exact:true}).click();
   await page.locator('#footer-label-0').fill('Über uns');
   await page.locator('#footer-target-0').selectOption('about');
@@ -66,7 +79,14 @@ export async function testSite({page,request},testInfo){
   await expect(page.locator('header .site-brand')).toHaveText('Fixture Paint');
   await expect(page.locator('.site-logo')).toBeVisible();
   const mediaResponse=await request.get(mediaUrl);expect(mediaResponse.status()).toBe(200);expect(mediaResponse.headers()['content-type']).toBe('image/png');
-  await expect(page.locator('header nav a')).toHaveCount(1); // unpublished contact omitted
+  await expect(page.locator('header nav > a')).toHaveCount(1); // unpublished contact omitted
+  await expect(page.locator('.site-topbar a')).toHaveAttribute('href','https://example.invalid/partner');
+  await page.getByText('Produkte',{exact:true}).click();
+  await expect(page.getByRole('link',{name:'Testprodukt'})).toBeVisible();
+  await page.getByRole('link',{name:'Testprodukt'}).click();
+  await expect(page.locator('h1')).toHaveText('Deutsches Testprodukt');
+  await expect(page.locator('header .site-logo')).toBeVisible();
+  await page.goto(publicPath('uber-uns'));
   await expect(page.locator('footer nav a')).toHaveCount(1);
   await page.screenshot({path:testInfo.outputPath('site-published-de.png'),fullPage:true});
   await navigate('about');
@@ -80,7 +100,7 @@ export async function testSite({page,request},testInfo){
   const redirect=await request.get(publicPath('uber-uns'),{maxRedirects:0});
   expect(redirect.status()).toBe(301);expect(redirect.headers().location).toContain('unternehmen');
   await page.goto(publicPath('unternehmen'));
-  await expect(page.locator('header nav a')).toHaveAttribute('href',/unternehmen/);
+  await expect(page.locator('header nav > a')).toHaveAttribute('href',/unternehmen/);
   await expect(page.locator('h1')).toHaveText('Über uns neu');
   await navigate('about');
   await page.getByRole('button',{name:'انتشار نسخه 1'}).click();

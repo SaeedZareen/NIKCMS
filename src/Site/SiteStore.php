@@ -89,6 +89,16 @@ final readonly class SiteStore
         $q=$this->db->prepare('SELECT r.document FROM nk_site_documents d JOIN nk_site_revisions r ON r.id=d.published_id JOIN nk_languages l ON l.code=d.locale AND l.enabled=1 WHERE d.template_key=? AND d.locale=?');
         $q->execute([$key,$locale]);$v=$q->fetchColumn();return $v===false?null:json_decode((string)$v,true,flags:JSON_THROW_ON_ERROR);
     }
+    /** @return list<array<string,mixed>> */
+    public function productTargets():array
+    {
+        return $this->db->query('SELECT id,name_fa FROM nk_products ORDER BY name_fa,id LIMIT 1000')->fetchAll();
+    }
+    public function productSlug(string $id,string $locale):?string
+    {
+        $q=$this->db->prepare('SELECT t.slug FROM nk_product_routes t JOIN nk_product_locales p ON p.product_id=t.product_id AND p.locale=t.locale AND p.published_id IS NOT NULL JOIN nk_languages l ON l.code=t.locale AND l.enabled=1 WHERE t.product_id=? AND t.locale=?');
+        $q->execute([$id,$locale]);$v=$q->fetchColumn();return is_string($v)?$v:null;
+    }
     public function keyForSlug(string $locale,string $slug):?string
     {
         $q=$this->db->prepare('SELECT template_key FROM nk_site_routes WHERE locale=? AND slug=?');$q->execute([$locale,$slug]);$v=$q->fetchColumn();return is_string($v)?$v:null;

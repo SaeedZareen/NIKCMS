@@ -16,3 +16,8 @@ html{font-family:Vazirmatn,"Noto Sans",system-ui,sans-serif;background:#f8fafc;c
 .page-lead{color:#475569;font-size:1.05rem}
 @media(max-width:700px){.site-nav{display:grid;gap:12px}.site-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}.site-footer-grid{grid-template-columns:1fr;gap:20px}.site-topbar{justify-content:start}}
 .site-nav .site-brand{display:inline-flex;align-items:center;gap:10px}.site-logo{width:48px;height:48px;object-fit:contain}
+.site-topbar a{color:#003087;text-decoration:none}
+.site-menu-group{position:relative;min-width:0;color:#003087}
+.site-menu-group summary{cursor:pointer;line-height:1.75;padding:5px 0}
+.site-submenu{position:absolute;inset-inline-end:0;inset-block-start:100%;min-width:200px;max-width:280px;background:#fff;border:1px solid #dbe3eb;border-radius:8px;padding:12px;z-index:10;box-shadow:0 10px 24px #0f172a18;display:grid;gap:6px;overflow-wrap:anywhere}
+@media(max-width:700px){.site-submenu{position:static;min-width:0;max-width:100%;box-shadow:none;padding:7px}.site-menu-group summary{overflow-wrap:anywhere}}

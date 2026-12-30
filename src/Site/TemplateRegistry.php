@@ -11,7 +11,7 @@ final class TemplateRegistry
     /** @return array<string,mixed> */
     public static function empty(string $key): array
     {
-        if ($key===self::SHARED) return ['brand'=>'','tagline'=>'','phone'=>'','email'=>'','address'=>'','copyright'=>'','logo_id'=>'','header'=>[],'footer'=>[]];
+        if ($key===self::SHARED) return ['brand'=>'','tagline'=>'','phone'=>'','email'=>'','address'=>'','copyright'=>'','logo_id'=>'','header'=>[],'footer'=>[],'external'=>[]];
         return ['title'=>'','slug'=>$key,'lead'=>'','body'=>'','seo_title'=>'','seo_description'=>''];
     }
     public static function slug(string $value): bool
@@ -42,18 +42,49 @@ final class TemplateRegistry
         foreach(['header'=>4,'footer'=>8] as $zone=>$limit) {
             $rows=$input[$zone]??[];
             if(!is_array($rows)||count($rows)>$limit) throw new \DomainException('تعداد لینک ها معتبر نیست.');
-            $document[$zone]=[];
-            foreach($rows as $row) {
+            $document[$zone]=[];$used=[];
+            foreach($rows as $row){
                 if(!is_array($row))throw new \DomainException('لینک معتبر نیست.');
                 $label=$row['label']??'';$target=$row['target']??'';
                 if(!is_string($label)||!is_string($target))throw new \DomainException('لینک معتبر نیست.');
                 $label=trim($label);$target=trim($target);
-                if($label===''&&$target==='')continue;
-                if($label===''||mb_strlen($label)>80||!isset(self::PAGES[$target]))throw new \DomainException('عنوان و مقصد صفحه را انتخاب کنید.');
-                if(in_array($target,array_column($document[$zone],'target'),true))throw new \DomainException('مقصد تکراری است.');
-                $document[$zone][]=['label'=>$label,'target'=>$target];
+                $children=[];
+                if($zone==='header'){
+                    $items=$row['children']??[];
+                    if(!is_array($items)||count($items)>8)throw new \DomainException('تعداد زیرمنوها معتبر نیست.');
+                    foreach($items as $item){
+                        if(!is_array($item)||!is_string($item['label']??null)||!is_string($item['target']??null))throw new \DomainException('زیرمنو معتبر نیست.');
+                        $childLabel=trim($item['label']);$childTarget=trim($item['target']);
+                        if($childLabel===''&&$childTarget==='')continue;
+                        self::validateLink($childLabel,$childTarget,$used);
+                        $children[]=['label'=>$childLabel,'target'=>$childTarget];
+                    }
+                }
+                if($label===''&&$target===''&&$children===[])continue;
+                if($label===''||mb_strlen($label)>80)throw new \DomainException('عنوان لینک الزامی است.');
+                if($target!==''||$children===[])self::validateLink($label,$target,$used);
+                $document[$zone][]=['label'=>$label,'target'=>$target,'children'=>$children];
             }
         }
+        // External brand-group links are explicitly limited to HTTPS.
+        $external=$input['external']??[];
+        if(!is_array($external)||count($external)>2)throw new \DomainException('تعداد لینک های بیرونی معتبر نیست.');
+        $document['external']=[];
+        foreach($external as $row){
+            if(!is_array($row)||!is_string($row['label']??null)||!is_string($row['url']??null))throw new \DomainException('لینک بیرونی معتبر نیست.');
+            $label=trim($row['label']);$url=trim($row['url']);
+            if($label===''&&$url==='')continue;
+            $parts=parse_url($url);
+            if($label===''||mb_strlen($label)>80||strlen($url)>512||!filter_var($url,FILTER_VALIDATE_URL)||!is_array($parts)||($parts['scheme']??'')!=='https'||isset($parts['user'])||isset($parts['pass']))throw new \DomainException('فقط آدرس معتبر HTTPS پذیرفته می شود.');
+            $document['external'][]=['label'=>$label,'url'=>$url];
+        }
         return $document;
+    }
+    /** @param list<string> $used */
+    private static function validateLink(string $label,string $target,array &$used):void
+    {
+        if($label===''||mb_strlen($label)>80||(!isset(self::PAGES[$target])&&!preg_match('/\Aproduct:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\z/',$target)))throw new \DomainException('عنوان و مقصد معتبر را انتخاب کنید.');
+        if(in_array($target,$used,true))throw new \DomainException('مقصد تکراری است.');
+        $used[]=$target;
     }
 }

@@ -22,4 +22,16 @@ final class SiteContractTest extends TestCase
         $this->expectException(DomainException::class);
         TemplateRegistry::validate('layout',['brand'=>'Example','header'=>[['label'=>'One','target'=>'about'],['label'=>'Two','target'=>'about']]]);
     }
+    public function testStableProductLinkAndGroup():void
+    {
+        $id='be123100-1302-4000-8000-000000000001';
+        $doc=TemplateRegistry::validate('layout',['brand'=>'Example','header'=>[['label'=>'Products','target'=>'','children'=>[['label'=>'Test','target'=>'product:'.$id]]]],'external'=>[['label'=>'Partner','url'=>'https://example.invalid/']]]);
+        self::assertSame('product:'.$id,$doc['header'][0]['children'][0]['target']);
+        self::assertSame('https://example.invalid/',$doc['external'][0]['url']);
+    }
+    public function testExternalUnsafeUrlRejected():void
+    {
+        $this->expectException(DomainException::class);
+        TemplateRegistry::validate('layout',['brand'=>'Example','external'=>[['label'=>'Bad','url'=>'javascript:alert(1)']]]);
+    }
 }

@@ -106,3 +106,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .site-tabs>[role=tablist]>[role=tab]{min-height:40px;padding-inline:12px;justify-content:center;text-align:center}
 .site-tabs>[role=tabpanel][hidden]{display:none!important}
 .layout-brand-panel:not([hidden]){display:grid;gap:14px}
+.site-tabs>[role=tablist]{margin-block-end:12px}
+.site-tabs>[role=tabpanel]:not([hidden]){padding-block-start:10px}
+.link-editor .accordion{min-width:0}.link-editor .accordion summary{font-size:.9rem;align-items:center;padding:8px;min-height:36px;border-radius:var(--radius);background:var(--muted)}
+.submenu-fields{display:grid;gap:12px;padding-block:12px}
+.header-external{margin-block-start:16px;display:grid;gap:12px}
