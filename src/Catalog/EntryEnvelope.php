@@ -7,13 +7,14 @@ namespace NikCms\Catalog;
  */
 final readonly class EntryEnvelope
 {
+    public const MAX_BYTES=8*1024*1024;
     /** @param array<string,mixed> $metadata @param list<array<string,mixed>> $products */
     private function __construct(public string $digest, public int $revision, public int $configRevision,
         public array $metadata, public array $products, public int $unapproved) {}
 
     public static function parse(string $json): self
     {
-        if (strlen($json)>8*1024*1024) throw new \DomainException('فایل از حد مجاز نسخه آزمایشی بزرگتر است.');
+        if (strlen($json)>self::MAX_BYTES) throw new \DomainException('فایل از حد مجاز نسخه آزمایشی بزرگتر است.');
         try {
             $document=json_decode($json,false,128,JSON_THROW_ON_ERROR);
             $schema=json_decode((string)file_get_contents(__DIR__.'/entry-envelope.schema.json'),false,128,JSON_THROW_ON_ERROR);

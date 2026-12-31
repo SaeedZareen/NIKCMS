@@ -35,3 +35,60 @@ document.addEventListener('invalid', event => {
     if(tab instanceof HTMLButtonElement)tab.click();
   }
 },true);
+
+// Optional bounded/resumable transport on HTTPS or localhost. The direct upload form
+// remains usable without this enhancement. Only a complete verified file opens a preview.
+const entryUploadForm=document.getElementById('entry-upload-form');
+if(entryUploadForm instanceof HTMLFormElement&&window.isSecureContext&&crypto.subtle){
+  const start=document.getElementById('entry-chunk-start');
+  const pause=document.getElementById('entry-chunk-pause');
+  const progress=document.getElementById('entry-chunk-progress');
+  const meter=document.getElementById('entry-chunk-meter');
+  const status=document.getElementById('entry-chunk-status');
+  const input=entryUploadForm.querySelector('input[type=file]');
+  const direct=entryUploadForm.querySelector('button[type=submit]');
+  const max=Number(entryUploadForm.dataset.uploadLimit);
+  let controller=null;
+  const digest=async blob=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())), b=>b.toString(16).padStart(2,'0')).join('');
+  async function post(url,fields,signal){
+    const form=new FormData();form.set('_csrf',entryUploadForm.dataset.uploadToken);
+    for(const [k,v] of Object.entries(fields))form.set(k,v);
+    const response=await fetch(url,{method:'POST',body:form,credentials:'same-origin',signal,redirect:'error',headers:{Accept:'application/json'}});
+    if(response.status===413)throw new Error('اندازه قطعه از سقف بارگذاری میزبان بیشتر است.');
+    let result;try{result=await response.json();}catch{throw new Error('پاسخ انتقال معتبر نیست؛ دوباره وارد سامانه شوید.');}
+    if(!response.ok)throw new Error(typeof result.error==='string'?result.error:'انتقال کامل نشد.');
+    return result;
+  }
+  start.hidden=false;
+  pause.addEventListener('click',()=>controller?.abort());
+  start.addEventListener('click',async()=>{
+    if(controller!==null)return;
+    const file=input.files?.[0];progress.hidden=false;
+    if(!file||file.size<1||file.size>max){status.textContent='فایل JSON معتبر و حداکثر 8 مگابایت انتخاب کنید.';return;}
+    controller=new AbortController();const signal=controller.signal;
+    start.disabled=true;direct.disabled=true;input.disabled=true;pause.hidden=false;meter.value=0;
+    let completed=false;
+    try{
+      status.textContent='در حال بررسی شناسه فایل...';
+      const whole=await digest(file);
+      if(signal.aborted)throw new DOMException('Aborted','AbortError');
+      const stage=await post(entryUploadForm.dataset.uploadStart,{size:String(file.size),digest:whole},signal);
+      let offset=stage.offset;
+      if(typeof stage.id!=='string'||stage.size!==file.size||!Number.isInteger(offset)||offset<0||offset>file.size||!Number.isInteger(stage.chunk_bytes)||stage.chunk_bytes<1)throw new Error('وضعیت انتقال نامعتبر است.');
+      const update=()=>{meter.value=Math.floor(offset/file.size*100);status.textContent=`${meter.value} درصد فایل منتقل شد.`;};
+      update();
+      while(offset<file.size){
+        const part=file.slice(offset,Math.min(file.size,offset+stage.chunk_bytes),'application/octet-stream');
+        const next=await post(entryUploadForm.dataset.uploadChunk,{id:stage.id,offset:String(offset),digest:await digest(part),chunk:part},signal);
+        if(next.id!==stage.id||next.size!==file.size||next.offset!==offset+part.size)throw new Error('موقعیت انتقال معتبر نیست؛ انتقال را دوباره ادامه دهید.');
+        offset=next.offset;update();
+      }
+      status.textContent='در حال بررسی هش و آماده سازی پیش نمایش...';
+      const result=await post(entryUploadForm.dataset.uploadFinish,{id:stage.id},signal);
+      const destination=new URL(result.redirect,location.href);
+      if(destination.origin!==location.origin||destination.searchParams.get('r')!=='/admin/products/import')throw new Error('مسیر پیش نمایش معتبر نیست.');
+      completed=true;location.assign(destination.href);
+    }catch(e){status.textContent=e.name==='AbortError'?'انتقال متوقف شد. همین فایل را دوباره انتخاب و انتقال قطعه ای را بزنید.':`${e.message} می توانید همان فایل را دوباره منتقل کنید.`;}
+    finally{controller=null;if(!completed){start.disabled=false;direct.disabled=false;input.disabled=false;pause.hidden=true;}}
+  });
+}

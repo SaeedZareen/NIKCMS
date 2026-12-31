@@ -122,3 +122,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 
 /* A generous touch target for the genuine checkbox in the import preview table. */
 .import-select{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer}
+
+#entry-chunk-meter{display:block;width:100%;height:12px;margin-block:8px;accent-color:var(--primary)}
+#entry-chunk-start[hidden],#entry-chunk-pause[hidden],#entry-chunk-progress[hidden]{display:none!important}

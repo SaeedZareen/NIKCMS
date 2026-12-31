@@ -1,5 +1,6 @@
 import {expect} from '@playwright/test';
 import fs from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import JSZip from 'jszip';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -32,6 +33,33 @@ export async function testCatalog({page,request},testInfo){
   await page.goto(route('/admin/products'));
   await expect(page.getByRole('heading',{name:'محصولات',exact:true})).toBeVisible();
   await page.getByRole('link',{name:'ورود JSON'}).click();
+  // A real interrupted chunk transfer resumes from server-confirmed bytes;
+  // finishing never imports or publishes a catalog before explicit confirmation.
+  const transport=structuredClone(files);
+  transport.products[0].values.short_description='x'.repeat(300000);
+  const transportPayload=payload(transport),raw=transportPayload.buffer;
+  const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+  const uploadToken=await page.locator('#entry-upload-form').getAttribute('data-upload-token');
+  const beginPath=route('/admin/products/import/upload/start'),chunkPath=route('/admin/products/import/upload/chunk'),finishPath=route('/admin/products/import/upload/finish');
+  const beginData={_csrf:uploadToken,size:String(raw.length),digest:hash(raw)};
+  expect((await request.post(beginPath,{form:beginData,maxRedirects:0})).status()).toBe(303);
+  expect((await page.request.post(beginPath,{form:{...beginData,_csrf:'invalid'},maxRedirects:0})).status()).toBe(403);
+  const began=await page.request.post(beginPath,{form:beginData});expect(began.status()).toBe(200);const stage=await began.json();
+  expect(stage.offset).toBe(0);expect(stage.chunk_bytes).toBe(262144);
+  const part=raw.subarray(0,stage.chunk_bytes);
+  const sendChunk=(digest,offset)=>page.request.post(chunkPath,{multipart:{_csrf:uploadToken,id:stage.id,offset:String(offset),digest,chunk:{name:'chunk.bin',mimeType:'application/octet-stream',buffer:part}}});
+  expect((await sendChunk('0'.repeat(64),0)).status()).toBe(409);
+  const first=await sendChunk(hash(part),0);expect(first.status()).toBe(200);expect((await first.json()).offset).toBe(part.length);
+  expect((await sendChunk(hash(part),0)).status()).toBe(409);
+  expect((await page.request.post(finishPath,{form:{_csrf:uploadToken,id:stage.id}})).status()).toBe(409);
+  const resumed=await page.request.post(beginPath,{form:beginData});expect(resumed.status()).toBe(200);expect(await resumed.json()).toMatchObject({id:stage.id,offset:part.length});
+  await page.locator('#catalog').setInputFiles(transportPayload);
+  await page.getByRole('button',{name:'انتقال قطعه ای',exact:true}).click();
+  await expect(page.getByRole('table',{name:'پیش نمایش ورود'})).toContainText('محصول آزمایشی پوشش');
+  await page.screenshot({path:testInfo.outputPath('import-chunk-preview.png'),fullPage:true});
+  await page.goto(route('/admin/products'));
+  await expect(page.getByText('هنوز محصولی وارد نشده است.',{exact:true})).toBeVisible();
+  await page.goto(route('/admin/products/import'));
   await page.locator('#catalog').setInputFiles(payload(files));
   await page.getByRole('button',{name:'بررسی فایل'}).click();
   await expect(page.getByRole('heading',{name:'۲. پیش نمایش اختلاف'})).toBeVisible();

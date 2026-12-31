@@ -3,3 +3,13 @@ Options -Indexes
 <FilesMatch "^(?!index\.php$).*\.(php|phtml|phar)$">
     Require all denied
 </FilesMatch>
+# PHP can reject an oversized POST before index.php runs. Startup warnings
+# must go to the server log, never the response (which breaks session headers).
+<IfModule php_module>
+    php_flag display_errors Off
+    php_flag display_startup_errors Off
+    php_flag log_errors On
+</IfModule>
+<Files ".user.ini">
+    Require all denied
+</Files>
