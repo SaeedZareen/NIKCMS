@@ -68,4 +68,27 @@ final class SiteContractTest extends TestCase
             catch(DomainException){self::assertTrue(true);}
         }
     }
+    public function testThreeLevelMenuNormalizesOrderAndKeepsGroupTargets():void
+    {
+        $doc=TemplateRegistry::validate('layout',['brand'=>'Example','header'=>[
+            ['label'=>'Root','target'=>'','children'=>[
+                ['label'=>'Group','target'=>'','children'=>[
+                    ['position'=>'3','label'=>'About','target'=>'about'],
+                    ['position'=>'0','label'=>'Home','target'=>'home']
+                ]]
+            ]]
+        ]]);
+        self::assertSame(['Home','About'],array_column($doc['header'][0]['children'][0]['children'],'label'));
+        self::assertSame(['home','about'],iterator_to_array(TemplateRegistry::menuTargets($doc['header']),false));
+        self::assertSame($doc,TemplateRegistry::validate('layout',$doc));
+    }
+    public function testFourthLevelAndDuplicateTargetsAcrossTreeReject():void
+    {
+        $four=['label'=>'Root','target'=>'','children'=>[['label'=>'Group','target'=>'','children'=>[['label'=>'Leaf','target'=>'','children'=>[['label'=>'Too deep','target'=>'home']]]]]]];
+        $duplicate=['label'=>'Root','target'=>'home','children'=>[['label'=>'Group','target'=>'','children'=>[['label'=>'Duplicate','target'=>'home']]]]];
+        foreach([$four,$duplicate] as $tree){
+            try{TemplateRegistry::validate('layout',['brand'=>'Example','header'=>[$tree]]);self::fail('Invalid tree accepted');}
+            catch(DomainException){self::assertTrue(true);}
+        }
+    }
 }

@@ -130,3 +130,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .menu-reorder-buttons{display:flex;gap:6px;flex-wrap:wrap}
 .menu-reorder-buttons .btn{min-width:76px}
 .submenu-row{border-block-end:1px solid var(--border);padding-block:8px}
+/* A group with many children is a full-width row, not a stretched half-card. */
+.site-link-grid[data-menu-list="هدر"]{grid-template-columns:1fr}
+.link-editor{align-content:start;min-width:0}.site-link-grid{align-items:start}
+.menu-leaf-wrap{padding:8px;min-width:0}
+.menu-leaf-row{background:var(--background);padding:10px;border:1px solid var(--border);border-radius:var(--radius);margin-block:6px}
+.menu-leaf-actions{display:flex;justify-content:flex-end}
+button[data-menu-add-for][hidden],button[data-menu-remove][hidden]{display:none}

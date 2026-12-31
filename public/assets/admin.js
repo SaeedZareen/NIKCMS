@@ -116,8 +116,19 @@ function refreshMenu(list){
     if(list.dataset.menuList==='هدر'){
       const childList=row.querySelector('[data-menu-list]');
       if(childList){childList.dataset.menuList='زیرمنوی گروه '+(index+1);refreshMenu(childList);}
+    }else if(list.dataset.menuList.startsWith('زیرمنوی گروه ')){
+      const leafList=row.querySelector('[data-menu-list]');
+      if(leafList){leafList.dataset.menuList='سطح سوم '+list.dataset.menuList+'، ردیف '+(index+1);refreshMenu(leafList);}
+    }
+    if(list.dataset.menuPrefix){
+      const remove=row.querySelector('button[data-menu-remove]');
+      if(remove){remove.hidden=false;remove.setAttribute('aria-label','حذف زیرپیوند ردیف '+(index+1));}
     }
   });
+  if(list.dataset.menuPrefix){
+    const add=list.parentElement.querySelector('button[data-menu-add-for]');
+    if(add){add.hidden=false;add.disabled=rows.length>=4;}
+  }
 }
 document.querySelectorAll('[data-menu-list]').forEach(refreshMenu);
 document.addEventListener('click',event=>{
@@ -133,4 +144,41 @@ document.addEventListener('click',event=>{
   if(status){status.hidden=false;status.textContent='ترتیب '+list.dataset.menuList+' تغییر کرد: ردیف '+(index+1)+' به جایگاه '+(next+1)+' منتقل شد. پیش نویس را ذخیره کنید.';}
   if(!button.disabled)button.focus();
   else row.querySelector('button[data-menu-shift="'+(-delta)+'"]')?.focus();
+});
+
+// Optional third level: clone one source-owned option template only on demand.
+// Existing leaves are standard HTML fields, so no empty leaf selects are rendered.
+document.addEventListener('click',event=>{
+  const add=event.target instanceof Element?event.target.closest('button[data-menu-add-for]'):null;
+  const remove=event.target instanceof Element?event.target.closest('button[data-menu-remove]'):null;
+  const status=document.getElementById('menu-reorder-status');
+  if(add instanceof HTMLButtonElement&&!add.disabled){
+    const list=document.getElementById(add.dataset.menuAddFor);
+    const template=document.getElementById('menu-leaf-template');
+    if(!list?.dataset.menuPrefix||!(template instanceof HTMLTemplateElement)||menuRows(list).length>=4)return;
+    const occupied=new Set(menuRows(list).map(row=>Number(row.dataset.menuSlot)));
+    const slot=[0,1,2,3].find(value=>!occupied.has(value));
+    if(slot===undefined)return;
+    const row=template.content.firstElementChild?.cloneNode(true);
+    if(!(row instanceof HTMLElement))return;
+    row.dataset.menuSlot=String(slot);
+    const prefix=list.dataset.menuPrefix+'['+slot+']';
+    const id=list.dataset.menuLeafId;
+    const position=row.querySelector('[data-menu-position]');
+    const label=row.querySelector('[data-leaf-label]');
+    const target=row.querySelector('[data-leaf-target]');
+    position.name=prefix+'[position]';position.value=String(menuRows(list).length);
+    label.name=prefix+'[label]';label.id=id+'-label-'+slot;
+    target.name=prefix+'[target]';target.id=id+'-target-'+slot;
+    row.querySelector('label[data-menu-index-label="عنوان"]').htmlFor=label.id;
+    row.querySelector('label[data-menu-index-label="مقصد"]').htmlFor=target.id;
+    list.append(row);refreshMenu(list);label.focus();
+    if(status){status.hidden=false;status.textContent='زیرپیوند جدید به پیش نویس افزوده شد.';}
+  }else if(remove instanceof HTMLButtonElement){
+    const row=remove.closest('[data-menu-row]'),list=row?.parentElement;
+    if(!row||!list?.dataset.menuPrefix)return;
+    row.remove();refreshMenu(list);
+    list.parentElement.querySelector('button[data-menu-add-for]')?.focus();
+    if(status){status.hidden=false;status.textContent='زیرپیوند از فرم پیش نویس حذف شد؛ برای ثبت تغییر ذخیره کنید.';}
+  }
 });

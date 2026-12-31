@@ -380,8 +380,11 @@ export async function testSite({page,request},testInfo){
   await page.locator('#external-label-1').fill('Zweiter Partner');
   await page.locator('#external-url-1').fill('https://second.example.invalid/');
   await shiftUp('#external-label-1');
+  await headerRows.first().scrollIntoViewIfNeeded();
   await page.screenshot({path:testInfo.outputPath('menu-editor-desktop.png'),fullPage:false});
   await page.setViewportSize({width:390,height:844});
+  await expect(page.locator('#admin-menu')).toHaveAttribute('aria-hidden','true');
+  await headerRows.first().locator('#header-label-2').scrollIntoViewIfNeeded();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
   await page.screenshot({path:testInfo.outputPath('menu-editor-mobile.png'),fullPage:false});
   const historyRegion=page.getByRole('region',{name:'جدول تاریخچه نسخه های صفحه'});
@@ -418,4 +421,82 @@ export async function testSite({page,request},testInfo){
   await expect(page.locator('footer nav a').first()).toHaveText('Datenschutz');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
   await page.screenshot({path:testInfo.outputPath('menu-published-mobile.png'),fullPage:true});
+
+  // Build a third-level group only when needed. Existing two-level content
+  // must still be unchanged until the owner publishes the new tree.
+  await page.setViewportSize({width:1440,height:900});
+  await navigate('home');await fill('Startseite','startseite','German home fixture');await publish();
+  await navigate('layout');
+  const nestedForm=page.locator('form:has(#site-brand)');
+  const nestedVersion=await nestedForm.locator('[name=version]').inputValue();
+  const nestedToken=await nestedForm.locator('[name=_csrf]').inputValue();
+  const badLeaf=await page.request.post(route('/admin/site/edit',{key:'layout',locale:'de'}),{maxRedirects:0,form:{
+    _csrf:nestedToken,version:nestedVersion,brand:'Fixture Paint',layout_complete:'1',
+    'header[0][label]':'Root','header[0][target]':'','header[0][position]':'0',
+    'header[0][children][0][label]':'Group','header[0][children][0][target]':'','header[0][children][0][position]':'0',
+    'header[0][children][0][children][0][label]':'Missing','header[0][children][0][children][0][target]':'product:be123100-1302-4000-8000-000000009999','header[0][children][0][children][0][position]':'0'
+  }});
+  expect(badLeaf.status()).toBe(409);expect(await badLeaf.text()).toContain('محصول مقصد یافت نشد');
+  await expect(nestedForm.locator('[name=version]')).toHaveValue(nestedVersion);
+  await page.getByRole('tab',{name:'هدر',exact:true}).click();
+  await page.getByText('زیرمنوهای گروه 1',{exact:true}).click();
+  await page.locator('#header-0-child-label-1').fill('Produktgruppe');
+  await page.locator('#header-0-child-target-1').selectOption('');
+  await page.locator('#header-0-child-label-2').fill('');
+  await page.locator('#header-0-child-target-2').selectOption('');
+  const childRow=page.locator('#header-0-child-label-1').locator('xpath=ancestor::*[@data-menu-row][1]');
+  await childRow.getByText('پیوندهای سطح سوم ردیف 2',{exact:true}).click();
+  const leafList=page.locator('#header-0-child-1-leaf-list');
+  await expect(leafList.locator(':scope > [data-menu-row]')).toHaveCount(0);
+  const addLeaf=childRow.getByRole('button',{name:'افزودن زیرپیوند',exact:true});
+  for(let i=0;i<4;i++)await addLeaf.click();
+  await expect(addLeaf).toBeDisabled();
+  await expect(leafList.locator(':scope > [data-menu-row]')).toHaveCount(4);
+  await leafList.locator(':scope > [data-menu-row]').nth(3).getByRole('button',{name:'حذف زیرپیوند ردیف 4'}).click();
+  await expect(addLeaf).toBeEnabled();
+  await expect(leafList.locator(':scope > [data-menu-row]')).toHaveCount(3);
+  await page.locator('#header-0-child-1-leaf-label-0').fill('Testprodukt');
+  await page.locator('#header-0-child-1-leaf-target-0').selectOption('product:'+productId);
+  await page.locator('#header-0-child-1-leaf-label-1').fill('Startseite');
+  await page.locator('#header-0-child-1-leaf-target-1').selectOption('home');
+  await page.locator('#header-0-child-1-leaf-label-2').fill('Nicht veröffentlicht');
+  await page.locator('#header-0-child-1-leaf-target-2').selectOption('terms');
+  await shiftUp('#header-0-child-1-leaf-label-1');
+  await expect(leafList.locator(':scope > [data-menu-row]').first().locator('#header-0-child-1-leaf-label-1')).toHaveValue('Startseite');
+  await leafList.scrollIntoViewIfNeeded();
+  await page.screenshot({path:testInfo.outputPath('menu-depth3-editor-desktop.png'),fullPage:false});
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.locator('#admin-menu')).toHaveAttribute('aria-hidden','true');
+  await leafList.locator(':scope > [data-menu-row]').first().scrollIntoViewIfNeeded();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+  await page.screenshot({path:testInfo.outputPath('menu-depth3-editor-mobile.png'),fullPage:false});
+  const nestedAudit=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+  expect(nestedAudit.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
+  await saveDraft('/admin/site/edit','#site-brand');
+  await page.getByRole('tab',{name:'هدر',exact:true}).click();
+  await page.getByText('زیرمنوهای گروه 1',{exact:true}).click();
+  const savedChild=page.locator('#header-0-child-label-1').locator('xpath=ancestor::*[@data-menu-row][1]');
+  await savedChild.getByText('پیوندهای سطح سوم ردیف 2',{exact:true}).click();
+  await expect(page.locator('#header-0-child-1-leaf-label-0')).toHaveValue('Startseite');
+  await expect(page.locator('#header-0-child-1-leaf-label-1')).toHaveValue('Testprodukt');
+  const priorTree=await request.get(publicPath('uber-uns'));expect(await priorTree.text()).not.toContain('Produktgruppe');
+  await page.getByRole('link',{name:'پیش نمایش',exact:true}).click();
+  await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex,nofollow');
+  await page.getByText('Produkte',{exact:true}).click();
+  await page.getByText('Produktgruppe',{exact:true}).click();
+  await expect(page.locator('.site-menu-nested > .site-submenu a')).toHaveCount(2);
+  await expect(page.locator('.site-menu-nested > .site-submenu a').first()).toHaveText('Startseite');
+  await expect(page.locator('.site-menu-nested > .site-submenu a').nth(1)).toHaveText('Testprodukt');
+  await page.getByRole('link',{name:'بازگشت به ویرایش'}).click();
+  await publish();
+  await page.goto(publicPath('uber-uns'));
+  await page.getByText('Produkte',{exact:true}).click();
+  await page.getByText('Produktgruppe',{exact:true}).click();
+  await expect(page.locator('.site-menu-nested > .site-submenu a')).toHaveCount(2);
+  await expect(page.locator('.site-menu-nested > .site-submenu a').first()).toHaveText('Startseite');
+  await expect(page.getByText('Nicht veröffentlicht',{exact:true})).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+  await page.screenshot({path:testInfo.outputPath('menu-depth3-published-mobile.png'),fullPage:true});
+  await page.locator('.site-menu-nested > .site-submenu a').nth(1).click();
+  await expect(page.locator('h1')).toHaveText('Deutsches Testprodukt');
 }

@@ -28,3 +28,4 @@ html{font-family:Vazirmatn,"Noto Sans",system-ui,sans-serif;background:#f8fafc;c
 .doc-link{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:#003087;border:1px solid #003087;border-radius:6px;min-height:44px;padding:8px 18px}
 .product-pack{display:grid;justify-items:center;align-content:center;gap:4px;padding:8px;border:1px solid #dbe3eb;border-radius:8px;text-align:center}
 @media(max-width:700px){.product-gallery,.product-packs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.site-menu-nested>.site-submenu{position:static;min-width:0;max-width:100%;box-shadow:none;padding:8px;border-inline-start:2px solid #dbe3eb}
