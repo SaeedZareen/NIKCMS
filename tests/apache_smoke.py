@@ -192,8 +192,8 @@ with tempfile.TemporaryDirectory(prefix='nikcms-http-fixture-') as tmp:
     print('53 MiB HTTP atomic commit seconds:',round(time.monotonic()-start_time,3))
     assert counts()==[1001,1001,2,1],counts()
     assert sql_value(f"SELECT COUNT(*) FROM nk_catalog_imports WHERE digest='{digest}'")=='1'
-    assert sql_value("SELECT COUNT(*) FROM nk_products WHERE source_code LIKE 'SCALE-%' AND source_hash=SHA2(source_values,256)")=='1000'
-    assert sql_value("SELECT COUNT(*) FROM nk_product_sources WHERE source_code LIKE 'SCALE-%' AND source_hash=SHA2(source_values,256)")=='1000'
+    assert sql_value("SELECT COUNT(*) FROM nk_products WHERE source_code LIKE 'SCALE-%' AND BINARY source_hash=BINARY SHA2(source_values,256)")=='1000'
+    assert sql_value("SELECT COUNT(*) FROM nk_product_sources WHERE source_code LIKE 'SCALE-%' AND BINARY source_hash=BINARY SHA2(source_values,256)")=='1000'
     assert sql_value("SELECT COUNT(*) FROM nk_audit WHERE event='catalog.imported'")=='1'
     assert 'Migrated fixture' in call('/index.php?'+urllib.parse.urlencode({'r':'/product','locale':'en','slug':'migration-fixture'}),opener=client())[0]
     # Full repeat: preview all same, no second import or new history/audit.
