@@ -31,7 +31,8 @@ final readonly class CatalogController
                     if (!$this->valid($request,'catalog-import')) return $this->error($common,403,'درخواست معتبر نیست.');
                     $upload=$request->files->get('catalog');
                     if($upload instanceof UploadedFile&&in_array($upload->getError(),[UPLOAD_ERR_INI_SIZE,UPLOAD_ERR_FORM_SIZE],true))return $this->error($common,413,'اندازه فایل از سقف بارگذاری میزبان بیشتر است؛ از انتقال قطعه ای استفاده کنید.');
-                    if (!$upload instanceof UploadedFile||!$upload->isValid()||$upload->getSize()>EntryEnvelope::MAX_BYTES) throw new \DomainException('فایل JSON معتبر و حداکثر 8 مگابایت انتخاب کنید.');
+                    if ($upload instanceof UploadedFile&&$upload->isValid()&&$upload->getSize()>EntryEnvelope::MAX_BYTES)return $this->error($common,413,'سقف بررسی مستقیم 8 مگابایت است؛ از انتقال قطعه ای استفاده کنید.');
+                    if (!$upload instanceof UploadedFile||!$upload->isValid()) throw new \DomainException('فایل JSON معتبر انتخاب کنید.');
                     $json=$upload->getContent();
                     $source=EntryEnvelope::parse($json);
                     $plan=$this->store->preview($source);
@@ -41,13 +42,15 @@ final readonly class CatalogController
                 $pending=$this->stage->read($actor);
                 $plan=$pending===null?null:$this->store->preview($pending['source']);
                 $stale=$pending!==null&&!hash_equals($plan['fingerprint'],$pending['fingerprint']);
-                return $this->view->render('product-import.twig',$common+['title'=>'ورود اطلاعات محصولات','plan'=>$plan,'stale'=>$stale,'upload_limit'=>EntryEnvelope::MAX_BYTES]);
+                return $this->view->render('product-import.twig',$common+['title'=>'ورود اطلاعات محصولات','plan'=>$plan,'stale'=>$stale,'upload_limit'=>ChunkedEntryUpload::MAX_BYTES]);
             }
             if ($route==='catalog_commit') {
                 if (!$owner||!$this->valid($request,'catalog-commit'))return $this->error($common,403,'درخواست مجاز نیست.');
                 $pending=$this->stage->read($actor);
                 if ($pending===null||!hash_equals($pending['fingerprint'],$request->request->getString('fingerprint'))) throw new \DomainException('پیش نمایش تغییر کرده یا منقضی شده است. دوباره فایل را بررسی کنید.');
                 $selection=$request->request->has('selected')?$request->request->all('selected'):null;
+                $inputLimit=(int)ini_get('max_input_vars');
+                if($selection!==null&&$inputLimit>0&&count($selection)+2>=$inputLimit)throw new \DomainException('تعداد موارد انتخاب شده به سقف فرم میزبان رسیده است؛ موارد کمتری انتخاب کنید.');
                 $count=$this->store->commit($pending['source'],$pending['fingerprint'],$actor,$selection);
                 $this->stage->clear();
                 $_SESSION['catalog_flash']=$count['new'].' محصول جدید، '.$count['updated'].' نسخه فنی جدید ثبت شد.';
@@ -104,10 +107,18 @@ final readonly class CatalogController
                 return $this->json($this->upload->append($actor,$id,$request->request->getInt('offset',-1),$request->request->getString('digest'),$file->getContent()));
             }
             if($route==='catalog_upload_finish'){
-                $raw=$this->upload->complete($actor,$id);
-                try{$source=EntryEnvelope::parse($raw);}catch(\DomainException $e){$this->upload->clear();throw $e;}
-                $plan=$this->store->preview($source);
-                $this->stage->create($raw,$plan,$actor);
+                $file=$this->upload->completeFile($actor,$id);
+                try{
+                    if($file['size']<=EntryEnvelope::MAX_BYTES){
+                        $raw=file_get_contents($file['path']);
+                        if(!is_string($raw))throw new \RuntimeException('Verified upload unavailable');
+                        $source=EntryEnvelope::parse($raw);
+                    }else $source=EntryEnvelope::parseFile($file['path']);
+                    if(!hash_equals($file['digest'],$source->digest))throw new \DomainException('فایل پس از انتقال تغییر کرده است.');
+                    $plan=$this->store->preview($source);
+                    if(isset($raw))$this->stage->create($raw,$plan,$actor);
+                    else $this->stage->createNormalized($source,$plan,$actor);
+                }catch(\DomainException $e){$this->upload->clear();throw $e;}
                 $this->upload->clear();
                 return $this->json(['redirect'=>$this->view->url('/admin/products/import')]);
             }

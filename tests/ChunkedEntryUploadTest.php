@@ -34,15 +34,17 @@ final class ChunkedEntryUploadTest extends TestCase
         $this->rejects(fn()=>$this->upload->append(2,$start['id'],0,hash('sha256',$one),$one));
         $this->rejects(fn()=>$this->upload->append(1,$start['id'],0,str_repeat('0',64),$one));
         $this->rejects(fn()=>$this->upload->append(1,$start['id'],ChunkedEntryUpload::CHUNK_BYTES,hash('sha256',$two),$two));
-        $this->rejects(fn()=>$this->upload->complete(1,$start['id']));
+        $this->rejects(fn()=>$this->upload->completeFile(1,$start['id']));
         self::assertSame($start,$this->upload->begin(1,strlen($raw),$hash));
         $first=$this->upload->append(1,$start['id'],0,hash('sha256',$one),$one);
         self::assertSame(strlen($one),$first['offset']);
         self::assertSame($first,$this->upload->begin(1,strlen($raw),$hash));
         $this->rejects(fn()=>$this->upload->append(1,$start['id'],0,hash('sha256',$one),$one));
         $this->upload->append(1,$start['id'],strlen($one),hash('sha256',$two),$two);
-        self::assertSame($raw,$this->upload->complete(1,$start['id']));
-        $this->upload->clear();$this->rejects(fn()=>$this->upload->complete(1,$start['id']));
+        $verified=$this->upload->completeFile(1,$start['id']);
+        self::assertSame($hash,$verified['digest']);self::assertSame(strlen($raw),$verified['size']);
+        self::assertSame($raw,file_get_contents($verified['path']));
+        $this->upload->clear();$this->rejects(fn()=>$this->upload->completeFile(1,$start['id']));
     }
     public function testExpiredAndTamperedUploadsReject():void
     {
@@ -53,8 +55,8 @@ final class ChunkedEntryUploadTest extends TestCase
         $fresh=$this->upload->begin(1,strlen($raw),$hash);self::assertNotSame($start['id'],$fresh['id']);
         $this->upload->append(1,$fresh['id'],0,$hash,$raw);
         file_put_contents($this->storage.'/entry-chunks/'.$fresh['id'].'.part','evil');
-        $this->rejects(fn()=>$this->upload->complete(1,$fresh['id']));
+        $this->rejects(fn()=>$this->upload->completeFile(1,$fresh['id']));
         self::assertArrayNotHasKey('entry_upload',$_SESSION);
-        $this->rejects(fn()=>$this->upload->begin(1,EntryEnvelope::MAX_BYTES+1,$hash));
+        $this->rejects(fn()=>$this->upload->begin(1,ChunkedEntryUpload::MAX_BYTES+1,$hash));
     }
 }

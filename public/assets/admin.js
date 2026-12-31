@@ -64,7 +64,7 @@ if(entryUploadForm instanceof HTMLFormElement&&window.isSecureContext&&crypto.su
   start.addEventListener('click',async()=>{
     if(controller!==null)return;
     const file=input.files?.[0];progress.hidden=false;
-    if(!file||file.size<1||file.size>max){status.textContent='فایل JSON معتبر و حداکثر 8 مگابایت انتخاب کنید.';return;}
+    if(!file||file.size<1||file.size>max){status.textContent='فایل JSON معتبر و حداکثر 53 MiB انتخاب کنید.';return;}
     controller=new AbortController();const signal=controller.signal;
     start.disabled=true;direct.disabled=true;input.disabled=true;pause.hidden=false;meter.value=0;
     let completed=false;
@@ -83,7 +83,7 @@ if(entryUploadForm instanceof HTMLFormElement&&window.isSecureContext&&crypto.su
         if(next.id!==stage.id||next.size!==file.size||next.offset!==offset+part.size)throw new Error('موقعیت انتقال معتبر نیست؛ انتقال را دوباره ادامه دهید.');
         offset=next.offset;update();
       }
-      status.textContent='در حال بررسی هش و آماده سازی پیش نمایش...';
+      pause.hidden=true;status.textContent='در حال بررسی هش و آماده سازی پیش نمایش؛ لطفا منتظر بمانید...';
       const result=await post(entryUploadForm.dataset.uploadFinish,{id:stage.id},signal);
       const destination=new URL(result.redirect,location.href);
       if(destination.origin!==location.origin||destination.searchParams.get('r')!=='/admin/products/import')throw new Error('مسیر پیش نمایش معتبر نیست.');
