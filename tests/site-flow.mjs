@@ -4,18 +4,32 @@ const route=(r,params={})=>'/index.php?'+new URLSearchParams({r,...params}).toSt
 export async function testSite({page,request},testInfo){
   const navigate=(key,locale='de')=>page.goto(route('/admin/site/edit',{key,locale}));
   const publicPath=(slug,locale='de')=>route('/page',{locale,slug});
+  // A click alone is not a commit barrier in WebKit. Wait for the exact POST
+  // response and the resulting document before an API request races the form.
+  const submit=async(name,path,status=303)=>{
+    const [response]=await Promise.all([
+      page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).searchParams.get('r')===path),
+      page.waitForEvent('domcontentloaded'),
+      page.getByRole('button',{name,exact:true}).click(),
+    ]);
+    expect(response.status()).toBe(status);
+  };
+  const saveDraft=async(path,field)=>{
+    const version=page.locator(`form:has(${field}) input[name=version]`);
+    const before=await version.inputValue();
+    expect(before).toMatch(/^\d+$/);
+    await submit('ذخیره پیش نویس',path);
+    await expect(version).toHaveValue(String(Number(before)+1));
+  };
   const publish=async(name='انتشار پیش نویس',path='/admin/site/publish')=>{
-    const response=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).searchParams.get('r')===path);
-    const loaded=page.waitForEvent('domcontentloaded');
-    await page.getByRole('button',{name,exact:true}).click();
-    expect((await response).status()).toBe(303);await loaded;
+    await submit(name,path);
     await expect(page.getByRole('table',{name:path.includes('/products/')?'تاریخچه ترجمه':'تاریخچه صفحه'})).toBeVisible();
   };
 
   await page.goto(route('/admin/site/languages'));
   await page.locator('#language-code').fill('de');
   await page.locator('#language-label').fill('Deutsch');
-  await page.getByRole('button',{name:'افزودن زبان'}).click();
+  await submit('افزودن زبان','/admin/site/languages');
   await expect(page.getByRole('table',{name:'زبان ها'})).toContainText('Deutsch');
   expect((await page.request.post(route('/admin/site/languages'),{form:{code:'xx',label:'X',direction:'ltr'}})).status()).toBe(403);
   const productId='be123100-1302-4000-8000-000000000001';
@@ -23,13 +37,13 @@ export async function testSite({page,request},testInfo){
   await page.locator('#product-title').fill('Deutsches Testprodukt');
   await page.locator('#slug').fill('testprodukt');
   await page.locator('#description').fill('Testprodukt Beschreibung');
-  await page.getByRole('button',{name:'ذخیره پیش نویس'}).click();
+  await saveDraft('/admin/products/edit','#product-title');
   await publish('انتشار فقط Deutsch','/admin/products/publish');
   await navigate('about');
   await expect(page.locator('#site-locale')).toHaveValue('de');
   const fill=async(title,slug,body)=>{
     await page.locator('#site-title').fill(title);await page.locator('#site-slug').fill(slug);
-    await page.locator('#site-body').fill(body);await page.getByRole('button',{name:'ذخیره پیش نویس'}).click();
+    await page.locator('#site-body').fill(body);await saveDraft('/admin/site/edit','#site-title');
   };
   await fill('Über uns','uber-uns','German fixture <script>alert(1)</script>');
   await expect(page.getByRole('link',{name:'پیش نمایش',exact:true})).toBeVisible();
@@ -50,7 +64,7 @@ export async function testSite({page,request},testInfo){
   await page.locator('#media-label').fill('Fixture logo');
   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgMGgHAADrALid2Cn5AAAAAElFTkSuQmCC','base64');
   await page.locator('#media-image').setInputFiles({name:'logo.png',mimeType:'image/png',buffer:png});
-  await page.getByRole('button',{name:'افزودن فایل'}).click();
+  await submit('افزودن فایل','/admin/site/media');
   await expect(page.getByRole('img',{name:'Fixture logo'})).toBeVisible();
   const mediaUrl=await page.getByRole('img',{name:'Fixture logo'}).getAttribute('src');
   expect((await request.get(mediaUrl)).status()).toBe(404);
@@ -58,7 +72,7 @@ export async function testSite({page,request},testInfo){
   expect(await page.getByRole('img',{name:'Fixture logo'}).evaluate(img=>img.naturalWidth)).toBe(1);
   await page.locator('#media-label').fill('Rejected');
   await page.locator('#media-image').setInputFiles({name:'fake.png',mimeType:'image/png',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>')});
-  await page.getByRole('button',{name:'افزودن فایل'}).click();
+  await submit('افزودن فایل','/admin/site/media',409);
   await expect(page.locator('body')).toContainText('تنها تصویر معتبر');
   await navigate('layout');
   await page.locator('#site-logo').selectOption({label:'Fixture logo'});
@@ -81,7 +95,7 @@ export async function testSite({page,request},testInfo){
   await page.getByRole('tab',{name:'فوتر',exact:true}).click();
   await page.locator('#footer-label-0').fill('Über uns');
   await page.locator('#footer-target-0').selectOption('about');
-  await page.getByRole('button',{name:'ذخیره پیش نویس'}).click();
+  await saveDraft('/admin/site/edit','#site-brand');
   await publish();
   await page.goto(publicPath('uber-uns'));
   await expect(page.locator('header .site-brand')).toHaveText('Fixture Paint');
@@ -98,12 +112,28 @@ export async function testSite({page,request},testInfo){
   await expect(page.locator('footer nav a')).toHaveCount(1);
   await page.screenshot({path:testInfo.outputPath('site-published-de.png'),fullPage:true});
   await navigate('about');
-  const oldVersion=await page.locator('form input[name=version]').first().inputValue();
-  const csrf=await page.locator('form:has(#site-title) input[name=_csrf]').inputValue();
+  const editForm=page.locator('form:has(#site-title)');
+  const oldVersion=await editForm.locator('input[name=version]').inputValue();
+  const csrf=await editForm.locator('input[name=_csrf]').inputValue();
   await fill('Über uns neu','unternehmen','Revised content');
-  const stale=await page.request.post(route('/admin/site/edit',{key:'about',locale:'de'}),{form:{_csrf:csrf,version:oldVersion,title:'Stale',slug:'stale',body:'Stale'}});
+  const committedVersion=String(Number(oldVersion)+1);
+  await expect(editForm.locator('input[name=version]')).toHaveValue(committedVersion);
+  const stale=await page.request.post(route('/admin/site/edit',{key:'about',locale:'de'}),{
+    maxRedirects:0,form:{_csrf:csrf,version:oldVersion,title:'Stale',slug:'stale',body:'Stale'},
+  });
   expect(stale.status()).toBe(409);
+  expect(await stale.text()).toContain('نسخه تغییر کرده است');
+  await navigate('about');
+  await expect(editForm.locator('input[name=version]')).toHaveValue(committedVersion);
+  await expect(page.locator('#site-title')).toHaveValue('Über uns neu');
+  await expect(page.locator('#site-slug')).toHaveValue('unternehmen');
+  await expect(page.locator('#site-body')).toHaveValue('Revised content');
+  await expect(page.getByRole('table',{name:'تاریخچه صفحه'}).locator('tbody tr')).toHaveCount(2);
+  const stillPublished=await request.get(publicPath('uber-uns'),{maxRedirects:0});
+  expect(stillPublished.status()).toBe(200);
+  expect(await stillPublished.text()).not.toContain('Über uns neu');
   expect((await request.get(publicPath('unternehmen'))).status()).toBe(404);
+  expect((await request.get(publicPath('stale'))).status()).toBe(404);
   await publish();
   const redirect=await request.get(publicPath('uber-uns'),{maxRedirects:0});
   expect(redirect.status()).toBe(301);expect(redirect.headers().location).toContain('unternehmen');
