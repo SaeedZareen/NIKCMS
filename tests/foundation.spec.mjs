@@ -1,5 +1,6 @@
 import {testSite,testMenuTargetScale} from './site-flow.mjs';
 import {testRoles} from './role-flow.mjs';
+import {testThemeTasks} from './theme-flow.mjs';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs/promises';
@@ -7,6 +8,10 @@ import {testCatalog,testCatalogScale} from './catalog-flow.mjs';
 const styles=['vega','nova','maia','lyra','mira','luma','sera','rhea'];
 const owner='qa-owner',pw='Fixture-owner-2026!',token='fixture-key-1038-9dA3-very-long-token-99';
 const href=r=>'/index.php?r='+encodeURIComponent(r);
+// The second task consumes the synthetic catalog installed by the first.
+// A fresh browser context/login plus a separate test budget keeps existing
+// workflow assertions intact and prevents a partial pass on failed setup.
+test.describe.configure({mode:'serial'});
 test('real installer, access, CSRF, persistence, eight themes and responsive browser layout',async({page,request,browser},testInfo)=>{
   const failed=[],external=[],errors=[];
   page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith('http://127.0.0.1:8085/'))external.push(r.url())});
@@ -85,4 +90,8 @@ test('real installer, access, CSRF, persistence, eight themes and responsive bro
   await testCatalogScale({page},testInfo);
   await testMenuTargetScale({page,request},testInfo);
   expect(external).toEqual([]);expect(failed).toEqual([]);expect(errors).toEqual([]);
+});
+
+test('real core routes and keyboard catalog reflow in all eight themes',async({page},testInfo)=>{
+  await testThemeTasks({page},testInfo);
 });

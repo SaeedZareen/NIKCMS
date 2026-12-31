@@ -165,3 +165,10 @@ div.dt-button-collection .buttons-columnVisibility.dt-button-active:after{
   margin:0!important;padding:6px 12px!important;
  }
 }
+
+div.dt-button-collection button.dtb-popover-close{
+ display:inline-flex;justify-content:center;align-items:center;min-width:32px;min-height:32px;
+ padding:0!important;border:1px solid var(--border)!important;color:var(--foreground)!important;
+ background:var(--background)!important;
+}
+div.dt-button-collection :is(button,select,input):focus-visible{outline:2px solid var(--ring)!important;outline-offset:2px}

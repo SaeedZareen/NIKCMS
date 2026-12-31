@@ -15,12 +15,12 @@ const enhance=()=>{
     lengthMenu:[10,25,50,100],
     layout:{
       topStart:{buttons:[
-        {extend:'searchBuilder',text:'فیلتر پیشرفته',config:{columns:".filter-column"}},
+        {extend:'searchBuilder',className:'catalog-filter-trigger',text:'فیلتر پیشرفته',config:{columns:".filter-column"}},
         {extend:'copyHtml5',text:'کپی',exportOptions},
         {extend:'csvHtml5',text:'CSV',exportOptions},
         {extend:'excelHtml5',text:'Excel',exportOptions},
         {extend:'print',text:'چاپ',exportOptions},
-        {extend:'colvis',text:'ستون ها',columns:'.optional-column'}
+        {extend:'colvis',className:'catalog-columns-trigger',text:'ستون ها',columns:'.optional-column'}
       ]},
       topEnd:'search',
       bottomStart:['pageLength','info'],bottomEnd:'paging'
@@ -39,6 +39,53 @@ const enhance=()=>{
     }
   });
   const wrap=table.closest('.dt-container');
+  let activePopover=null;
+  function focusableElements(dialog){
+    return Array.from(dialog.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled),a[href],[tabindex]:not([tabindex="-1"])'))
+      .filter(el=>el.getClientRects().length>0&&!el.closest('[hidden]'));
+  }
+  function syncPopover(){
+    if(!wrap)return;
+    const dialog=wrap.querySelector('.dt-button-collection[role="dialog"]');
+    if(activePopover&&!activePopover.dialog.isConnected){
+      const previous=activePopover.trigger;activePopover=null;
+      previous?.setAttribute('aria-expanded','false');
+      if(!dialog&&previous?.isConnected)previous.focus({preventScroll:true});
+    }
+    if(!dialog||activePopover?.dialog===dialog)return;
+    const filter=!!dialog.querySelector('.dtsb-searchBuilder');
+    const trigger=wrap.querySelector(filter?'.catalog-filter-trigger':'.catalog-columns-trigger');
+    activePopover={dialog,trigger};
+    trigger?.setAttribute('aria-haspopup','dialog');trigger?.setAttribute('aria-expanded','true');
+    // These collections contain native selects and toggle buttons, not
+    // ARIA menuitems. Keep dialog semantics and replace the click-only
+    // vendor div close control with a native labeled button.
+    for(const menu of dialog.querySelectorAll('[role="menu"]'))menu.removeAttribute('role');
+    const close=dialog.querySelector('div.dtb-popover-close');
+    if(close){
+      const button=document.createElement('button');button.type='button';
+      button.className='dtb-popover-close btn';button.dataset.variant='outline';
+      button.setAttribute('aria-label','بستن پنجره');button.textContent='×';
+      close.replaceWith(button);
+    }
+    queueMicrotask(()=>{
+      if(activePopover?.dialog!==dialog||!dialog.isConnected)return;
+      const target=filter?dialog.querySelector('select.dtsb-data'):dialog.querySelector('button.buttons-columnVisibility');
+      (target??focusableElements(dialog)[0])?.focus({preventScroll:true});
+    });
+  }
+  // Buttons 4.1.4 traps Tab using only anchor/button elements and skips
+  // SearchBuilder's native select/input controls. Keep those controls in
+  // the actual keyboard order while its own Escape/backdrop closes.
+  document.addEventListener('keydown',event=>{
+    if(event.key!=='Tab'||!activePopover?.dialog.isConnected)return;
+    const focusables=focusableElements(activePopover.dialog);
+    if(!focusables.length)return;
+    const current=focusables.indexOf(document.activeElement);
+    const next=current<0?(event.shiftKey?focusables.length-1:0):
+      (current+(event.shiftKey?-1:1)+focusables.length)%focusables.length;
+    event.preventDefault();event.stopImmediatePropagation();focusables[next].focus();
+  },true);
   function styleControls(){
     if(!wrap)return;
     for(const button of wrap.querySelectorAll('button')){
@@ -63,6 +110,7 @@ const enhance=()=>{
     for(const dialog of wrap.querySelectorAll('.dt-button-collection[role="dialog"]')){
       dialog.setAttribute('aria-label',dialog.querySelector('.dtsb-searchBuilder')?'فیلتر پیشرفته':'ستون ها');
     }
+    syncPopover();
   }
   styleControls();
   dt.on('column-visibility.dt responsive-display.dt responsive-resize.dt draw.dt',()=>queueMicrotask(styleControls));

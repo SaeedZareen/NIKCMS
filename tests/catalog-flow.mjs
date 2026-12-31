@@ -591,7 +591,7 @@ export async function testCatalogScale({page},testInfo){
   await page.setViewportSize({width:1440,height:900});
   const fullBatch=Array.from({length:1000},(_,i)=>{
     const n=String(i).padStart(4,'0');
-    return {id:'be123100-1302-4000-8000-00000000'+(2000+i),status:'approved',version:1,created_at:'2026-12-29T00:00:00Z',updated_at:'2026-12-29T00:00:00Z',values:{name_fa:'Scale table '+n,code:'SCOPE-'+n,slug:'scope-table-'+n,category:'category_2',short_description:'Synthetic scale test',packaging:[]}};
+    return {id:'be123100-1302-4000-8000-00000000'+(2000+i),status:'approved',version:1,created_at:'2026-12-29T00:00:00Z',updated_at:'2026-12-29T00:00:00Z',values:{name_fa:i===999?'پوشش آزمایشی بلند برای بررسی خوانایی نام فارسی در جدول و نمایش کامل جزئیات محصول':'Scale table '+n,code:'SCOPE-'+n,slug:'scope-table-'+n,category:'category_2',short_description:'Synthetic scale test',packaging:[]}};
   });
   await page.goto(route('/admin/products/import'));
   await page.locator('#catalog').setInputFiles({name:'entry-table-scale.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...seed,revision:7,products:fullBatch}))});

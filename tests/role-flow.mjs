@@ -159,6 +159,7 @@ export async function testRoles({page:ownerPage,request,browser},testInfo){
     await expect(page.getByRole('button',{name:'افزودن فایل',exact:true})).toHaveCount(0);
     await expect(page.getByRole('button',{name:'ذخیره فراداده',exact:true})).toHaveCount(0);
     await expect(page.getByRole('button',{name:'خروج از کتابخانه',exact:true})).toHaveCount(0);
+    await expect(page.locator('#media-detail').getByRole('link',{name:'بازگشت',exact:true})).toBeVisible();
     const privateRead=await page.request.get(privateMedia);expect(privateRead.status()).toBe(200);
     expect(await privateRead.body()).toEqual(image);
 
