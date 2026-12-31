@@ -36,6 +36,7 @@ final class Kernel
             'logout'=>['/logout',['POST']],
             'dashboard'=>['/admin',['GET']],
             'appearance'=>['/admin/appearance',['GET','POST']],
+            'site_seo'=>['/admin/site/seo',['GET','POST']],
             'upgrade'=>['/admin/upgrade',['GET','POST']],
             'products'=>['/admin/products',['GET']],
             'catalog_import'=>['/admin/products/import',['GET','POST']],
@@ -93,7 +94,7 @@ final class Kernel
         $site=$settings->get('site_name');
         $theme=$settings->get('theme');
         $theme=Theme::valid($theme) ? $theme : Theme::DEFAULT;
-        $common=['site'=>$site,'theme'=>$theme,'user'=>$user,'route'=>$name];
+        $common=['site'=>$site,'theme'=>$theme,'user'=>$user,'route'=>$name,'seo_origin'=>$settings->canonicalOrigin()];
         if ($name === 'public_product' && $schema===CatalogHistorySchema::VERSION) {
             $catalog=new CatalogController(new CatalogStore($db),new ProductLocales($db),new ImportStage($this->config->storage),$this->view,$this->csrf,new SiteController(new SiteStore($db),$this->view,$this->csrf,new MediaStore($db,$this->config->storage)));
             return $catalog->publicPage($request->query->getString('locale'),$request->query->getString('slug'),$common);
@@ -163,6 +164,18 @@ final class Kernel
         }
         if ($name === 'dashboard') {
             return $this->view->render('dashboard.twig',$common+['title'=>'داشبورد','home_live'=>(new SiteStore($db))->published('home','fa')!==null]);
+        }
+        if($name==='site_seo'){
+            if($user['role']!=='owner')return $this->error(403);
+            if($request->isMethod('POST')){
+                if(!$this->csrfValid($request,'site-seo'))return $this->error(403);
+                try{$settings->setCanonicalOrigin($request->request->getString('origin'),$request->request->getString('expected'),$user['id']);}
+                catch(\DomainException $e){return $this->view->render('site-seo.twig',$common+['title'=>'تنظیمات سئو','origin'=>$settings->canonicalOrigin(),'message'=>$e->getMessage()],409);}
+                $_SESSION['seo_flash']='تنظیمات سئو ذخیره شد.';
+                return $this->redirect('/admin/site/seo');
+            }
+            $message=(string)($_SESSION['seo_flash']??'');unset($_SESSION['seo_flash']);
+            return $this->view->render('site-seo.twig',$common+['title'=>'تنظیمات سئو','origin'=>$settings->canonicalOrigin(),'message'=>$message]);
         }
         if ($name === 'appearance') {
             if ($user['role']!=='owner') return $this->error(403);

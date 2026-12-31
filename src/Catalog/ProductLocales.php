@@ -104,6 +104,19 @@ final readonly class ProductLocales
         unset($row['source_values'],$row['metadata_json']);return $row;
     }
 
+    /** @return list<array{locale:string,slug:string}> */
+    public function publishedLocales(string $product):array
+    {
+        $q=$this->db->prepare('SELECT p.locale,r.slug FROM nk_product_locales p
+            JOIN nk_product_revisions r ON r.id=p.published_id AND r.product_id=p.product_id AND r.locale=p.locale
+            JOIN nk_product_sources s ON s.product_id=p.product_id AND s.source_version=r.source_version
+            JOIN nk_product_aliases a ON a.locale=p.locale AND a.product_id=p.product_id AND a.slug=r.slug
+            JOIN nk_languages l ON l.code=p.locale AND l.enabled=1 WHERE p.product_id=? ORDER BY l.sort_order,l.code');
+        $q->execute([$product]);$result=[];
+        foreach($q->fetchAll() as $row)$result[]=['locale'=>(string)$row['locale'],'slug'=>(string)$row['slug']];
+        return $result;
+    }
+
     /** @return list<array<string,mixed>> */
     public function history(string $product,string $locale):array
     {

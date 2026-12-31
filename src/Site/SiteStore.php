@@ -124,6 +124,20 @@ final readonly class SiteStore
         $q=$this->db->prepare('SELECT r.document FROM nk_site_documents d JOIN nk_site_revisions r ON r.id=d.published_id JOIN nk_languages l ON l.code=d.locale AND l.enabled=1 WHERE d.template_key=? AND d.locale=?');
         $q->execute([$key,$locale]);$v=$q->fetchColumn();return $v===false?null:json_decode((string)$v,true,flags:JSON_THROW_ON_ERROR);
     }
+    /** @return list<array{locale:string,slug:string}> */
+    public function publishedLocales(string $key):array
+    {
+        if(!isset(TemplateRegistry::PAGES[$key]))return [];
+        $q=$this->db->prepare('SELECT d.locale,r.document FROM nk_site_documents d JOIN nk_site_revisions r ON r.id=d.published_id
+            JOIN nk_languages l ON l.code=d.locale AND l.enabled=1 WHERE d.template_key=? ORDER BY l.sort_order,l.code');
+        $q->execute([$key]);$result=[];
+        foreach($q->fetchAll() as $row){
+            $doc=json_decode((string)$row['document'],true,flags:JSON_THROW_ON_ERROR);
+            if(is_string($doc['slug']??null)&&$this->keyForSlug((string)$row['locale'],$doc['slug'])===$key)$result[]=['locale'=>(string)$row['locale'],'slug'=>$doc['slug']];
+        }
+        return $result;
+    }
+
     /** @return list<array<string,mixed>> */
     public function productTargets():array
     {

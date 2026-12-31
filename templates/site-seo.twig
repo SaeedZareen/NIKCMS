@@ -1,0 +1,9 @@
+{% extends 'shell.twig' %}
+{% block content %}
+<header class="page-heading"><div><h1>تنظیمات سئو</h1><p class="muted">مبدا آدرس های رسمی سایت مستقل از آدرس درخواست مرورگر است.</p></div></header>
+<section class="card"><header><h2>مبدا رسمی انتشار</h2><p>تا زمانی که مبدا HTTPS ثبت نشده است، صفحه های عمومی در حالت noindex می مانند. پیش نویس ها هیچ وقت قابل ایندکس نیستند.</p></header><section>
+<form class="form form-stack" method="post" action="{{ url('/admin/site/seo') }}">
+<input type="hidden" name="_csrf" value="{{ csrf('site-seo') }}"><input type="hidden" name="expected" value="{{ origin }}">
+<div class="field"><label class="label" for="canonical-origin">مبدا HTTPS سایت</label><input id="canonical-origin" class="input" name="origin" type="url" dir="ltr" value="{{ origin }}" placeholder="https://example.com" maxlength="270" aria-describedby="origin-hint"><p id="origin-hint" class="muted">فقط دامنه بدون مسیر، پارامتر یا نام کاربری. برای توقف ایندکس، فیلد را خالی کنید.</p></div>
+<div class="actions"><button class="btn" type="submit">ذخیره تنظیمات سئو</button></div></form></section></section>
+{% endblock %}
