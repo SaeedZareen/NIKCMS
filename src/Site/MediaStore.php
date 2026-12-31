@@ -139,6 +139,14 @@ final readonly class MediaStore
         $q=$this->db->prepare('SELECT 1 FROM nk_product_revision_media m JOIN nk_product_locales p ON p.published_id=m.revision_id JOIN nk_languages l ON l.code=p.locale AND l.enabled=1 WHERE m.media_id=? LIMIT 1');
         $q->execute([$id]);return $q->fetchColumn()!==false;
     }
+    /** @param array<string,mixed> $record
+     * @return array{content:string,mime:string,digest:string,derived:bool}
+     */
+    public function thumbnail(array $record):array
+    {
+        return (new MediaThumbnail($this->storage))->variant($record,$this->content($record));
+    }
+
     /** @param array<string,mixed> $record */
     public function content(array $record):string
     {

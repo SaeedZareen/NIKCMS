@@ -1,5 +1,5 @@
 """Actual extracted ZIP running under Apache + isolated MariaDB; HTTP only."""
-import os, subprocess, urllib.request, urllib.error, urllib.parse, http.cookiejar, re, time, json, hashlib, tempfile
+import os, subprocess, urllib.request, urllib.error, urllib.parse, http.cookiejar, re, time, json, hashlib, tempfile, struct
 from pathlib import Path
 
 BASE='http://127.0.0.1:8086'
@@ -10,14 +10,17 @@ def client():
     return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),NoRedirect())
 c=client()
 count=0
-def call(path, data=None, expected=200, opener=c, content_type=None, timeout=10):
+def call(path, data=None, expected=200, opener=c, content_type=None, timeout=10, binary=False, headers_extra=None):
     global count
     raw=data if isinstance(data,bytes) else urllib.parse.urlencode(data).encode() if data is not None else None
-    req=urllib.request.Request(BASE+path,data=raw,headers={'Content-Type':content_type} if content_type else {})
+    headers=dict(headers_extra or {})
+    if content_type:headers['Content-Type']=content_type
+    req=urllib.request.Request(BASE+path,data=raw,headers=headers)
     try: resp=opener.open(req,timeout=timeout)
     except urllib.error.HTTPError as ex: resp=ex
     with resp:
-        body=resp.read().decode('utf-8','replace')
+        body=resp.read()
+        if not binary:body=body.decode('utf-8','replace')
         assert resp.code==expected,(path,resp.code,expected,body[:300])
         count+=1
         return body,resp.headers
@@ -228,6 +231,45 @@ call('/index.php?'+urllib.parse.urlencode({'r':'/media','id':media_id}),opener=c
 call(route('/admin/upgrade'),expected=303)
 assert sql_value('SELECT COUNT(*) FROM nk_schema WHERE version=5')=='1'
 print('PASS: isolated v4 -> v5 additive media migration, same image digest and publication reference, legacy alt fallback')
+# Real GD derivative with the extracted package and host limits. The source
+# stays byte-identical and the private cache cannot bypass authorization.
+with tempfile.TemporaryDirectory(prefix='nikcms-thumb-http-') as temp:
+    path=Path(temp)/'source.png'
+    subprocess.run(['python3','scripts/media-thumbnail-fixture.py',str(path)],check=True)
+    original=path.read_bytes()
+    library,_=call(route('/admin/site/media'))
+    body,ctype=multipart({'_csrf':csrf(library,1),'label':'thumbnail-http-fixture'},'image',original,'source.png')
+    call(route('/admin/site/media'),body,303,content_type=ctype)
+    large_id=int(sql_value("SELECT id FROM nk_site_media WHERE label='thumbnail-http-fixture'"))
+    full='/index.php?'+urllib.parse.urlencode({'r':'/media','id':large_id})
+    thumb=full+'&variant=thumb'
+    call(thumb,expected=404,opener=client(),headers_extra={'If-None-Match':'*'})
+    private,h=call(thumb,binary=True)
+    assert h['X-NIKCMS-Media-Variant']=='thumbnail' and h.get('ETag') is None
+    assert struct.unpack('>II',private[16:24])==(320,240) and len(private)<len(original)
+    assert call(full,binary=True)[0]==original
+    cached_path='/var/www/app/storage/media-thumbs/'+hashlib.sha256(original).hexdigest()+'-320-v1.thumb'
+    subprocess.run(['docker','exec','-u','www-data','apache-next','test','-f',cached_path],check=True)
+    call('/storage/media-thumbs/'+Path(cached_path).name,expected=404,opener=client())
+    # Publish a new synthetic revision with this image, then restore the
+    # original pointer. Historical reference remains and the old ETag is denied.
+    sql_value(f"INSERT INTO nk_product_revisions(product_id,locale,revision,source_version,title,slug,description,seo_title,seo_description,actor_id) VALUES('{fixture_id}','en',2,1,'Thumbnail fixture','migration-fixture','Test','','',1);")
+    new_rev=int(sql_value(f"SELECT id FROM nk_product_revisions WHERE product_id='{fixture_id}' AND locale='en' AND revision=2"))
+    sql_value(f"INSERT INTO nk_product_revision_media(revision_id,role,position,media_id,alt_text) VALUES({new_rev},'gallery',0,{large_id},'Synthetic thumbnail'); UPDATE nk_product_locales SET revision=2,draft_id={new_rev},published_id={new_rev} WHERE product_id='{fixture_id}' AND locale='en';")
+    public_thumb,h=call(thumb,opener=client(),binary=True);tag=h['ETag'];assert tag.strip('"')==hashlib.sha256(public_thumb).hexdigest()
+    assert public_thumb==private
+    assert call(thumb,expected=304,opener=client(),binary=True,headers_extra={'If-None-Match':tag})[0]==b''
+    full_bytes,full_headers=call(full,opener=client(),binary=True)
+    assert full_bytes==original and full_headers['ETag']!=tag
+    # Tamper cached derivative under isolated container user. Original bytes
+    # remain intact, derivative is regenerated and verified before serving.
+    subprocess.run(['docker','exec','-u','www-data','apache-next','sh','-c','printf corrupt > "$1"','sh',cached_path],check=True)
+    repaired,h=call(thumb,binary=True,opener=client());assert repaired==public_thumb and h['ETag']==tag
+    sql_value(f"UPDATE nk_product_locales SET published_id={rev_id} WHERE product_id='{fixture_id}' AND locale='en';")
+    call(thumb,expected=404,opener=client(),headers_extra={'If-None-Match':tag})
+    assert call(thumb,binary=True)[0]==private
+    print('PASS: real GD thumbnail 640x480 -> 320x240, bytes',len(original),'->',len(private),'; cache integrity and revoked access')
+
 call(route('/logout'),expected=405)
 # Logout CSRF is the first hidden input on the shell.
 call(route('/logout'),{'_csrf':csrf(appearance)},303)
