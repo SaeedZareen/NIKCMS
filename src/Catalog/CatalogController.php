@@ -44,9 +44,11 @@ final readonly class CatalogController
                 if (!$owner||!$this->valid($request,'catalog-commit'))return $this->error($common,403,'درخواست مجاز نیست.');
                 $pending=$this->stage->read($actor);
                 if ($pending===null||!hash_equals($pending['fingerprint'],$request->request->getString('fingerprint'))) throw new \DomainException('پیش نمایش تغییر کرده یا منقضی شده است. دوباره فایل را بررسی کنید.');
-                $count=$this->store->commit($pending['source'],$pending['fingerprint'],$actor);
+                $selection=$request->request->has('selected')?$request->request->all('selected'):null;
+                $count=$this->store->commit($pending['source'],$pending['fingerprint'],$actor,$selection);
                 $this->stage->clear();
                 $_SESSION['catalog_flash']=$count['new'].' محصول جدید، '.$count['updated'].' نسخه فنی جدید ثبت شد.';
+                if($count['conflicts']>0||$count['unselected']>0)$_SESSION['catalog_flash'].=' '.$count['conflicts'].' تعارض و '.$count['unselected'].' مورد انتخاب نشده بدون تغییر ماند.';
                 return $this->redirect('/admin/products');
             }
             $product=$this->store->product($id);

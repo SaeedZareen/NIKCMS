@@ -1,6 +1,7 @@
 import {expect} from '@playwright/test';
 import fs from 'node:fs/promises';
 import JSZip from 'jszip';
+import AxeBuilder from '@axe-core/playwright';
 
 const route=(r,params={})=>'/index.php?'+new URLSearchParams({r,...params}).toString();
 export async function testCatalog({page,request},testInfo){
@@ -255,4 +256,91 @@ export async function testCatalog({page,request},testInfo){
   await page.setViewportSize({width:390,height:844});await page.waitForTimeout(500);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
   await page.screenshot({path:testInfo.outputPath('product-edit-mobile.png'),fullPage:true});
+
+  // Import one independent product to establish a conflict fixture.
+  await page.setViewportSize({width:1440,height:900});
+  const makeProduct=(pid,name,code,slug,version=1)=>({
+    ...structuredClone(files.products[0]),id:pid,version,
+    values:{...structuredClone(files.products[0].values),name_fa:name,code,slug},
+  });
+  const anchor=makeProduct('be123100-1302-4000-8000-000000000002','Fixture anchor','FIXTURE-ANCHOR','fixture-anchor');
+  const newA=makeProduct('be123100-1302-4000-8000-000000000003','Fixture selected A','FIXTURE-A','fixture-a');
+  const newB=makeProduct('be123100-1302-4000-8000-000000000004','Fixture selected B','FIXTURE-B','fixture-b');
+  const envelope=(revision,products)=>({...structuredClone(files),revision,products});
+  const preview=async data=>{
+    await page.goto(route('/admin/products/import'));
+    await page.locator('#catalog').setInputFiles(payload(data));
+    await submit('بررسی فایل','/admin/products/import');
+    await expect(page.getByRole('table',{name:'پیش نمایش ورود'})).toBeVisible();
+  };
+  await preview(envelope(3,[anchor]));
+  await submit('ثبت اطلاعات تایید شده','/admin/products/import/commit');
+  await expect(page.locator('#catalog-table tbody')).toContainText('Fixture anchor');
+  const conflicting=structuredClone(anchor);conflicting.values.name_fa='Conflicting same-version anchor';
+  const higher=structuredClone(changed.products[0]);higher.version=3;higher.values.packaging[0].quantity=3;
+  const mixed=envelope(4,[higher,conflicting,newA,newB]);
+  await preview(mixed);
+  const previewTable=page.getByRole('table',{name:'پیش نمایش ورود'});
+  const selectedRows=previewTable.getByRole('checkbox');
+  const selectUpdate=page.getByRole('checkbox',{name:'انتخاب محصول آزمایشی پوشش',exact:true});
+  const selectA=page.getByRole('checkbox',{name:'انتخاب Fixture selected A',exact:true});
+  const selectB=page.getByRole('checkbox',{name:'انتخاب Fixture selected B',exact:true});
+  await expect(selectedRows).toHaveCount(3);
+  for(const checkbox of [selectUpdate,selectA,selectB])await expect(checkbox).not.toBeChecked();
+  await expect(previewTable.getByRole('row').filter({hasText:'Conflicting same-version anchor'})).toContainText('شماره نسخه یکسان ولی محتوای فنی متفاوت است');
+  await expect(page.getByRole('checkbox',{name:'انتخاب Conflicting same-version anchor',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'ثبت اطلاعات تایید شده',exact:true})).toHaveCount(0);
+  const selectedForm=page.locator('#catalog-confirm');
+  const mixedConfirmation={_csrf:await selectedForm.locator('[name=_csrf]').inputValue(),fingerprint:await selectedForm.locator('[name=fingerprint]').inputValue()};
+  const commitRoute=route('/admin/products/import/commit');
+  const emptySelection=await page.request.post(commitRoute,{form:mixedConfirmation,maxRedirects:0});
+  expect(emptySelection.status()).toBe(409);
+  const forged=await page.request.post(commitRoute,{form:{...mixedConfirmation,'selected[0]':newA.id,'selected[1]':anchor.id},maxRedirects:0});
+  expect(forged.status()).toBe(409);
+  expect(await forged.text()).toContain('انتخاب رکوردهای ورود معتبر نیست');
+  // A forged mixed selection is all-or-nothing, not a partial mutation.
+  await page.goto(route('/admin/products'));
+  await expect(page.locator('#catalog-table tbody')).toContainText('Fixture anchor');
+  await expect(page.locator('#catalog-table tbody')).not.toContainText('Fixture selected A');
+  await expect(page.locator('#catalog-table tbody')).not.toContainText('Fixture selected B');
+  await page.goto(route('/admin/products/import'));
+  await selectUpdate.check();await selectA.check();
+  await expect(selectB).not.toBeChecked();
+  await page.screenshot({path:testInfo.outputPath('import-selective-desktop.png'),fullPage:true});
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+  await page.screenshot({path:testInfo.outputPath('import-selective-mobile.png'),fullPage:true});
+  const importAudit=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+  expect(importAudit.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
+  await page.setViewportSize({width:1440,height:900});
+  await submit('ثبت موارد انتخاب شده','/admin/products/import/commit');
+  await expect(page.locator('.alert[role=status]')).toContainText('1 محصول جدید، 1 نسخه فنی جدید ثبت شد');
+  await expect(page.locator('.alert[role=status]')).toContainText('1 تعارض و 1 مورد انتخاب نشده بدون تغییر ماند');
+  await expect(page.locator('#catalog-table tbody')).toContainText('Fixture selected A');
+  await expect(page.locator('#catalog-table tbody')).not.toContainText('Fixture selected B');
+  await expect(page.locator('#catalog-table tbody')).toContainText('Fixture anchor');
+  await expect(page.locator('#catalog-table tbody')).not.toContainText('Conflicting same-version anchor');
+  await page.goto(route('/product',{locale:'en',slug:'english-fixture-new'}));
+  await expect(page.locator('.product-packs')).toContainText('2 l');
+  await expect(page.locator('.product-packs')).not.toContainText('3 l');
+  await page.goto(route('/admin/products/edit',{id,locale:'en'}));
+  await expect(page.getByRole('table',{name:'تاریخچه داده فنی'}).locator('tbody tr')).toHaveCount(3);
+  await expect(page.getByRole('table',{name:'بسته بندی ها'}).locator('tbody tr').first()).toContainText('3');
+  // Exact same source digest can be used to import the unselected remainder once.
+  await preview(mixed);
+  await expect(previewTable.getByRole('checkbox')).toHaveCount(1);
+  await expect(selectB).not.toBeChecked();await selectB.check();
+  await submit('ثبت موارد انتخاب شده','/admin/products/import/commit');
+  await expect(page.locator('.alert[role=status]')).toContainText('1 محصول جدید، 0 نسخه فنی جدید ثبت شد');
+  await expect(page.locator('#catalog-table tbody')).toContainText('Fixture selected B');
+  await preview(mixed);
+  await expect(previewTable.getByRole('checkbox')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'ثبت موارد انتخاب شده',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'ثبت اطلاعات تایید شده',exact:true})).toHaveCount(0);
+  // Code collisions and older source versions are reported rather than offered for overwrite.
+  const colliding=makeProduct('be123100-1302-4000-8000-000000000005','Fixture duplicate code','FIXTURE-ANCHOR','fixture-duplicate');
+  await preview(envelope(5,[files.products[0],colliding]));
+  await expect(previewTable).toContainText('کد متعلق به محصول دیگری است');
+  await expect(previewTable).toContainText('نسخه ورودی از نسخه ثبت شده قدیمی تر است');
+  await expect(previewTable.getByRole('checkbox')).toHaveCount(0);
 }
