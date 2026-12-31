@@ -504,3 +504,90 @@ export async function testSite({page,request},testInfo){
   await page.locator('.site-menu-nested > .site-submenu a').nth(1).click();
   await expect(page.locator('h1')).toHaveText('Deutsches Testprodukt');
 }
+
+
+// Run after the real 1018-product scale import. This would have generated
+// ~44,000 options and silently omitted later products with the old LIMIT.
+export async function testMenuTargetScale({page,request},testInfo){
+  const layout=route('/admin/site/edit',{key:'layout',locale:'de'});
+  const publicPath=route('/page',{locale:'de',slug:'uber-uns'});
+  const before=await (await request.get(publicPath)).text();
+  const first='product:be123100-1302-4000-8000-000000000001';
+  const later='product:be123100-1302-4000-8000-000000002999';
+  const endpoint=route('/admin/site/product-targets');
+  expect((await request.get(endpoint,{maxRedirects:0})).status()).toBe(303);
+  const initial=await page.request.get(endpoint);expect(initial.status()).toBe(200);
+  const initialData=await initial.json();expect(initialData.rows).toHaveLength(30);expect(initialData.more).toBe(true);
+  for(const q of ['SCOPE-%','SCOPE-_']){
+    const r=await page.request.get(route('/admin/site/product-targets',{q}));expect(r.status()).toBe(200);
+    expect(await r.json()).toEqual({rows:[],more:false});
+  }
+  expect((await page.request.get(route('/admin/site/product-targets',{q:'x'.repeat(121)}))).status()).toBe(422);
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(layout);
+  const version=page.locator('form:has(#site-brand) [name=version]');
+  const savedVersion=await version.inputValue();
+  const status=page.locator('#menu-product-status');
+  const input=page.locator('#menu-product-query');
+  const groups=page.locator('#layout-tabs [data-menu-product-options]');
+  const existing=page.locator('#header-0-child-1-leaf-target-1');
+  await expect(existing).toHaveValue(first);
+  await expect(status).toContainText('30 محصول');
+  expect(await groups.evaluateAll(elements=>elements.every(el=>el.querySelectorAll('option').length<=31))).toBe(true);
+  await expect(existing.locator('option[value="'+later+'"]')).toHaveCount(0);
+
+  const search=async(q,useEnter=false)=>{
+    await input.fill(q);
+    const response=page.waitForResponse(r=>new URL(r.url()).searchParams.get('r')==='/admin/site/product-targets'&&new URL(r.url()).searchParams.get('q')===q);
+    if(useEnter)await input.press('Enter');else await page.getByRole('button',{name:'جستجوی محصول',exact:true}).click();
+    const r=await response;expect(r.status()).toBe(200);return r.json();
+  };
+  const result=await search('SCOPE-0999',true);
+  expect(result.rows).toHaveLength(1);expect(result.rows[0].source_code).toBe('SCOPE-0999');expect(result.more).toBe(false);
+  await expect(status).toContainText('1 محصول');
+  await expect(version).toHaveValue(savedVersion); // Enter searched, did not submit the draft
+  await expect(existing).toHaveValue(first);
+  await page.getByRole('tab',{name:'هدر',exact:true}).click();
+  await page.getByText('زیرمنوهای گروه 1',{exact:true}).click();
+  const child=page.locator('#header-0-child-label-1').locator('xpath=ancestor::*[@data-menu-row][1]');
+  await child.getByText('پیوندهای سطح سوم ردیف 2',{exact:true}).click();
+  await child.getByRole('button',{name:'افزودن زیرپیوند',exact:true}).click();
+  const newLabel=page.locator('#header-0-child-1-leaf-label-3');
+  const newTarget=page.locator('#header-0-child-1-leaf-target-3');
+  await expect(newTarget.locator('option[value="'+later+'"]')).toContainText('SCOPE-0999');
+  await newLabel.fill('Unpublished scale target');await newTarget.selectOption(later);
+
+  // Subsequent searches (even no results) keep both exact unsaved/saved choices.
+  const empty=await search('NO-FIXTURE-MATCH');
+  expect(empty).toEqual({rows:[],more:false});
+  await expect(status).toContainText('محصولی یافت نشد');
+  await expect(existing).toHaveValue(first);
+  await expect(newTarget).toHaveValue(later);
+  await expect(newLabel).toHaveValue('Unpublished scale target');
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.locator('#admin-menu')).toHaveAttribute('aria-hidden','true');
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.locator('#menu-target-search').scrollIntoViewIfNeeded();
+  await page.screenshot({path:testInfo.outputPath('menu-target-search-mobile.png'),fullPage:false});
+  const [saved]=await Promise.all([
+    page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).searchParams.get('r')==='/admin/site/edit'),
+    page.waitForEvent('domcontentloaded'),
+    page.getByRole('button',{name:'ذخیره پیش نویس',exact:true}).click()
+  ]);
+  expect(saved.status()).toBe(303);await expect(version).toHaveValue(String(Number(savedVersion)+1));
+  await page.getByRole('tab',{name:'هدر',exact:true}).click();
+  await page.getByText('زیرمنوهای گروه 1',{exact:true}).click();
+  await child.getByText('پیوندهای سطح سوم ردیف 2',{exact:true}).click();
+  await expect(existing).toHaveValue(first);
+  await expect(newTarget).toHaveValue(later);
+  await expect(newTarget.locator('option:checked')).toContainText('SCOPE-0999');
+  expect(await groups.evaluateAll(elements=>elements.every(el=>el.querySelectorAll('option').length<=31))).toBe(true);
+  await page.getByRole('link',{name:'پیش نمایش',exact:true}).click();
+  await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex,nofollow');
+  await page.getByText('Produkte',{exact:true}).click();
+  await page.getByText('Produktgruppe',{exact:true}).click();
+  await expect(page.locator('.site-menu-nested > .site-submenu a')).toHaveCount(2);
+  await expect(page.getByText('Unpublished scale target',{exact:true})).toHaveCount(0);
+  expect(await (await request.get(publicPath)).text()).toBe(before);
+  console.log('PASS: menu destination search over 1018 records, <=31 options per field, retained saved/unsaved/lazy targets, unpublished target pruned.');
+}

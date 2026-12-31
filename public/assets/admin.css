@@ -137,3 +137,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .menu-leaf-row{background:var(--background);padding:10px;border:1px solid var(--border);border-radius:var(--radius);margin-block:6px}
 .menu-leaf-actions{display:flex;justify-content:flex-end}
 button[data-menu-add-for][hidden],button[data-menu-remove][hidden]{display:none}
+
+.menu-target-search:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:end}
+.menu-target-search .btn{min-height:39px}
+.menu-target-search .full{margin:0}
+@media(max-width:767px){.menu-target-search:not([hidden]){grid-template-columns:minmax(0,1fr) auto}.menu-target-search .btn{white-space:normal;padding-inline:9px;min-height:42px}}

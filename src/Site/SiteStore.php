@@ -149,10 +149,41 @@ final readonly class SiteStore
         return $result;
     }
 
-    /** @return list<array<string,mixed>> */
-    public function productTargets():array
+    public const PRODUCT_TARGET_LIMIT=30;
+
+    /** @return array{rows:list<array<string,mixed>>,more:bool} */
+    public function productTargets(string $query=''):array
     {
-        return $this->db->query('SELECT id,name_fa FROM nk_products ORDER BY name_fa,id LIMIT 1000')->fetchAll();
+        $query=trim($query);
+        if(!mb_check_encoding($query,'UTF-8')||mb_strlen($query)>120)throw new \DomainException('عبارت جستجو نامعتبر است.');
+        $where='';$params=[];
+        if($query!==''){
+            $pattern='%'.strtr($query,['!'=>'!!','%'=>'!%','_'=>'!_']).'%';
+            $where=" WHERE (name_fa LIKE ? ESCAPE '!' OR source_code LIKE ? ESCAPE '!')";
+            $params=[$pattern,$pattern];
+        }
+        $q=$this->db->prepare('SELECT id,name_fa,source_code FROM nk_products'.$where.' ORDER BY name_fa,id LIMIT '.(self::PRODUCT_TARGET_LIMIT+1));
+        $q->execute($params);$rows=$q->fetchAll();
+        $more=count($rows)>self::PRODUCT_TARGET_LIMIT;
+        if($more)array_pop($rows);
+        return ['rows'=>$rows,'more'=>$more];
+    }
+
+    /** Fetch only the exact stable destinations already in this saved layout.
+     * @param array<string,mixed> $document @return array<string,string>
+     */
+    public function selectedProductTargets(array $document):array
+    {
+        $ids=[];
+        foreach(['header','footer'] as $zone)foreach(TemplateRegistry::menuTargets($document[$zone]??[]) as $target){
+            if(str_starts_with($target,'product:'))$ids[substr($target,8)]=true;
+        }
+        if($ids===[])return [];
+        $keys=array_keys($ids);
+        $q=$this->db->prepare('SELECT id,name_fa,source_code FROM nk_products WHERE id IN ('.implode(',',array_fill(0,count($keys),'?')).')');
+        $q->execute($keys);$result=[];
+        foreach($q->fetchAll() as $row)$result['product:'.$row['id']]=(string)$row['name_fa'].($row['source_code']===null?'':' · '.$row['source_code']);
+        return $result;
     }
     public function productSlug(string $id,string $locale):?string
     {

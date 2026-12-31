@@ -220,6 +220,17 @@ with tempfile.TemporaryDirectory(prefix='nikcms-http-fixture-') as tmp:
     clamped,_=call(route('/admin/products',batch='999999'))
     assert listed(clamped)==second_codes
     print('PASS: 1001 catalog records, bounded complete batches, literal global query, no silent omission')
+    # Menu destination lookup spans the full catalog without thousands of
+    # native options per menu row; anonymous reads and POST are forbidden.
+    targets=json.loads(call(route('/admin/site/product-targets'))[0])
+    assert len(targets['rows'])==30 and targets['more'] is True
+    target=json.loads(call(route('/admin/site/product-targets',q='SCALE-0999'))[0])
+    assert len(target['rows'])==1 and target['rows'][0]['source_code']=='SCALE-0999' and target['more'] is False
+    assert json.loads(call(route('/admin/site/product-targets',q='SCALE-%'))[0])=={'rows':[],'more':False}
+    call(route('/admin/site/product-targets'),expected=303,opener=client())
+    call(route('/admin/site/product-targets'),data={},expected=405)
+    print('PASS: menu target lookup bounded at 30, exact global result and authorization')
+
     # Full repeat: preview all same, no second import or new history/audit.
     pending=large_transfer()
     assert 'بدون تغییر: 1000' in pending

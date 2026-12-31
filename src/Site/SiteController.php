@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace NikCms\Site;
 
 use NikCms\Core\{View,SeoLinks};
-use Symfony\Component\HttpFoundation\{Request,Response,RedirectResponse,File\UploadedFile};
+use Symfony\Component\HttpFoundation\{Request,Response,RedirectResponse,JsonResponse,File\UploadedFile};
 use Symfony\Component\Security\Csrf\{CsrfToken,CsrfTokenManager};
 
 final readonly class SiteController
@@ -15,6 +15,12 @@ final readonly class SiteController
         $owner=$user['role']==='owner';
         $locale=$request->query->getString('locale','fa');$key=$request->query->getString('key','home');
         try{
+            if($route==='site_product_targets'){
+                // Private read only: both signed-in roles may edit drafts.
+                try{$results=$this->store->productTargets($request->query->getString('q'));}
+                catch(\DomainException $e){return new JsonResponse(['error'=>$e->getMessage()],422,['Cache-Control'=>'private, no-store']);}
+                return new JsonResponse($results,200,['Cache-Control'=>'private, no-store']);
+            }
             if($route==='site_media_edit'){
                 if(!$owner||!$this->valid($request,'site-media-edit'))return $this->error($common,403,'درخواست مجاز نیست.');
                 $id=$request->request->getInt('id');
@@ -77,7 +83,8 @@ final readonly class SiteController
                     $this->store->save($key,$locale,$request->request->getInt('version',-1),$input,$user['id']);
                     return $this->redirect('/admin/site/edit',['key'=>$key,'locale'=>$locale]);
                 }
-                return $this->view->render('site-edit.twig',$common+['title'=>'صفحات و ناوبری سایت','key'=>$key,'language'=>$language,'languages'=>$this->store->languages(),'pages'=>TemplateRegistry::PAGES,'state'=>$state,'history'=>$this->store->history($key,$locale),'media'=>$key===TemplateRegistry::SHARED?array_values(array_filter($this->media->list(),static fn(array $m):bool=>$m['mime']!=='application/pdf')):[],'targets'=>$key===TemplateRegistry::SHARED?$this->store->productTargets():[]]);
+                $targets=$key===TemplateRegistry::SHARED?$this->store->productTargets():['rows'=>[],'more'=>false];
+                return $this->view->render('site-edit.twig',$common+['title'=>'صفحات و ناوبری سایت','key'=>$key,'language'=>$language,'languages'=>$this->store->languages(),'pages'=>TemplateRegistry::PAGES,'state'=>$state,'history'=>$this->store->history($key,$locale),'media'=>$key===TemplateRegistry::SHARED?array_values(array_filter($this->media->list(),static fn(array $m):bool=>$m['mime']!=='application/pdf')):[],'targets'=>$targets['rows'],'target_more'=>$targets['more'],'selected_targets'=>$key===TemplateRegistry::SHARED?$this->store->selectedProductTargets($state['data']):[]]);
             }
             if($route==='site_publish'){
                 if(!$owner||!$this->valid($request,'site-publish:'.$key.':'.$locale))return $this->error($common,403,'درخواست مجاز نیست.');
