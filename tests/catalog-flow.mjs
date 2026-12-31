@@ -162,7 +162,7 @@ export async function testCatalog({page,request},testInfo){
   await page.locator('#media-image').setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:pdfBuffer});
   await page.getByRole('button',{name:'افزودن فایل'}).click();
   await expect(page.locator('.media-card')).toContainText('Fixture TDS');
-  const docPath=await page.locator('.media-card a').getAttribute('href');
+  const docPath=await page.locator('.media-card a[data-media-file]').getAttribute('href');
   expect((await request.get(docPath)).status()).toBe(404);
   expect((await request.get(docPath,{headers:{'If-None-Match':'*'}})).status()).toBe(404);
   const privateDoc=await page.request.get(docPath,{headers:{'If-None-Match':'*'}});
@@ -178,7 +178,9 @@ export async function testCatalog({page,request},testInfo){
   await page.getByRole('tab',{name:'رسانه و اسناد',exact:true}).click();
   await page.locator('#product-tds').selectOption({label:'Fixture TDS'});
   await page.locator('#product-hero').selectOption({label:'Fixture product image'});
+  await page.locator('#product-hero-alt').fill('English hero description');
   await page.locator('#gallery-0').selectOption({label:'Fixture product image'});
+  await page.locator('#gallery-alt-0').fill('English gallery description');
   await page.getByRole('tab',{name:'معرفی',exact:true}).click();
   await page.locator('#slug').fill('english-fixture-new');
   await submit('ذخیره پیش نویس','/admin/products/edit');
@@ -196,6 +198,35 @@ export async function testCatalog({page,request},testInfo){
   const publicDocTag=publicDoc.headers().etag;expect(publicDocTag).toMatch(/^"[a-f0-9]{64}"$/);
   const conditionalDoc=await request.get(docPath,{headers:{'If-None-Match':publicDocTag}});
   expect(conditionalDoc.status()).toBe(304);expect((await conditionalDoc.body()).length).toBe(0);
+  const publicPath=route('/product',{locale:'en',slug:'english-fixture-new'});
+  await page.goto(publicPath);
+  await expect(page.locator('.product-hero-image')).toHaveAttribute('alt','English hero description');
+  await expect(page.locator('.product-gallery img').first()).toHaveAttribute('alt','English gallery description');
+  const imageId=new URL(productImg,'http://localhost').searchParams.get('id');
+  await page.goto(route('/admin/site/media',{edit:imageId}));
+  const metaForm=page.locator('form:has(#media-edit-label)');
+  const staleMeta={_csrf:await metaForm.locator('[name=_csrf]').inputValue(),expected:await metaForm.locator('[name=expected]').inputValue(),
+    id:imageId,label:'Fixture product image',description:'Old note',alt_hint:'Old hint'};
+  await expect(page.getByRole('table',{name:'کاربرد رسانه'})).toContainText('English fixture coating');
+  await expect(page.getByRole('table',{name:'کاربرد رسانه'})).toContainText('نسخه انتشار');
+  expect((await page.request.post(route('/admin/site/media/edit'),{form:{...staleMeta,_csrf:'invalid'}})).status()).toBe(403);
+  await page.locator('#media-description').fill('Internal asset note');
+  await page.locator('#media-alt-hint').fill('Library hint, not public alt');
+  await submit('ذخیره فراداده','/admin/site/media/edit');
+  await expect(page.locator('#media-description')).toHaveValue('Internal asset note');
+  expect((await page.request.post(route('/admin/site/media/edit'),{form:staleMeta,maxRedirects:0})).status()).toBe(409);
+  await page.screenshot({path:testInfo.outputPath('media-metadata-desktop.png'),fullPage:true});
+  await page.goto(publicPath);
+  await expect(page.locator('.product-hero-image')).toHaveAttribute('alt','English hero description');
+  await page.goto(route('/admin/products/edit',{id,locale:'en'}));
+  await page.getByRole('tab',{name:'رسانه و اسناد',exact:true}).click();
+  await expect(page.locator('#product-hero-alt')).toHaveValue('English hero description');
+  await expect(page.locator('#gallery-alt-0')).toHaveValue('English gallery description');
+  await page.locator('#product-hero-alt').fill('Revised English hero');
+  await submit('ذخیره پیش نویس','/admin/products/edit');
+  await page.goto(publicPath);
+  await expect(page.locator('.product-hero-image')).toHaveAttribute('alt','English hero description');
+  await page.goto(route('/admin/products/edit',{id,locale:'en'}));
   const publishForm=page.locator('form').filter({has:page.getByRole('button',{name:'انتشار فقط English',exact:true})});
   const preRollback={
     _csrf:await publishForm.locator('[name=_csrf]').inputValue(),
@@ -216,6 +247,10 @@ export async function testCatalog({page,request},testInfo){
   expect((await request.get(route('/product',{locale:'en',slug:'english-fixture-new'}),{maxRedirects:0})).status()).toBe(301);
   await publish();
   expect((await request.get(docPath)).status()).toBe(200);
+  await page.goto(publicPath);
+  await expect(page.locator('.product-hero-image')).toHaveAttribute('alt','Revised English hero');
+  await expect(page.locator('.product-gallery img').first()).toHaveAttribute('alt','English gallery description');
+  await page.goto(route('/admin/products/edit',{id,locale:'en'}));
 
   // Capture a real open editor before another session imports a new technical source.
   // Its draft revision can remain unchanged even though the source has advanced.

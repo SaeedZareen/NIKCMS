@@ -141,7 +141,7 @@ export async function testSite({page,request},testInfo){
   const restoredUrl=await addOrphan();expect(restoredUrl).not.toBe(orphanUrl);
   await removeOrphan();
   const referencedDoc=page.locator('.media-card').filter({hasText:'Fixture TDS'});
-  const docUrl=await referencedDoc.locator('a').getAttribute('href');
+  const docUrl=await referencedDoc.locator('a[data-media-file]').getAttribute('href');
   const docId=new URL(docUrl,'http://localhost').searchParams.get('id');
   await expect(referencedDoc.getByRole('button',{name:'خروج از کتابخانه'})).toHaveCount(0);
   const forgedDoc=await page.request.post(route('/admin/site/media/remove'),{form:{id:docId,_csrf:removalToken},maxRedirects:0});
@@ -319,6 +319,10 @@ export async function testSite({page,request},testInfo){
   await page.goto(publicPath('uber-uns'));await expect(page.locator('html')).toHaveAttribute('dir','ltr');
   await navigate('about');await expect(page.getByRole('table',{name:'تاریخچه صفحه'}).locator('tbody tr')).toHaveCount(2);
 
+  await page.goto(route('/admin/site/media',{edit:logoId}));
+  await expect(page.getByRole('table',{name:'کاربرد رسانه'})).toContainText('Fixture Paint');
+  await expect(page.getByRole('table',{name:'کاربرد رسانه'})).toContainText('لوگو');
+  await page.screenshot({path:testInfo.outputPath('media-usage-mobile.png'),fullPage:true});
   await page.goto(route('/admin/site/languages',{edit:'fa'}));
   const sourceForm=page.locator('form:has(#edit-language-label)');
   const sourceLanguage={

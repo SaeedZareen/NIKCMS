@@ -12,7 +12,7 @@ final readonly class MediaStore
     /** @return list<array<string,mixed>> */
     public function list():array
     {
-        return $this->db->query("SELECT m.id,m.label,m.mime,m.bytes,m.width,m.height,m.created_at,
+        return $this->db->query("SELECT m.id,m.label,m.mime,m.bytes,m.width,m.height,m.created_at,m.description,m.alt_hint,
           (SELECT COUNT(*) FROM nk_product_revision_media p WHERE p.media_id=m.id)
           +(SELECT COUNT(*) FROM nk_site_revisions r WHERE r.template_key='layout'
               AND BINARY JSON_UNQUOTE(JSON_EXTRACT(r.document,'$.logo_id'))=BINARY CAST(m.id AS CHAR)) AS reference_count
@@ -59,6 +59,57 @@ final readonly class MediaStore
         }catch(\PDOException $e){if($this->db->inTransaction())$this->db->rollBack();if($e->getCode()==='23000')throw new \DomainException('این تصویر قبلا ثبت شده است.');throw $e;}
         catch(\Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
     }
+    /** @param array<string,mixed> $record */
+    public static function metadataFingerprint(array $record):string
+    {
+        return hash('sha256',json_encode([(int)$record['id'],(string)$record['label'],(string)$record['description'],(string)$record['alt_hint']],JSON_THROW_ON_ERROR));
+    }
+    public function configureMetadata(int $id,string $label,string $description,string $altHint,string $expected,int $actor):void
+    {
+        $label=trim($label);$description=trim($description);$altHint=trim($altHint);
+        if($label===''||mb_strlen($label)>120||mb_strlen($description)>500||mb_strlen($altHint)>250||
+           (!mb_check_encoding($label,'UTF-8')||!mb_check_encoding($description,'UTF-8')||!mb_check_encoding($altHint,'UTF-8'))||!preg_match('/\A[a-f0-9]{64}\z/',$expected))throw new \DomainException('فراداده فایل معتبر نیست.');
+        $this->db->beginTransaction();
+        try{
+            $q=$this->db->prepare('SELECT id,label,description,alt_hint,mime FROM nk_site_media WHERE id=? FOR UPDATE');
+            $q->execute([$id]);$old=$q->fetch();
+            if(!is_array($old))throw new \DomainException('فایل یافت نشد.');
+            if($old['mime']==='application/pdf'&&$altHint!=='')throw new \DomainException('متن جایگزین تنها برای تصویر است.');
+            if(!hash_equals(self::metadataFingerprint($old),$expected))throw new \DomainException('فراداده فایل تغییر کرده است. صفحه را دوباره باز کنید.');
+            $next=['id'=>$id,'label'=>$label,'description'=>$description,'alt_hint'=>$altHint];
+            if(!hash_equals(self::metadataFingerprint($old),self::metadataFingerprint($next))){
+                $q=$this->db->prepare('UPDATE nk_site_media SET label=?,description=?,alt_hint=? WHERE id=?');$q->execute([$label,$description,$altHint,$id]);
+                Database::audit($this->db,$actor,'site.media.metadata_changed',['id'=>$id,'before'=>$old,'after'=>$next]);
+            }
+            $this->db->commit();
+        }catch(\Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
+    }
+
+    /** Historical references are informational, never alter publication pointers.
+     * @return array{products:list<array<string,mixed>>,layouts:list<array<string,mixed>>,count:int}
+     */
+    public function usage(int $id):array
+    {
+        $count=$this->db->prepare('SELECT COUNT(*) FROM nk_product_revision_media WHERE media_id=?');
+        $count->execute([$id]);$total=(int)$count->fetchColumn();
+        $q=$this->db->prepare("SELECT r.product_id,r.locale,r.revision,r.title,m.role,m.position,
+          CASE WHEN r.id=p.published_id THEN 'published' WHEN r.id=p.draft_id THEN 'draft' ELSE 'history' END AS status,l.enabled
+          FROM nk_product_revision_media m JOIN nk_product_revisions r ON r.id=m.revision_id
+          JOIN nk_product_locales p ON p.product_id=r.product_id AND p.locale=r.locale
+          JOIN nk_languages l ON l.code=r.locale WHERE m.media_id=? ORDER BY r.id DESC,m.role,m.position LIMIT 100");
+        $q->execute([$id]);$products=$q->fetchAll();
+        $count=$this->db->prepare("SELECT COUNT(*) FROM nk_site_revisions WHERE template_key='layout'
+          AND BINARY JSON_UNQUOTE(JSON_EXTRACT(document,'$.logo_id'))=BINARY ?");
+        $count->execute([(string)$id]);$total+=(int)$count->fetchColumn();
+        $q=$this->db->prepare("SELECT r.locale,r.revision,JSON_UNQUOTE(JSON_EXTRACT(r.document,'$.brand')) AS title,
+          CASE WHEN r.id=d.published_id THEN 'published' WHEN r.id=d.draft_id THEN 'draft' ELSE 'history' END AS status,l.enabled
+          FROM nk_site_revisions r JOIN nk_site_documents d ON d.template_key=r.template_key AND d.locale=r.locale
+          JOIN nk_languages l ON l.code=r.locale WHERE r.template_key='layout'
+          AND BINARY JSON_UNQUOTE(JSON_EXTRACT(r.document,'$.logo_id'))=BINARY ? ORDER BY r.id DESC LIMIT 100");
+        $q->execute([(string)$id]);$layouts=$q->fetchAll();
+        return ['products'=>$products,'layouts'=>$layouts,'count'=>$total];
+    }
+
     /** Drop only an unreferenced library record. The immutable private blob
      * remains recoverable by re-upload; physical GC is a separate maintenance task.
      * All writers lock the referenced media row before saving a revision.

@@ -32,13 +32,14 @@ final readonly class Installer
                 \NikCms\Catalog\CatalogSchema::apply($db);
                 \NikCms\Site\SiteSchema::apply($db);
                 \NikCms\Catalog\CatalogHistorySchema::apply($db);
+                \NikCms\Site\MediaMetadataSchema::apply($db);
                 $db->beginTransaction();
                 $owner = $db->prepare('INSERT INTO nk_users(username,password_hash,role) VALUES(?,?,?)');
                 $owner->execute([$username, password_hash($password, PASSWORD_DEFAULT), 'owner']);
                 $settings = $db->prepare('INSERT INTO nk_settings(setting_key,setting_value) VALUES(?,?)');
                 $settings->execute(['theme', Theme::DEFAULT]);
                 $settings->execute(['site_name', $site]);
-                $db->exec("INSERT INTO nk_schema(version) VALUES(1),(2),(3),(4)");
+                $db->exec("INSERT INTO nk_schema(version) VALUES(1),(2),(3),(4),(5)");
                 $db->commit();
                 $this->config->write($connection);
                 // Config existence also permanently blocks setup if removal fails.
