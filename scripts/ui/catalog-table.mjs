@@ -9,23 +9,23 @@ const enhance=()=>{
   const table=document.getElementById('catalog-table');
   if (!table || DataTable.isDataTable(table)) return;
   // DataTables 3 uses native Element.matches, not jQuery's :visible pseudo-class.
-  const exportOptions={columns:(index,data,node)=>!node.classList.contains('no-export')&&dt.column(index).visible()};
+  const exportOptions={columns:(index,data,node)=>!node.classList.contains('no-export')&&dt.column(index).visible(),escapeExcelFormula:true,modifier:{search:'applied',order:'applied',page:'all'}};
   const dt=new DataTable(table,{
-    autoWidth:false,responsive:true,colReorder:true,order:[],pageLength:10,
+    autoWidth:false,responsive:true,colReorder:{columns:":not(.fixed-column)"},order:[],pageLength:10,
     lengthMenu:[10,25,50,100],
     layout:{
       topStart:{buttons:[
-        {extend:'searchBuilder',text:'فیلتر پیشرفته',config:{columns:[0,1,2,3]}},
+        {extend:'searchBuilder',text:'فیلتر پیشرفته',config:{columns:".filter-column"}},
         {extend:'copyHtml5',text:'کپی',exportOptions},
         {extend:'csvHtml5',text:'CSV',exportOptions},
         {extend:'excelHtml5',text:'Excel',exportOptions},
         {extend:'print',text:'چاپ',exportOptions},
-        {extend:'colvis',text:'ستون ها',columns:':not(.no-export)'}
+        {extend:'colvis',text:'ستون ها',columns:'.optional-column'}
       ]},
       topEnd:'search',
       bottomStart:['pageLength','info'],bottomEnd:'paging'
     },
-    columnDefs:[{targets:-1,orderable:false,searchable:false,responsivePriority:1}],
+    columnDefs:[{targets:".no-export",orderable:false,searchable:false,responsivePriority:1}],
     language:{
       search:'جستجو:',lengthMenu:'_MENU_ ردیف',info:'نمایش _START_ تا _END_ از _TOTAL_ ردیف',
       infoEmpty:'بدون محصول',infoFiltered:'(از _MAX_ ردیف)',zeroRecords:'محصولی یافت نشد',emptyTable:'جدول خالی است',

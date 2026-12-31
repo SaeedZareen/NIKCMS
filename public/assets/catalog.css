@@ -11,6 +11,15 @@
 #catalog-table_wrapper .dtsb-criteria{display:flex;flex-wrap:wrap;gap:8px;max-width:100%}
 #catalog-table_wrapper .dt-layout-table{display:block;max-width:100%;overflow:auto}
 #catalog-table_wrapper .dt-layout-table>*{display:block;width:100%}
+#catalog-table{width:100%!important;table-layout:auto}
+#catalog-table th,#catalog-table td{overflow-wrap:anywhere;white-space:normal}
+#catalog-table td .btn{white-space:normal;min-height:36px;max-width:100%}
+.catalog-scope{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px}
+.catalog-scope .field{flex:1 1 230px;min-width:0}
+.catalog-scope .actions,.catalog-batches{display:flex;gap:8px;flex-wrap:wrap}
+.catalog-batches{margin:10px 0}
+.catalog-scope .actions{margin:0}
+#catalog-table_wrapper .dt-container{max-width:100%}
 #catalog-table_wrapper .dt-paging-button{min-width:32px;text-align:center;padding:6px}
 #catalog-table_wrapper .dt-paging-button.current{background:var(--primary);color:var(--primary-foreground)!important}
 @media(max-width:767px){#catalog-table_wrapper .dt-layout-row{display:grid;grid-template-columns:1fr}#catalog-table_wrapper .dt-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#catalog-table_wrapper .dt-buttons>button:last-child{grid-column:1/-1}#catalog-table_wrapper .dt-search input{width:100%}}
@@ -30,4 +39,14 @@ div.dt-button-collection .dtsb-criteria{display:flex!important;flex-wrap:wrap;ga
  #catalog-table_wrapper .dt-layout-start,#catalog-table_wrapper .dt-layout-end{width:100%;justify-content:space-between}
  #catalog-table_wrapper .dt-search{width:100%;justify-content:space-between}
  #catalog-table_wrapper .dt-search input{flex:1;min-width:0;width:auto}
+}
+
+@media(max-width:767px){
+ #catalog-table_wrapper .dt-layout-start,#catalog-table_wrapper .dt-layout-end{justify-content:center}
+ #catalog-table_wrapper .dt-buttons{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #catalog-table_wrapper .dt-button{white-space:normal;font-size:.82rem;padding:6px;min-width:0}
+ #catalog-table_wrapper .dt-layout-table{overflow-x:auto}
+ #catalog-table_wrapper .dt-layout-table td .btn{font-size:.8rem;padding-inline:8px;min-width:0}
+ #catalog-table_wrapper .dt-layout-table :is(th,td){padding-inline:6px}
+ .catalog-scope .actions{width:100%;display:grid;grid-template-columns:1fr 1fr}
 }

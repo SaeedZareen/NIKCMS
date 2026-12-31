@@ -2,7 +2,7 @@ import {testSite} from './site-flow.mjs';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs/promises';
-import {testCatalog} from './catalog-flow.mjs';
+import {testCatalog,testCatalogScale} from './catalog-flow.mjs';
 const styles=['vega','nova','maia','lyra','mira','luma','sera','rhea'];
 const owner='qa-owner',pw='Fixture-owner-2026!',token='fixture-key-1038-9dA3-very-long-token-99';
 const href=r=>'/index.php?r='+encodeURIComponent(r);
@@ -80,5 +80,6 @@ test('real installer, access, CSRF, persistence, eight themes and responsive bro
   await testCatalog({page,request},testInfo);
   await page.setViewportSize({width:1440,height:900});
   await testSite({page,request},testInfo);
+  await testCatalogScale({page},testInfo);
   expect(external).toEqual([]);expect(failed).toEqual([]);expect(errors).toEqual([]);
 });
