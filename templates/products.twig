@@ -3,11 +3,23 @@
 {% block content %}
 <header class="page-heading"><div><p class="eyebrow">محتوای سایت</p><h1>محصولات</h1><p class="muted">اطلاعات فنی Entry و محتوای قابل انتشار</p></div>{% if user.role=='owner' %}<a class="btn" href="{{ url('/admin/products/import') }}">ورود JSON</a>{% endif %}</header>
 <section class="card">
-<header><h2>فهرست محصولات</h2><p>{{ products|length }} محصول</p></header>
+<header><h2>فهرست محصولات</h2><p id="catalog-total">{{ listing.total }} محصول{% if listing.query!='' %} · {{ listing.matched }} مطابق جستجو{% endif %}</p></header>
 <section>
-{% if products is empty %}<p class="muted">هنوز محصولی وارد نشده است.</p>{% else %}
+{% if listing.total>listing.limit or listing.query!='' %}
+<form class="form catalog-scope" method="get" action="{{ url('/')|split('?')[0] }}">
+<input type="hidden" name="r" value="/admin/products">
+<div class="field"><label class="label" for="catalog-query">جستجو در کل کاتالوگ (نام یا کد)</label><input class="input" id="catalog-query" name="q" value="{{ listing.query }}" maxlength="120" type="search"></div>
+<div class="actions"><button class="btn" type="submit">جستجو در کل</button><a class="btn" data-variant="outline" href="{{ url('/admin/products') }}">پاک کردن</a></div>
+</form>
+<p id="catalog-scope-note" class="muted">بخش {{ listing.page }} از {{ listing.pages }} · {{ products|length }} از {{ listing.matched }} محصول. فیلتر و خروجی جدول فقط برای این بخش است.</p>
+{% if listing.pages>1 %}<nav class="catalog-batches" aria-label="بخش های کاتالوگ">
+{% if listing.page>1 %}<a class="btn" data-variant="outline" href="{{ url('/admin/products',{'q':listing.query,'batch':listing.page-1}) }}">بخش قبلی</a>{% endif %}
+{% if listing.page<listing.pages %}<a class="btn" data-variant="outline" href="{{ url('/admin/products',{'q':listing.query,'batch':listing.page+1}) }}">بخش بعدی</a>{% endif %}
+</nav>{% endif %}
+{% endif %}
+{% if products is empty %}<p class="muted">{{ listing.total==0?'هنوز محصولی وارد نشده است.':'محصولی مطابق جستجو یافت نشد.' }}</p>{% else %}
 
-<div class="table-wrap"><table id="catalog-table" class="table" aria-label="محصولات"><thead><tr><th scope="col">نام محصول</th><th scope="col">کد</th><th scope="col">نسخه فنی</th><th scope="col">زبان منتشر شده</th><th class="no-export" scope="col">مدیریت</th></tr></thead><tbody>
+<div class="table-wrap" tabindex="0" role="region" aria-label="جدول محصولات"><table id="catalog-table" class="table" aria-label="محصولات"><thead><tr><th class="fixed-column filter-column all" data-priority="2" scope="col">نام محصول</th><th class="filter-column optional-column" data-priority="3" scope="col">کد</th><th class="filter-column optional-column" scope="col">نسخه فنی</th><th class="filter-column optional-column" scope="col">زبان منتشر شده</th><th class="no-export fixed-column all" scope="col">مدیریت</th></tr></thead><tbody>
 {% for product in products %}<tr><td>{{ product.name_fa }}</td><td dir="ltr">{{ product.source_code|default('—') }}</td><td>{{ product.source_version }}</td><td>{{ product.published }}</td><td><a class="btn" data-variant="outline" href="{{ url('/admin/products/edit',{'id':product.id,'locale':'fa'}) }}">مدیریت محصول</a></td></tr>{% endfor %}
 </tbody></table></div>
 {% endif %}

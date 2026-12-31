@@ -22,7 +22,8 @@ final readonly class CatalogController
         try {
             if ($route==='products') {
                 $message=(string)($_SESSION['catalog_flash']??'');unset($_SESSION['catalog_flash']);
-                return $this->view->render('products.twig',$common+['title'=>'محصولات','products'=>$this->store->products(),'message'=>$message]);
+                $listing=$this->store->products($request->query->getString('q'),$request->query->getInt('batch',1));
+                return $this->view->render('products.twig',$common+['title'=>'محصولات','products'=>$listing['rows'],'listing'=>$listing,'message'=>$message]);
             }
             if ($route==='catalog_import') {
                 if (!$owner) return $this->error($common,403,'دسترسی لازم را ندارید.');

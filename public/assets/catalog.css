@@ -11,6 +11,15 @@
 #catalog-table_wrapper .dtsb-criteria{display:flex;flex-wrap:wrap;gap:8px;max-width:100%}
 #catalog-table_wrapper .dt-layout-table{display:block;max-width:100%;overflow:auto}
 #catalog-table_wrapper .dt-layout-table>*{display:block;width:100%}
+#catalog-table{width:100%!important;table-layout:auto}
+#catalog-table th,#catalog-table td{overflow-wrap:anywhere;white-space:normal}
+#catalog-table td .btn{white-space:normal;min-height:36px;max-width:100%}
+.catalog-scope{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px}
+.catalog-scope .field{flex:1 1 230px;min-width:0}
+.catalog-scope .actions,.catalog-batches{display:flex;gap:8px;flex-wrap:wrap}
+.catalog-batches{margin:10px 0}
+.catalog-scope .actions{margin:0}
+#catalog-table_wrapper .dt-container{max-width:100%}
 #catalog-table_wrapper .dt-paging-button{min-width:32px;text-align:center;padding:6px}
 #catalog-table_wrapper .dt-paging-button.current{background:var(--primary);color:var(--primary-foreground)!important}
 @media(max-width:767px){#catalog-table_wrapper .dt-layout-row{display:grid;grid-template-columns:1fr}#catalog-table_wrapper .dt-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#catalog-table_wrapper .dt-buttons>button:last-child{grid-column:1/-1}#catalog-table_wrapper .dt-search input{width:100%}}
@@ -30,4 +39,60 @@ div.dt-button-collection .dtsb-criteria{display:flex!important;flex-wrap:wrap;ga
  #catalog-table_wrapper .dt-layout-start,#catalog-table_wrapper .dt-layout-end{width:100%;justify-content:space-between}
  #catalog-table_wrapper .dt-search{width:100%;justify-content:space-between}
  #catalog-table_wrapper .dt-search input{flex:1;min-width:0;width:auto}
+}
+
+@media(max-width:767px){
+ #catalog-table_wrapper .dt-layout-start,#catalog-table_wrapper .dt-layout-end{justify-content:center}
+ #catalog-table_wrapper .dt-buttons{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #catalog-table_wrapper .dt-button{white-space:normal;font-size:.82rem;padding:6px;min-width:0}
+ #catalog-table_wrapper .dt-layout-table{overflow-x:auto}
+ #catalog-table_wrapper .dt-layout-table td .btn{font-size:.8rem;padding-inline:8px;min-width:0}
+ #catalog-table_wrapper .dt-layout-table :is(th,td){padding-inline:6px}
+ .catalog-scope .actions{width:100%;display:grid;grid-template-columns:1fr 1fr}
+}
+
+
+/* The native Buttons collection is inserted inside the toolbar. Its own
+   fixed, viewport-bounded dialog must not be clipped by the table scroller. */
+.table-wrap:has(#catalog-table_wrapper){overflow:visible}
+div.dt-button-collection{
+ position:fixed!important;inset:50% auto auto 50%!important;
+ transform:translate(-50%,-50%)!important;width:min(280px,calc(100vw - 32px))!important;
+ max-width:calc(100vw - 32px)!important;max-height:calc(100dvh - 32px);
+ overflow:auto;box-sizing:border-box;opacity:1!important;margin:0!important;
+ background:var(--popover)!important;color:var(--popover-foreground)!important;
+ text-align:start;direction:rtl;
+}
+div.dt-button-collection:has(.dtsb-searchBuilder){
+ width:min(660px,calc(100vw - 32px))!important;padding:16px!important;
+}
+div.dt-button-collection :is(.dtsb-searchBuilder,.dtsb-group,.dtsb-criteria){
+ min-width:0!important;max-width:100%!important;box-sizing:border-box;
+}
+div.dt-button-collection .dtsb-criteria{
+ display:flex!important;flex-wrap:wrap!important;align-items:center;
+ justify-content:flex-start;gap:8px!important;
+}
+div.dt-button-collection .dtsb-criteria :is(select,input){
+ width:auto!important;flex:1 1 130px;min-width:100px!important;
+ max-width:100%!important;margin:0!important;
+}
+div.dt-button-collection .dtsb-titleRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+div.dt-button-collection .dtsb-criteria button{flex:0 0 auto}
+@media(max-width:767px){
+ div.dt-button-collection:has(.dtsb-searchBuilder){padding:12px!important}
+ div.dt-button-collection .dtsb-criteria :is(select,input){flex:1 1 110px;min-width:90px!important}
+}
+
+/* The vendor tick is right-aligned. Reserve a separate RTL slot so it
+   never overlaps the column label; toggled state is visible and semantic. */
+div.dt-button-collection .buttons-columnVisibility{
+ position:relative;text-align:center!important;padding-inline:36px!important;
+}
+div.dt-button-collection .buttons-columnVisibility.dt-button-active{
+ background:var(--accent)!important;color:var(--accent-foreground)!important;
+}
+div.dt-button-collection .buttons-columnVisibility.dt-button-active:after{
+ inset-inline-start:12px;inset-inline-end:auto;top:50%;margin:0;
+ transform:translateY(-50%);color:currentColor;
 }

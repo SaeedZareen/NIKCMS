@@ -3,7 +3,7 @@ import os, subprocess, urllib.request, urllib.error, urllib.parse, http.cookieja
 from pathlib import Path
 
 BASE='http://127.0.0.1:8086'
-def route(r): return '/index.php?'+urllib.parse.urlencode({'r':r})
+def route(r,**params): return '/index.php?'+urllib.parse.urlencode({'r':r,**params})
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*a,**kw): return None
 def client():
@@ -199,6 +199,27 @@ with tempfile.TemporaryDirectory(prefix='nikcms-http-fixture-') as tmp:
     assert sql_value("SELECT COUNT(*) FROM nk_product_sources WHERE source_code LIKE 'SCALE-%' AND BINARY source_hash=BINARY SHA2(source_values,256)")=='1000'
     assert sql_value("SELECT COUNT(*) FROM nk_audit WHERE event='catalog.imported'")=='1'
     assert 'Migrated fixture' in call('/index.php?'+urllib.parse.urlencode({'r':'/product','locale':'en','slug':'migration-fixture'}),opener=client())[0]
+    # The listing must not silently omit the 1001st imported record.
+    def listed(html):
+        table=html.split('id="catalog-table"',1)[1].split('</table>',1)[0]
+        return re.findall(r'<td dir="ltr">([^<]*)</td>',table)
+    first,_=call(route('/admin/products'))
+    assert '1001 محصول' in first and 'بخش 1 از 2' in first and 'بخش بعدی' in first
+    second,_=call(route('/admin/products',batch='2'))
+    assert 'بخش 2 از 2' in second and 'بخش قبلی' in second
+    first_codes,second_codes=listed(first),listed(second)
+    assert len(first_codes)==1000 and len(second_codes)==1
+    assert len(set(first_codes+second_codes))==1001
+    assert set(f'SCALE-{i:04d}' for i in range(1000))<=set(first_codes+second_codes)
+    exact,_=call(route('/admin/products',q='SCALE-0999'))
+    assert listed(exact)==['SCALE-0999'] and '1 مطابق جستجو' in exact
+    literal,_=call(route('/admin/products',q='SCALE-%'))
+    assert 'محصولی مطابق جستجو یافت نشد.' in literal and 'id="catalog-table"' not in literal
+    literal,_=call(route('/admin/products',q='SCALE-_'))
+    assert 'محصولی مطابق جستجو یافت نشد.' in literal
+    clamped,_=call(route('/admin/products',batch='999999'))
+    assert listed(clamped)==second_codes
+    print('PASS: 1001 catalog records, bounded complete batches, literal global query, no silent omission')
     # Full repeat: preview all same, no second import or new history/audit.
     pending=large_transfer()
     assert 'بدون تغییر: 1000' in pending

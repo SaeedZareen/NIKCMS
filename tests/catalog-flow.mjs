@@ -437,4 +437,156 @@ export async function testCatalog({page,request},testInfo){
   await expect(previewTable).toContainText('کد متعلق به محصول دیگری است');
   await expect(previewTable).toContainText('نسخه ورودی از نسخه ثبت شده قدیمی تر است');
   await expect(previewTable.getByRole('checkbox')).toHaveCount(0);
+
+  // Independent synthetic records exercise the actual interactive table,
+  // rather than confirming a toolbar on a single product.
+  const tableRecords=Array.from({length:14},(_,i)=>{
+    const n=String(i+1).padStart(4,'0');
+    return makeProduct('be123100-1302-4000-8000-00000000'+(1000+i),i===13?'=1+1':'Fixture table '+n,'TABLE-'+n,'fixture-table-'+n,(i+1)%2===0?2:1);
+  });
+  await preview(envelope(6,tableRecords));
+  await submit('ثبت اطلاعات تایید شده','/admin/products/import/commit');
+  await expect(page.locator('.alert[role=status]')).toContainText('14 محصول جدید');
+  const table=page.locator('#catalog-table');
+  await expect(table).toHaveAttribute('data-table-ready','true');
+  const tableSearch=page.locator('#catalog-table_wrapper input[type=search]');
+  await tableSearch.fill('TABLE-');
+  const appliedCount=()=>page.evaluate(()=>window.NikCatalogTable.rows({search:'applied'}).count());
+  await expect.poll(appliedCount).toBe(14);
+  await expect(table.locator('tbody tr')).toHaveCount(10);
+  const codeHeader=table.getByRole('columnheader',{name:/^کد/});
+  await codeHeader.click();await expect(table.locator('tbody tr').first()).toContainText('TABLE-0001');
+  await codeHeader.click();await expect(table.locator('tbody tr').first()).toContainText('TABLE-0014');
+  await page.locator('#catalog-table_wrapper .dt-paging-button.next').click();
+  await expect(table.locator('tbody tr')).toHaveCount(4);
+  await expect(table.locator('tbody tr').last()).toContainText('TABLE-0001');
+  await page.locator('#catalog-table_wrapper .dt-length select').selectOption('25');
+  await expect(table.locator('tbody tr')).toHaveCount(14);
+
+  await page.getByRole('button',{name:'فیلتر پیشرفته',exact:true}).click();
+  const builder=page.locator('.dtsb-searchBuilder:visible');
+  await expect(builder).toBeVisible();
+  // SearchBuilder creates one empty criterion when first opened. A second
+  // click on Add creates an additional condition, not the initial row.
+  await expect(builder.locator('select.dtsb-data')).toHaveCount(1);
+  await builder.locator('select.dtsb-data').selectOption({label:'نسخه فنی'});
+  await builder.locator('select.dtsb-condition').selectOption({label:'برابر'});
+  const value=builder.locator('input.dtsb-value:visible,select.dtsb-value:visible');
+  await expect(value).toHaveCount(1);
+  await expect(value).toBeVisible();
+  if(await value.evaluate(el=>el.tagName==='SELECT'))await value.selectOption({label:'2'});
+  else await value.fill('2');
+  await expect.poll(appliedCount).toBe(7);
+  const collection=page.locator('.dt-button-collection:visible');
+  const dialogFits=()=>collection.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    return r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&
+      [...el.querySelectorAll('select,input,button')].filter(control=>control.getBoundingClientRect().width>0)
+        .every(control=>{const b=control.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1});
+  });
+  await expect.poll(dialogFits).toBe(true);
+  await page.screenshot({path:testInfo.outputPath('products-filter-desktop.png'),fullPage:true});
+  // Buttons uses a backdrop to close a collection; clicking the heading
+  // behind it cannot work. Test keyboard dismissal independently.
+  await page.keyboard.press('Escape');
+  await expect(builder).toHaveCount(0);
+  await expect(table.locator('tbody tr')).toHaveCount(7);
+  await expect(table.locator('tbody tr').first()).toContainText('TABLE-0014');
+  await expect(table.locator('tbody tr').last()).toContainText('TABLE-0002');
+  await expect(table.locator('tbody')).not.toContainText('TABLE-0001');
+
+  const filteredCsv=page.waitForEvent('download',{timeout:15000});
+  await page.getByRole('button',{name:'CSV',exact:true}).click();
+  const csvText=await fs.readFile(await (await filteredCsv).path(),'utf8');
+  for(let i=2;i<=14;i+=2)expect(csvText).toContain('TABLE-'+String(i).padStart(4,'0'));
+  for(let i=1;i<14;i+=2)expect(csvText).not.toContain('TABLE-'+String(i).padStart(4,'0'));
+  expect(csvText).toContain("'=1+1"); // safe literal, not a spreadsheet formula
+  expect(csvText).not.toContain('مدیریت محصول');
+  expect(csvText.trim().split(/\r?\n/)).toHaveLength(8);
+
+  await page.getByRole('button',{name:/^ستون ها/}).click();
+  const columns=page.locator('.dt-button-collection:visible');
+  await expect(columns).toBeVisible();
+  const codeToggle=columns.getByRole('button',{name:'کد',exact:true});
+  await expect(codeToggle).toHaveAttribute('aria-pressed','true');
+  await codeToggle.click();
+  await expect(codeToggle).toHaveAttribute('aria-pressed','false');
+  await expect(codeHeader).toHaveCount(0);
+  await page.locator('.dt-button-background:visible').click({position:{x:5,y:5}});
+  await expect(columns).toHaveCount(0);
+  const filteredExcel=page.waitForEvent('download',{timeout:15000});
+  await page.getByRole('button',{name:'Excel',exact:true}).click();
+  const filteredXlsx=await JSZip.loadAsync(await fs.readFile(await (await filteredExcel).path()));
+  const filteredSheet=await filteredXlsx.file('xl/worksheets/sheet1.xml').async('string');
+  expect(filteredSheet).toContain('Fixture table 0002');
+  expect(filteredSheet).not.toContain('Fixture table 0001');
+  expect(filteredSheet).not.toContain('TABLE-0014');
+  expect(filteredSheet).not.toContain('مدیریت محصول');
+  expect(filteredSheet).not.toMatch(/<f[ >]/);
+  expect(filteredSheet).toContain('=1+1');
+  // Restore the actual column through the toolbar.
+  await page.getByRole('button',{name:/^ستون ها/}).click();
+  await expect(codeToggle).toHaveAttribute('aria-pressed','false');
+  await codeToggle.click();
+  await expect(codeToggle).toHaveAttribute('aria-pressed','true');
+  await page.locator('.dt-button-background:visible').click({position:{x:5,y:5}});
+  await expect(columns).toHaveCount(0);
+  await expect(codeHeader).toBeVisible();
+
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:/^فیلتر پیشرفته/}).click();
+  await expect(builder).toBeVisible();
+  await expect.poll(dialogFits).toBe(true);
+  await expect.poll(appliedCount).toBe(7);
+  await page.screenshot({path:testInfo.outputPath('products-filter-mobile.png'),fullPage:false});
+  await builder.getByRole('button',{name:'پاک کردن',exact:true}).click();
+  await expect.poll(appliedCount).toBe(14);
+  await page.keyboard.press('Escape');
+  await expect(builder).toHaveCount(0);
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  const firstAction=table.locator('tbody tr').first().getByRole('link',{name:'مدیریت محصول',exact:true});
+  await expect(firstAction).toBeVisible();
+  const usableAction=()=>firstAction.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.width>=32});
+  await expect.poll(usableAction).toBe(true);
+  await page.screenshot({path:testInfo.outputPath('products-table-mobile.png'),fullPage:true});
+  await firstAction.click();
+  await expect(page.getByRole('heading',{name:'=1+1',exact:true})).toBeVisible();
+
+
+}
+
+export async function testCatalogScale({page},testInfo){
+  const seed=JSON.parse(await fs.readFile('docs/catalog-seed.json','utf8'));
+  const table=page.locator('#catalog-table');
+  // Load a full 1000-row client batch through the real import workflow.
+  // Multiple imports may exceed 1000 products overall; global search must find
+  // the final record even if it falls outside the first client batch.
+  await page.setViewportSize({width:1440,height:900});
+  const fullBatch=Array.from({length:1000},(_,i)=>{
+    const n=String(i).padStart(4,'0');
+    return {id:'be123100-1302-4000-8000-00000000'+(2000+i),status:'approved',version:1,created_at:'2026-12-29T00:00:00Z',updated_at:'2026-12-29T00:00:00Z',values:{name_fa:'Scale table '+n,code:'SCOPE-'+n,slug:'scope-table-'+n,category:'category_2',short_description:'Synthetic scale test',packaging:[]}};
+  });
+  await page.goto(route('/admin/products/import'));
+  await page.locator('#catalog').setInputFiles({name:'entry-table-scale.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...seed,revision:7,products:fullBatch}))});
+  await page.getByRole('button',{name:'بررسی فایل',exact:true}).click();
+  await expect(page.getByRole('table',{name:'پیش نمایش ورود'})).toContainText('SCOPE-0999');
+  const committed=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).searchParams.get('r')==='/admin/products/import/commit');
+  await page.getByRole('button',{name:'ثبت اطلاعات تایید شده',exact:true}).click();
+  expect((await committed).status()).toBe(303);
+  await expect(page.locator('#catalog-total')).toContainText('1018 محصول');
+  await expect(table).toHaveAttribute('data-table-ready','true');
+  await expect.poll(()=>page.evaluate(()=>window.NikCatalogTable.rows().count())).toBe(1000);
+  await expect(page.locator('#catalog-scope-note')).toContainText('1000 از 1018 محصول');
+  await expect(page.locator('#catalog-scope-note')).toContainText('فیلتر و خروجی جدول فقط برای این بخش است');
+  await page.getByRole('link',{name:'بخش بعدی'}).click();
+  await expect.poll(()=>page.evaluate(()=>window.NikCatalogTable?.rows().count())).toBe(18);
+  await page.locator('#catalog-query').fill('SCOPE-0999');
+  await page.getByRole('button',{name:'جستجو در کل',exact:true}).click();
+  await expect(page.locator('#catalog-total')).toContainText('1 مطابق جستجو');
+  await expect(table.locator('tbody')).toContainText('SCOPE-0999');
+  await expect(table.locator('tbody tr')).toHaveCount(1);
+  await page.screenshot({path:testInfo.outputPath('products-global-query.png'),fullPage:true});
+  await page.getByRole('link',{name:'پاک کردن',exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>window.NikCatalogTable?.rows().count())).toBe(1000);
+
 }

@@ -9,12 +9,34 @@ final readonly class CatalogStore
 {
     public function __construct(private PDO $db) {}
 
-    /** @return list<array<string,mixed>> */
-    public function products(): array
+    public const LIST_LIMIT = 1000;
+
+    /** @return array{rows:list<array<string,mixed>>,total:int,matched:int,page:int,pages:int,limit:int,query:string} */
+    public function products(string $query='', int $page=1): array
     {
-        return $this->db->query('SELECT p.id,p.name_fa,p.source_code,p.source_version,
+        $query=trim($query);
+        if(mb_strlen($query)>120)throw new \DomainException('عبارت جستجو حداکثر ۱۲۰ نویسه است.');
+        $where='';$params=[];
+        if($query!==''){
+            // Treat SQL wildcard characters as literal input, not a pattern.
+            $pattern='%'.strtr($query,['!'=>'!!','%'=>'!%','_'=>'!_']).'%';
+            $where=" WHERE (p.name_fa LIKE ? ESCAPE '!' OR p.source_code LIKE ? ESCAPE '!')";
+            $params=[$pattern,$pattern];
+        }
+        $total=(int)$this->db->query('SELECT COUNT(*) FROM nk_products')->fetchColumn();
+        $count=$this->db->prepare('SELECT COUNT(*) FROM nk_products p'.$where);
+        $count->execute($params);$matched=(int)$count->fetchColumn();
+        $pages=max(1,(int)ceil($matched/self::LIST_LIMIT));
+        $page=max(1,min($page,$pages));
+        $offset=($page-1)*self::LIST_LIMIT;
+        $q=$this->db->prepare('SELECT p.id,p.name_fa,p.source_code,p.source_version,
           (SELECT COUNT(*) FROM nk_product_locales l WHERE l.product_id=p.id AND l.published_id IS NOT NULL) AS published
-          FROM nk_products p ORDER BY p.name_fa,p.id LIMIT 1000')->fetchAll();
+          FROM nk_products p'.$where.' ORDER BY p.name_fa,p.id LIMIT ? OFFSET ?');
+        foreach($params as $i=>$param)$q->bindValue($i+1,$param);
+        $q->bindValue(count($params)+1,self::LIST_LIMIT,PDO::PARAM_INT);
+        $q->bindValue(count($params)+2,$offset,PDO::PARAM_INT);
+        $q->execute();
+        return ['rows'=>$q->fetchAll(),'total'=>$total,'matched'=>$matched,'page'=>$page,'pages'=>$pages,'limit'=>self::LIST_LIMIT,'query'=>$query];
     }
 
     /** @return array<string,mixed>|null */
