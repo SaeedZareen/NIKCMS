@@ -38,7 +38,26 @@ export async function testCatalog({page,request},testInfo){
   await expect(page.getByRole('table',{name:'پیش نمایش ورود'})).not.toContainText('پیش نویس آزمایشی');
   expect((await request.get(route('/admin/products'))).status()).toBe(200); // follows redirect to login; explicit body below
   expect(await (await request.get(route('/admin/products'))).text()).toContain('ورود به');
-  await page.getByRole('button',{name:'ثبت اطلاعات تایید شده'}).click();
+  const confirmation=page.locator('form').filter({has:page.getByRole('button',{name:'ثبت اطلاعات تایید شده',exact:true})});
+  const oldConfirmation={_csrf:await confirmation.locator('[name=_csrf]').inputValue(),fingerprint:await confirmation.locator('[name=fingerprint]').inputValue()};
+  // A second tab/session stage in the same account may replace the pending preview.
+  // An approval from the first rendered form must not commit the replacement file.
+  const alternate=structuredClone(files);
+  alternate.products[0].values.name_fa='Alternate fixture preview';
+  await page.locator('#catalog').setInputFiles(payload(alternate));
+  await submit('بررسی فایل','/admin/products/import');
+  await expect(page.getByRole('table',{name:'پیش نمایش ورود'})).toContainText('Alternate fixture preview');
+  await expect(confirmation.locator('[name=fingerprint]')).not.toHaveValue(oldConfirmation.fingerprint);
+  const stalePreview=await page.request.post(route('/admin/products/import/commit'),{form:oldConfirmation,maxRedirects:0});
+  expect(stalePreview.status()).toBe(409);
+  expect(await stalePreview.text()).toContain('پیش نمایش تغییر کرده یا منقضی شده است');
+  await page.goto(route('/admin/products'));
+  await expect(page.getByText('هنوز محصولی وارد نشده است.',{exact:true})).toBeVisible();
+  await page.goto(route('/admin/products/import'));
+  await page.locator('#catalog').setInputFiles(payload(files));
+  await submit('بررسی فایل','/admin/products/import');
+  await expect(page.getByRole('table',{name:'پیش نمایش ورود'})).toContainText('محصول آزمایشی پوشش');
+  await submit('ثبت اطلاعات تایید شده','/admin/products/import/commit');
   await expect(page.locator('.alert[role=status]')).toContainText('1 محصول جدید');
   await expect(page.locator('#catalog-table')).toHaveAttribute('data-table-ready','true');
   await page.locator('#catalog-table_wrapper input[type=search]').fill('FIXTURE-001');
@@ -142,14 +161,38 @@ export async function testCatalog({page,request},testInfo){
   const publicImg=await request.get(productImg);expect(publicImg.status()).toBe(200);expect(await publicImg.body()).toEqual(productPng);
   expect(publicDoc.status()).toBe(200);expect(publicDoc.headers()['content-disposition']).toContain('attachment');
   expect(await publicDoc.body()).toEqual(pdfBuffer);
+  const publishForm=page.locator('form').filter({has:page.getByRole('button',{name:'انتشار فقط English',exact:true})});
+  const preRollback={
+    _csrf:await publishForm.locator('[name=_csrf]').inputValue(),
+    draft:await publishForm.locator('[name=draft]').inputValue(),
+    published:await publishForm.locator('[name=published]').inputValue(),
+  };
   await submit('انتشار نسخه 1','/admin/products/publish');
   await expect(page.getByText('تغییرات منتشر نشده',{exact:true})).toBeVisible();
+  await expect(publishForm.locator('[name=draft]')).toHaveValue(preRollback.draft);
+  await expect(publishForm.locator('[name=published]')).not.toHaveValue(preRollback.published);
+  // The same draft is still present, but the previous owner's publication has changed.
+  const stalePublication=await page.request.post(route('/admin/products/publish',{id,locale:'en'}),{form:preRollback,maxRedirects:0});
+  expect(stalePublication.status()).toBe(409);
+  expect(await stalePublication.text()).toContain('نسخه منتشر شده تغییر کرده است');
   expect((await request.get(docPath)).status()).toBe(404);
   expect((await request.get(productImg)).status()).toBe(404);
   expect((await request.get(route('/product',{locale:'en',slug:'english-fixture-new'}),{maxRedirects:0})).status()).toBe(301);
   await publish();
   expect((await request.get(docPath)).status()).toBe(200);
 
+  // Capture a real open editor before another session imports a new technical source.
+  // Its draft revision can remain unchanged even though the source has advanced.
+  const editor=page.locator('form:has(#product-title)');
+  const preImport={
+    _csrf:await editor.locator('[name=_csrf]').inputValue(),
+    version:await editor.locator('[name=version]').inputValue(),
+    source_version:await editor.locator('[name=source_version]').inputValue(),
+    title:'Unreviewed older source',slug:'stale-source',description:'Should never save',seo_title:'',seo_description:'',
+  };
+  expect(preImport.source_version).toBe('1');
+  const history=page.getByRole('table',{name:'تاریخچه ترجمه'}).locator('tbody tr');
+  const preImportHistory=await history.count();
   // A higher approved Entry version is previewed, imported, and snapshotted without changing published technical data.
   const changed=structuredClone(files);changed.revision=2;changed.products[0].version=2;changed.products[0].values.packaging[0].quantity=2;
   await page.goto(route('/admin/products/import'));await page.locator('#catalog').setInputFiles(payload(changed));
@@ -160,17 +203,49 @@ export async function testCatalog({page,request},testInfo){
   await page.goto(route('/product',{locale:'en',slug:'english-fixture-new'}));
   await expect(page.locator('.product-packs')).toContainText('1 l');
   await expect(page.locator('.product-packs')).not.toContainText('2 l');
+  const staleSource=await page.request.post(route('/admin/products/edit',{id,locale:'en'}),{form:preImport,maxRedirects:0});
+  expect(staleSource.status()).toBe(409);
+  expect(await staleSource.text()).toContain('نسخه فنی تغییر کرده است');
   await page.goto(route('/admin/products/edit',{id,locale:'en'}));
+  await expect(editor.locator('[name=version]')).toHaveValue(preImport.version);
+  await expect(editor.locator('[name=source_version]')).toHaveValue('2');
+  await expect(page.locator('#product-title')).toHaveValue('English fixture coating');
+  await expect(page.locator('#slug')).toHaveValue('english-fixture-new');
+  await expect(history).toHaveCount(preImportHistory);
   await expect(page.getByRole('table',{name:'تاریخچه داده فنی'}).locator('tbody tr')).toHaveCount(2);
   await expect(page.getByRole('table',{name:'بسته بندی ها'}).locator('tbody tr').first()).toContainText('2');
+  await expect(page.getByRole('status')).toContainText('نسخه فنی پیش نویس 1');
+  expect((await request.get(route('/product',{locale:'en',slug:'stale-source'}))).status()).toBe(404);
+  const unchangedPublic=await request.get(route('/product',{locale:'en',slug:'english-fixture-new'}));
+  expect(unchangedPublic.status()).toBe(200);
+  expect(await unchangedPublic.text()).toContain('<bdi>1 l</bdi>');
+  expect(await unchangedPublic.text()).not.toContain('<bdi>2 l</bdi>');
   await submit('انتشار فقط English','/admin/products/publish',409);
   await expect(page.locator('body')).toContainText('نسخه فنی تغییر کرده است');
   await page.goto(route('/admin/products/edit',{id,locale:'en'}));
+  const staleDraft={...preImport,_csrf:await editor.locator('[name=_csrf]').inputValue(),source_version:'2'};
   await submit('ذخیره پیش نویس','/admin/products/edit');
+  await expect(editor.locator('[name=version]')).toHaveValue(String(Number(preImport.version)+1));
+  const staleEdit=await page.request.post(route('/admin/products/edit',{id,locale:'en'}),{form:staleDraft,maxRedirects:0});
+  expect(staleEdit.status()).toBe(409);
+  expect(await staleEdit.text()).toContain('نسخه تغییر کرده است');
+  await page.reload();
+  await expect(history).toHaveCount(preImportHistory+1);
+  await expect(page.locator('#product-title')).toHaveValue('English fixture coating');
   await publish();
   await page.goto(route('/product',{locale:'en',slug:'english-fixture-new'}));
   await expect(page.locator('.product-packs')).toContainText('2 l');
-  await expect(page.locator('.product-hero-image')).toBeVisible();
+  const hero=page.locator('.product-hero-image');
+  const gallery=page.locator('.product-gallery img');
+  await expect(hero).toBeVisible();
+  await expect(gallery).toHaveCount(1);
+  // A render screenshot must actually contain the lazy-loaded gallery, not only its empty box.
+  await gallery.scrollIntoViewIfNeeded();
+  for(const img of [hero,gallery]){
+    await expect.poll(()=>img.evaluate(el=>el.complete&&el.naturalWidth>0)).toBe(true);
+    await img.evaluate(el=>el.decode());
+  }
+  await expect(page.getByRole('link',{name:'TDS (PDF)'})).toBeVisible();
   await page.screenshot({path:testInfo.outputPath('product-published-assets.png'),fullPage:true});
   await page.goto(route('/admin/products/import'));await page.locator('#catalog').setInputFiles(payload(files));
   await page.getByRole('button',{name:'بررسی فایل'}).click();
