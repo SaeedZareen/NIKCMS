@@ -12,7 +12,11 @@ final readonly class MediaStore
     /** @return list<array<string,mixed>> */
     public function list():array
     {
-        return $this->db->query('SELECT id,label,mime,bytes,width,height,created_at FROM nk_site_media ORDER BY id DESC LIMIT 200')->fetchAll();
+        return $this->db->query("SELECT m.id,m.label,m.mime,m.bytes,m.width,m.height,m.created_at,
+          (SELECT COUNT(*) FROM nk_product_revision_media p WHERE p.media_id=m.id)
+          +(SELECT COUNT(*) FROM nk_site_revisions r WHERE r.template_key='layout'
+              AND BINARY JSON_UNQUOTE(JSON_EXTRACT(r.document,'$.logo_id'))=BINARY CAST(m.id AS CHAR)) AS reference_count
+          FROM nk_site_media m ORDER BY m.id DESC LIMIT 200")->fetchAll();
     }
     /** @return array<string,mixed>|null */
     public function find(int $id):?array
@@ -37,6 +41,7 @@ final readonly class MediaStore
         $folder=$this->storage.'/media';
         if(!is_dir($folder)&&!@mkdir($folder,0700)&&!is_dir($folder))throw new \RuntimeException('Media storage unavailable');
         $file=$folder.'/'.$digest;
+        if(is_link($file))throw new \RuntimeException('Invalid media path');
         if(!is_file($file)){
             $temp=tempnam($folder,'tmp-');
             if($temp===false)throw new \RuntimeException('Media storage unavailable');
@@ -44,7 +49,7 @@ final readonly class MediaStore
                 if(file_put_contents($temp,$content,LOCK_EX)!==strlen($content)||!chmod($temp,0600)||!rename($temp,$file))throw new \RuntimeException('Media write failed');
             }finally{if(is_file($temp))unlink($temp);}
         }
-        if(!hash_equals($digest,(string)hash_file('sha256',$file)))throw new \RuntimeException('Media checksum mismatch');
+        if(is_link($file)||!hash_equals($digest,(string)hash_file('sha256',$file)))throw new \RuntimeException('Media checksum mismatch');
         $this->db->beginTransaction();
         try{
             $q=$this->db->prepare('INSERT INTO nk_site_media(digest,label,mime,bytes,width,height,actor_id) VALUES(?,?,?,?,?,?,?)');
@@ -54,6 +59,28 @@ final readonly class MediaStore
         }catch(\PDOException $e){if($this->db->inTransaction())$this->db->rollBack();if($e->getCode()==='23000')throw new \DomainException('این تصویر قبلا ثبت شده است.');throw $e;}
         catch(\Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
     }
+    /** Drop only an unreferenced library record. The immutable private blob
+     * remains recoverable by re-upload; physical GC is a separate maintenance task.
+     * All writers lock the referenced media row before saving a revision.
+     */
+    public function removeUnused(int $id,int $actor):void
+    {
+        $this->db->beginTransaction();
+        try{
+            $q=$this->db->prepare('SELECT digest FROM nk_site_media WHERE id=? FOR UPDATE');
+            $q->execute([$id]);$digest=$q->fetchColumn();
+            if(!is_string($digest))throw new \DomainException('فایل یافت نشد.');
+            $q=$this->db->prepare('SELECT 1 FROM nk_product_revision_media WHERE media_id=? LIMIT 1');
+            $q->execute([$id]);$used=$q->fetchColumn()!==false;
+            $q=$this->db->prepare("SELECT 1 FROM nk_site_revisions WHERE template_key='layout' AND BINARY JSON_UNQUOTE(JSON_EXTRACT(document,'$.logo_id'))=BINARY ? LIMIT 1");
+            $q->execute([(string)$id]);$used=$used||$q->fetchColumn()!==false;
+            if($used)throw new \DomainException('فایل در یک نسخه یا تاریخچه استفاده شده و قابل خروج از کتابخانه نیست.');
+            $q=$this->db->prepare('DELETE FROM nk_site_media WHERE id=?');$q->execute([$id]);
+            Database::audit($this->db,$actor,'site.media.removed',['id'=>$id,'digest'=>$digest]);
+            $this->db->commit();
+        }catch(\Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
+    }
+
     public function publicReference(int $id):bool
     {
         $q=$this->db->prepare("SELECT 1 FROM nk_site_documents d JOIN nk_site_revisions r ON r.id=d.published_id JOIN nk_languages l ON l.code=d.locale AND l.enabled=1 WHERE d.template_key='layout' AND JSON_UNQUOTE(JSON_EXTRACT(r.document,'$.logo_id'))=? LIMIT 1");
@@ -67,8 +94,9 @@ final readonly class MediaStore
         $digest=(string)$record['digest'];
         if(!preg_match('/\A[a-f0-9]{64}\z/',$digest))throw new \RuntimeException('Invalid media checksum');
         $path=$this->storage.'/media/'.$digest;
-        $content=is_file($path)?file_get_contents($path):false;
-        if($content===false||!hash_equals($digest,hash('sha256',$content)))throw new \RuntimeException('Missing or corrupted media');
+        $size=(int)$record['bytes'];
+        $content=is_file($path)&&!is_link($path)&&$size>0&&$size<=self::MAX_BYTES&&filesize($path)===$size?file_get_contents($path,false,null,0,self::MAX_BYTES+1):false;
+        if($content===false||strlen($content)!==$size||!hash_equals($digest,hash('sha256',$content)))throw new \RuntimeException('Missing or corrupted media');
         return $content;
     }
 }

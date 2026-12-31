@@ -164,6 +164,9 @@ export async function testCatalog({page,request},testInfo){
   await expect(page.locator('.media-card')).toContainText('Fixture TDS');
   const docPath=await page.locator('.media-card a').getAttribute('href');
   expect((await request.get(docPath)).status()).toBe(404);
+  expect((await request.get(docPath,{headers:{'If-None-Match':'*'}})).status()).toBe(404);
+  const privateDoc=await page.request.get(docPath,{headers:{'If-None-Match':'*'}});
+  expect(privateDoc.status()).toBe(200);expect(privateDoc.headers().etag).toBeUndefined();
   await page.locator('#media-label').fill('Fixture product image');
   const productPng=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNYoKAAAAJEAOGv3CUQAAAAAElFTkSuQmCC','base64');
   await page.locator('#media-image').setInputFiles({name:'product.png',mimeType:'image/png',buffer:productPng});
@@ -190,6 +193,9 @@ export async function testCatalog({page,request},testInfo){
   const publicImg=await request.get(productImg);expect(publicImg.status()).toBe(200);expect(await publicImg.body()).toEqual(productPng);
   expect(publicDoc.status()).toBe(200);expect(publicDoc.headers()['content-disposition']).toContain('attachment');
   expect(await publicDoc.body()).toEqual(pdfBuffer);
+  const publicDocTag=publicDoc.headers().etag;expect(publicDocTag).toMatch(/^"[a-f0-9]{64}"$/);
+  const conditionalDoc=await request.get(docPath,{headers:{'If-None-Match':publicDocTag}});
+  expect(conditionalDoc.status()).toBe(304);expect((await conditionalDoc.body()).length).toBe(0);
   const publishForm=page.locator('form').filter({has:page.getByRole('button',{name:'انتشار فقط English',exact:true})});
   const preRollback={
     _csrf:await publishForm.locator('[name=_csrf]').inputValue(),
@@ -205,6 +211,7 @@ export async function testCatalog({page,request},testInfo){
   expect(stalePublication.status()).toBe(409);
   expect(await stalePublication.text()).toContain('نسخه منتشر شده تغییر کرده است');
   expect((await request.get(docPath)).status()).toBe(404);
+  expect((await request.get(docPath,{headers:{'If-None-Match':publicDocTag}})).status()).toBe(404);
   expect((await request.get(productImg)).status()).toBe(404);
   expect((await request.get(route('/product',{locale:'en',slug:'english-fixture-new'}),{maxRedirects:0})).status()).toBe(301);
   await publish();

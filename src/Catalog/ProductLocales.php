@@ -125,7 +125,7 @@ final readonly class ProductLocales
     private function saveMedia(int $revision,array $input):void
     {
         $insert=$this->db->prepare('INSERT INTO nk_product_revision_media(revision_id,role,position,media_id) VALUES(?,?,?,?)');
-        $find=$this->db->prepare('SELECT mime FROM nk_site_media WHERE id=?');
+        $find=$this->db->prepare('SELECT mime FROM nk_site_media WHERE id=? FOR UPDATE');
         foreach(['hero'=>1,'gallery'=>4,'tds'=>1,'sds'=>1] as $role=>$limit){
             $values=$input[$role]??[];
             if(!is_array($values)||count($values)>$limit)throw new \DomainException('تعداد فایل های انتخاب شده معتبر نیست.');
