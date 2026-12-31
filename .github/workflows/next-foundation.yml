@@ -11,6 +11,19 @@ concurrency:
 jobs:
   dependencies:
     runs-on: ubuntu-latest
+    services:
+      scale-db:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: nikcms_scale
+          MARIADB_USER: nikcms_scale
+          MARIADB_PASSWORD: ci-scale-fixture-only-password
+          MARIADB_ROOT_PASSWORD: ci-scale-fixture-only-root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -36,6 +49,27 @@ jobs:
           find src public tests -name '*.php' -print0 | xargs -0 -n1 php -l
           vendor/bin/phpunit --bootstrap vendor/autoload.php tests
           vendor/bin/phpstan analyse --level=2 src --no-progress
+      - name: Synthetic Entry scale baseline and boundary acceptance
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="$RUNNER_TEMP/nikcms-entry-scale"
+          storage="$RUNNER_TEMP/nikcms-scale-storage"
+          profile="$RUNNER_TEMP/entry-scale-profile.jsonl"
+          mkdir -p "$storage"
+          python3 scripts/entry-scale-fixtures.py "$fixture"
+          php -l scripts/entry-scale-bench.php
+          for pair in small:10 count-limit:1000 byte-limit:1000 over-count:reject over-bytes:reject late-invalid:reject duplicate-id:reject malformed:reject; do
+            php -d memory_limit=128M scripts/entry-scale-bench.php parse "$fixture/${pair%:*}.json" "${pair#*:}" | tee -a "$profile"
+          done
+          php -d memory_limit=128M scripts/entry-scale-bench.php db "$fixture/byte-limit.json" "$storage" | tee -a "$profile"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: entry-scale-profile
+          path: ${{ runner.temp }}/entry-scale-profile.jsonl
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
