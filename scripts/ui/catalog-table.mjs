@@ -53,6 +53,9 @@ const enhance=()=>{
     }
     for(const input of wrap.querySelectorAll('input:not([type=checkbox])'))input.classList.add('input');
     for(const select of wrap.querySelectorAll('select'))select.classList.add('select');
+    for(const button of table.querySelectorAll('tbody button.catalog-details')){
+      button.setAttribute('aria-expanded',String(button.closest('tr').classList.contains('dtr-expanded')));
+    }
     for(const field of wrap.querySelectorAll('select.dtsb-data,select.dtsb-condition,select.dtsb-value,input.dtsb-value')){
       const kind=field.classList.contains('dtsb-data')?'ستون':field.classList.contains('dtsb-condition')?'شرط':'مقدار';
       field.setAttribute('aria-label',kind);
@@ -62,7 +65,7 @@ const enhance=()=>{
     }
   }
   styleControls();
-  dt.on('column-visibility.dt',()=>queueMicrotask(styleControls));
+  dt.on('column-visibility.dt responsive-display.dt responsive-resize.dt draw.dt',()=>queueMicrotask(styleControls));
   new MutationObserver(styleControls).observe(wrap,{childList:true,subtree:true});
   table.dataset.tableReady='true';
   window.NikCatalogTable=dt;
