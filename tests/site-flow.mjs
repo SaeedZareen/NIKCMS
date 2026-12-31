@@ -384,6 +384,9 @@ export async function testSite({page,request},testInfo){
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
   await page.screenshot({path:testInfo.outputPath('menu-editor-mobile.png'),fullPage:false});
+  const historyRegion=page.getByRole('region',{name:'جدول تاریخچه نسخه های صفحه'});
+  await expect(historyRegion).toHaveAttribute('tabindex','0');
+  await historyRegion.focus();await expect(historyRegion).toBeFocused();
   const menuAudit=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
   expect(menuAudit.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
   await page.getByRole('tab',{name:'فوتر',exact:true}).click();
