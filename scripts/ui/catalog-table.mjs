@@ -46,6 +46,13 @@ const enhance=()=>{
     }
     for(const input of wrap.querySelectorAll('input:not([type=checkbox])'))input.classList.add('input');
     for(const select of wrap.querySelectorAll('select'))select.classList.add('select');
+    for(const field of wrap.querySelectorAll('select.dtsb-data,select.dtsb-condition,select.dtsb-value,input.dtsb-value')){
+      const kind=field.classList.contains('dtsb-data')?'ستون':field.classList.contains('dtsb-condition')?'شرط':'مقدار';
+      field.setAttribute('aria-label',kind);
+    }
+    for(const dialog of wrap.querySelectorAll('.dt-button-collection[role="dialog"]')){
+      dialog.setAttribute('aria-label',dialog.querySelector('.dtsb-searchBuilder')?'فیلتر پیشرفته':'ستون ها');
+    }
   }
   styleControls();
   new MutationObserver(styleControls).observe(wrap,{childList:true,subtree:true});

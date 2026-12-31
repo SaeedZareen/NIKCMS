@@ -477,8 +477,18 @@ export async function testCatalog({page,request},testInfo){
   if(await value.evaluate(el=>el.tagName==='SELECT'))await value.selectOption({label:'2'});
   else await value.fill('2');
   await expect.poll(appliedCount).toBe(7);
+  const collection=page.locator('.dt-button-collection:visible');
+  const dialogFits=()=>collection.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    return r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&
+      [...el.querySelectorAll('select,input,button')].filter(control=>control.getBoundingClientRect().width>0)
+        .every(control=>{const b=control.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1});
+  });
+  await expect.poll(dialogFits).toBe(true);
   await page.screenshot({path:testInfo.outputPath('products-filter-desktop.png'),fullPage:true});
-  await page.getByRole('heading',{name:'محصولات',exact:true}).click();
+  // Buttons uses a backdrop to close a collection; clicking the heading
+  // behind it cannot work. Test keyboard dismissal independently.
+  await page.keyboard.press('Escape');
   await expect(builder).toHaveCount(0);
   await expect(table.locator('tbody tr')).toHaveCount(7);
   await expect(table.locator('tbody tr').first()).toContainText('TABLE-0014');
@@ -494,12 +504,13 @@ export async function testCatalog({page,request},testInfo){
   expect(csvText).not.toContain('مدیریت محصول');
   expect(csvText.trim().split(/\r?\n/)).toHaveLength(8);
 
-  await page.getByRole('button',{name:'ستون ها',exact:true}).click();
+  await page.getByRole('button',{name:/^ستون ها/}).click();
   const columns=page.locator('.dt-button-collection:visible');
   await expect(columns).toBeVisible();
   await columns.getByRole('button',{name:'کد',exact:true}).click();
   await expect(codeHeader).toHaveCount(0);
-  await page.getByRole('heading',{name:'محصولات',exact:true}).click();
+  await page.locator('.dt-button-background:visible').click({position:{x:5,y:5}});
+  await expect(columns).toHaveCount(0);
   const filteredExcel=page.waitForEvent('download',{timeout:15000});
   await page.getByRole('button',{name:'Excel',exact:true}).click();
   const filteredXlsx=await JSZip.loadAsync(await fs.readFile(await (await filteredExcel).path()));
@@ -511,16 +522,22 @@ export async function testCatalog({page,request},testInfo){
   expect(filteredSheet).not.toMatch(/<f[ >]/);
   expect(filteredSheet).toContain('=1+1');
   // Restore the actual column through the toolbar.
-  await page.getByRole('button',{name:'ستون ها',exact:true}).click();
+  await page.getByRole('button',{name:/^ستون ها/}).click();
   await columns.getByRole('button',{name:'کد',exact:true}).click();
-  await page.getByRole('heading',{name:'محصولات',exact:true}).click();
+  await page.locator('.dt-button-background:visible').click({position:{x:5,y:5}});
+  await expect(columns).toHaveCount(0);
   await expect(codeHeader).toBeVisible();
 
-  await page.getByRole('button',{name:/^فیلتر پیشرفته/}).click();
-  await builder.locator('.dtsb-clearAll').click();
-  await expect.poll(appliedCount).toBe(14);
-  await page.getByRole('heading',{name:'محصولات',exact:true}).click();
   await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:/^فیلتر پیشرفته/}).click();
+  await expect(builder).toBeVisible();
+  await expect.poll(dialogFits).toBe(true);
+  await expect.poll(appliedCount).toBe(7);
+  await page.screenshot({path:testInfo.outputPath('products-filter-mobile.png'),fullPage:false});
+  await builder.getByRole('button',{name:'پاک کردن',exact:true}).click();
+  await expect.poll(appliedCount).toBe(14);
+  await page.keyboard.press('Escape');
+  await expect(builder).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   const firstAction=table.locator('tbody tr').first().getByRole('link',{name:'مدیریت محصول',exact:true});
   await expect(firstAction).toBeVisible();

@@ -50,3 +50,36 @@ div.dt-button-collection .dtsb-criteria{display:flex!important;flex-wrap:wrap;ga
  #catalog-table_wrapper .dt-layout-table :is(th,td){padding-inline:6px}
  .catalog-scope .actions{width:100%;display:grid;grid-template-columns:1fr 1fr}
 }
+
+
+/* The native Buttons collection is inserted inside the toolbar. Its own
+   fixed, viewport-bounded dialog must not be clipped by the table scroller. */
+.table-wrap:has(#catalog-table_wrapper){overflow:visible}
+div.dt-button-collection{
+ position:fixed!important;inset:50% auto auto 50%!important;
+ transform:translate(-50%,-50%)!important;width:min(280px,calc(100vw - 32px))!important;
+ max-width:calc(100vw - 32px)!important;max-height:calc(100dvh - 32px);
+ overflow:auto;box-sizing:border-box;opacity:1!important;margin:0!important;
+ background:var(--popover)!important;color:var(--popover-foreground)!important;
+ text-align:start;direction:rtl;
+}
+div.dt-button-collection:has(.dtsb-searchBuilder){
+ width:min(660px,calc(100vw - 32px))!important;padding:16px!important;
+}
+div.dt-button-collection :is(.dtsb-searchBuilder,.dtsb-group,.dtsb-criteria){
+ min-width:0!important;max-width:100%!important;box-sizing:border-box;
+}
+div.dt-button-collection .dtsb-criteria{
+ display:flex!important;flex-wrap:wrap!important;align-items:center;
+ justify-content:flex-start;gap:8px!important;
+}
+div.dt-button-collection .dtsb-criteria :is(select,input){
+ width:auto!important;flex:1 1 130px;min-width:100px!important;
+ max-width:100%!important;margin:0!important;
+}
+div.dt-button-collection .dtsb-titleRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+div.dt-button-collection .dtsb-criteria button{flex:0 0 auto}
+@media(max-width:767px){
+ div.dt-button-collection:has(.dtsb-searchBuilder){padding:12px!important}
+ div.dt-button-collection .dtsb-criteria :is(select,input){flex:1 1 110px;min-width:90px!important}
+}
