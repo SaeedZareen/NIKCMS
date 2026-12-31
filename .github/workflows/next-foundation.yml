@@ -1,7 +1,7 @@
 name: Next catalog history and media — independent acceptance
 on:
   push:
-    branches: [next/catalog-history-media]
+    branches: ['next/**']
   workflow_dispatch:
 permissions:
   contents: read
