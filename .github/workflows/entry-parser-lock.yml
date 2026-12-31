@@ -1,0 +1,29 @@
+name: Entry stream parser lock generation (engineering only)
+on:
+  push:
+    branches: ['engineering/entry-stream-parser-lock']
+permissions:
+  contents: read
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_mysql, mbstring, intl, dom
+          tools: composer:v2
+          coverage: none
+      - name: Pin and audit candidate
+        run: |
+          composer require salsify/json-streaming-parser:8.3.1 --no-install --no-interaction
+          composer validate --strict
+          composer audit --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: entry-stream-parser-lock
+          path: |
+            composer.json
+            composer.lock
+          if-no-files-found: error
