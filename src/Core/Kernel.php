@@ -4,7 +4,7 @@ namespace NikCms\Core;
 
 use NikCms\Auth\Authentication;
 use NikCms\Site\{SiteSchema,SiteStore,SiteController,MediaStore};
-use NikCms\Catalog\{CatalogSchema,CatalogHistorySchema,CatalogStore,ProductLocales,ImportStage,CatalogController};
+use NikCms\Catalog\{CatalogSchema,CatalogHistorySchema,CatalogStore,ProductLocales,ImportStage,ChunkedEntryUpload,CatalogController};
 use Symfony\Component\HttpFoundation\{Request,Response,RedirectResponse};
 use Symfony\Component\Routing\{Route,RouteCollection,RequestContext};
 use Symfony\Component\Routing\Matcher\UrlMatcher;
@@ -40,6 +40,9 @@ final class Kernel
             'products'=>['/admin/products',['GET']],
             'catalog_import'=>['/admin/products/import',['GET','POST']],
             'catalog_commit'=>['/admin/products/import/commit',['POST']],
+            'catalog_upload_start'=>['/admin/products/import/upload/start',['POST']],
+            'catalog_upload_chunk'=>['/admin/products/import/upload/chunk',['POST']],
+            'catalog_upload_finish'=>['/admin/products/import/upload/finish',['POST']],
             'product_edit'=>['/admin/products/edit',['GET','POST']],
             'product_preview'=>['/admin/products/preview',['GET']],
             'product_publish'=>['/admin/products/publish',['POST']],
@@ -152,8 +155,8 @@ final class Kernel
         if (in_array($name,['site_edit','site_preview','site_publish','site_languages','site_media'],true)){
             return (new SiteController(new SiteStore($db),$this->view,$this->csrf,new MediaStore($db,$this->config->storage)))->handle($name,$request,$user,$common);
         }
-        if (in_array($name,['products','catalog_import','catalog_commit','product_edit','product_preview','product_publish'],true)) {
-            $catalog=new CatalogController(new CatalogStore($db),new ProductLocales($db),new ImportStage($this->config->storage),$this->view,$this->csrf);
+        if (in_array($name,['products','catalog_import','catalog_commit','catalog_upload_start','catalog_upload_chunk','catalog_upload_finish','product_edit','product_preview','product_publish'],true)) {
+            $catalog=new CatalogController(new CatalogStore($db),new ProductLocales($db),new ImportStage($this->config->storage),$this->view,$this->csrf,upload:new ChunkedEntryUpload($this->config->storage));
             return $catalog->handle($name,$request,$user,$common);
         }
         if ($name === 'dashboard') {

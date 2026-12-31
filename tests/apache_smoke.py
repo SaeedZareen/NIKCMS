@@ -1,5 +1,5 @@
 """Actual extracted ZIP running under Apache + isolated MariaDB; HTTP only."""
-import os, subprocess, urllib.request, urllib.error, urllib.parse, http.cookiejar, re, time
+import os, subprocess, urllib.request, urllib.error, urllib.parse, http.cookiejar, re, time, json, hashlib, tempfile
 from pathlib import Path
 
 BASE='http://127.0.0.1:8086'
@@ -10,9 +10,10 @@ def client():
     return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),NoRedirect())
 c=client()
 count=0
-def call(path, data=None, expected=200, opener=c):
+def call(path, data=None, expected=200, opener=c, content_type=None):
     global count
-    req=urllib.request.Request(BASE+path, data=urllib.parse.urlencode(data).encode() if data is not None else None)
+    raw=data if isinstance(data,bytes) else urllib.parse.urlencode(data).encode() if data is not None else None
+    req=urllib.request.Request(BASE+path,data=raw,headers={'Content-Type':content_type} if content_type else {})
     try: resp=opener.open(req,timeout=10)
     except urllib.error.HTTPError as ex: resp=ex
     with resp:
@@ -24,6 +25,15 @@ def csrf(html, index=0):
     m=re.findall(r'name="_csrf"\s+value="([^"]+)"',html)
     assert len(m)>index, 'Missing CSRF'
     return m[index]
+
+def multipart(fields, name, binary, filename):
+    boundary='nikcms-scale-fixture-boundary-7c2f50'
+    chunks=[]
+    for key,value in fields.items():
+        chunks.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode())
+    chunks.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; filename="{filename}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()+binary+b'\r\n')
+    chunks.append(f'--{boundary}--\r\n'.encode())
+    return b''.join(chunks),'multipart/form-data; boundary='+boundary
 for _ in range(60):
     try:
         page,h=call(route('/install'))
@@ -90,6 +100,33 @@ public,_=call('/index.php?'+urllib.parse.urlencode({'r':'/product','locale':'en'
 assert 'Migrated fixture' in public and 'Preserved text' in public
 appearance,_=call(route('/admin/appearance'))
 assert 'data-ui-theme="lyra"' in appearance
+# Actual extracted ZIP, actual Apache, 1 MiB per-file and 2 MiB request limits.
+# Transfer the 8 MiB synthetic source in bounded chunks, then verify only a preview exists.
+imports,_=call(route('/admin/products/import'))
+chunk_token=re.search(r'data-upload-token="([^"]+)"',imports).group(1)
+direct_token=csrf(imports,1)
+with tempfile.TemporaryDirectory(prefix='nikcms-http-fixture-') as tmp:
+    subprocess.run(['python3','scripts/entry-scale-fixtures.py',tmp],check=True)
+    raw=(Path(tmp)/'byte-limit.json').read_bytes();assert len(raw)==8*1024*1024
+    # Both PHP upload limits produce an actionable 413, not a missing/invalid CSRF error.
+    for sample in (raw[:1024*1024+1],raw):
+        body,ctype=multipart({'_csrf':direct_token},'catalog',sample,'boundary.json')
+        rejected,_=call(route('/admin/products/import'),body,413,content_type=ctype)
+        assert 'سقف' in rejected and 'انتقال قطعه ای' in rejected
+    begin={'_csrf':chunk_token,'size':len(raw),'digest':hashlib.sha256(raw).hexdigest()}
+    start=json.loads(call(route('/admin/products/import/upload/start'),begin)[0]);assert start['offset']==0 and start['chunk_bytes']==262144
+    for offset in range(0,len(raw),start['chunk_bytes']):
+        part=raw[offset:offset+start['chunk_bytes']]
+        form={'_csrf':chunk_token,'id':start['id'],'offset':offset,'digest':hashlib.sha256(part).hexdigest()}
+        body,ctype=multipart(form,'chunk',part,'chunk.bin')
+        current=json.loads(call(route('/admin/products/import/upload/chunk'),body,content_type=ctype)[0]);assert current['offset']==offset+len(part)
+        if offset==0:
+            again=json.loads(call(route('/admin/products/import/upload/start'),begin)[0]);assert again['id']==start['id'] and again['offset']==len(part)
+            call(route('/admin/products/import/upload/finish'),{'_csrf':chunk_token,'id':start['id']},409)
+    done=json.loads(call(route('/admin/products/import/upload/finish'),{'_csrf':chunk_token,'id':start['id']})[0]);assert urllib.parse.parse_qs(urllib.parse.urlsplit(done['redirect']).query)['r']==['/admin/products/import']
+    pending,_=call(done['redirect']);assert 'SCALE-0000' in pending and 'SCALE-0999' in pending
+    products,_=call(route('/admin/products'));assert 'Migration fixture' in products and 'SCALE-0000' not in products
+    print('PASS: exact 8 MiB resumable HTTP transfer under low PHP upload limits; preview only')
 call(route('/logout'),expected=405)
 # Logout CSRF is the first hidden input on the shell.
 call(route('/logout'),{'_csrf':csrf(appearance)},303)

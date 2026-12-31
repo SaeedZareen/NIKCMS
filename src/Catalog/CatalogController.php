@@ -3,13 +3,13 @@ declare(strict_types=1);
 namespace NikCms\Catalog;
 
 use NikCms\Core\View;
-use Symfony\Component\HttpFoundation\{Request,Response,RedirectResponse,File\UploadedFile};
+use Symfony\Component\HttpFoundation\{Request,Response,RedirectResponse,JsonResponse,File\UploadedFile};
 use Symfony\Component\Security\Csrf\{CsrfToken,CsrfTokenManager};
 
 final readonly class CatalogController
 {
     public function __construct(private CatalogStore $store,private ProductLocales $locales,private ImportStage $stage,
-        private View $view,private CsrfTokenManager $csrf,private ?\NikCms\Site\SiteController $site=null) {}
+        private View $view,private CsrfTokenManager $csrf,private ?\NikCms\Site\SiteController $site=null,private ?ChunkedEntryUpload $upload=null) {}
 
     /** @param array{id:int,username:string,role:string} $user @param array<string,mixed> $common */
     public function handle(string $route,Request $request,array $user,array $common): Response
@@ -18,6 +18,7 @@ final readonly class CatalogController
         $actor=$user['id'];
         $id=$request->query->getString('id');
         $locale=$request->query->getString('locale','fa');
+        if(str_starts_with($route,'catalog_upload_'))return $this->chunk($route,$request,$owner,$actor);
         try {
             if ($route==='products') {
                 $message=(string)($_SESSION['catalog_flash']??'');unset($_SESSION['catalog_flash']);
@@ -26,9 +27,11 @@ final readonly class CatalogController
             if ($route==='catalog_import') {
                 if (!$owner) return $this->error($common,403,'دسترسی لازم را ندارید.');
                 if ($request->isMethod('POST')) {
+                    if($this->postTooLarge($request))return $this->error($common,413,'اندازه درخواست از سقف میزبان بیشتر است؛ از انتقال قطعه ای استفاده کنید.');
                     if (!$this->valid($request,'catalog-import')) return $this->error($common,403,'درخواست معتبر نیست.');
                     $upload=$request->files->get('catalog');
-                    if (!$upload instanceof UploadedFile||!$upload->isValid()||$upload->getSize()>8*1024*1024) throw new \DomainException('فایل JSON معتبر و حداکثر 8 مگابایت انتخاب کنید.');
+                    if($upload instanceof UploadedFile&&in_array($upload->getError(),[UPLOAD_ERR_INI_SIZE,UPLOAD_ERR_FORM_SIZE],true))return $this->error($common,413,'اندازه فایل از سقف بارگذاری میزبان بیشتر است؛ از انتقال قطعه ای استفاده کنید.');
+                    if (!$upload instanceof UploadedFile||!$upload->isValid()||$upload->getSize()>EntryEnvelope::MAX_BYTES) throw new \DomainException('فایل JSON معتبر و حداکثر 8 مگابایت انتخاب کنید.');
                     $json=$upload->getContent();
                     $source=EntryEnvelope::parse($json);
                     $plan=$this->store->preview($source);
@@ -38,7 +41,7 @@ final readonly class CatalogController
                 $pending=$this->stage->read($actor);
                 $plan=$pending===null?null:$this->store->preview($pending['source']);
                 $stale=$pending!==null&&!hash_equals($plan['fingerprint'],$pending['fingerprint']);
-                return $this->view->render('product-import.twig',$common+['title'=>'ورود اطلاعات محصولات','plan'=>$plan,'stale'=>$stale]);
+                return $this->view->render('product-import.twig',$common+['title'=>'ورود اطلاعات محصولات','plan'=>$plan,'stale'=>$stale,'upload_limit'=>EntryEnvelope::MAX_BYTES]);
             }
             if ($route==='catalog_commit') {
                 if (!$owner||!$this->valid($request,'catalog-commit'))return $this->error($common,403,'درخواست مجاز نیست.');
@@ -87,6 +90,41 @@ final readonly class CatalogController
         return $this->view->render('public-product.twig',$common+['title'=>$record['title'],'record'=>$record,'shared'=>$this->site?->publicLayout($locale)]);
     }
 
+    private function chunk(string $route,Request $request,bool $owner,int $actor):Response
+    {
+        if(!$owner||$this->upload===null)return $this->json(['error'=>'دسترسی لازم را ندارید.'],403);
+        if($this->postTooLarge($request))return $this->json(['error'=>'اندازه قطعه از سقف درخواست میزبان بیشتر است.'],413);
+        if(!$this->valid($request,'catalog-upload'))return $this->json(['error'=>'درخواست معتبر نیست.'],403);
+        try{
+            if($route==='catalog_upload_start')return $this->json($this->upload->begin($actor,$request->request->getInt('size',-1),$request->request->getString('digest')));
+            $id=$request->request->getString('id');
+            if($route==='catalog_upload_chunk'){
+                $file=$request->files->get('chunk');
+                if(!$file instanceof UploadedFile||!$file->isValid()||$file->getSize()>ChunkedEntryUpload::CHUNK_BYTES)return $this->json(['error'=>'قطعه فایل ناقص یا بزرگتر از سقف مجاز است.'],413);
+                return $this->json($this->upload->append($actor,$id,$request->request->getInt('offset',-1),$request->request->getString('digest'),$file->getContent()));
+            }
+            if($route==='catalog_upload_finish'){
+                $raw=$this->upload->complete($actor,$id);
+                try{$source=EntryEnvelope::parse($raw);}catch(\DomainException $e){$this->upload->clear();throw $e;}
+                $plan=$this->store->preview($source);
+                $this->stage->create($raw,$plan,$actor);
+                $this->upload->clear();
+                return $this->json(['redirect'=>$this->view->url('/admin/products/import')]);
+            }
+            return $this->json(['error'=>'مسیر یافت نشد.'],404);
+        }catch(\DomainException $e){return $this->json(['error'=>$e->getMessage()],409);}
+        catch(\RuntimeException $e){error_log('NIKCMS catalog upload failed: '.get_class($e));return $this->json(['error'=>'انتقال کامل نشد؛ دوباره تلاش کنید.'],503);}
+    }
+    private function postTooLarge(Request $request):bool
+    {
+        $limit=ini_parse_quantity((string)ini_get('post_max_size'));
+        return $limit>0&&(int)$request->server->get('CONTENT_LENGTH',0)>$limit;
+    }
+    /** @param array<string,mixed> $data */
+    private function json(array $data,int $status=200):Response
+    {
+        return new JsonResponse($data,$status,['Cache-Control'=>'private, no-store']);
+    }
     private function valid(Request $request,string $name): bool {return $this->csrf->isTokenValid(new CsrfToken($name,$request->request->getString('_csrf')));}
     /** @param array<string,string> $params */
     private function redirect(string $route,array $params=[]): Response {return new RedirectResponse($this->view->url($route,$params),303);}
