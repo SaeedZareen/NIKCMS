@@ -1,5 +1,6 @@
 import {testSite,testMenuTargetScale} from './site-flow.mjs';
 import {testRoles} from './role-flow.mjs';
+import {testThemeTasks} from './theme-flow.mjs';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs/promises';
@@ -7,7 +8,12 @@ import {testCatalog,testCatalogScale} from './catalog-flow.mjs';
 const styles=['vega','nova','maia','lyra','mira','luma','sera','rhea'];
 const owner='qa-owner',pw='Fixture-owner-2026!',token='fixture-key-1038-9dA3-very-long-token-99';
 const href=r=>'/index.php?r='+encodeURIComponent(r);
-test('real installer, access, CSRF, persistence, eight themes and responsive browser layout',async({page,request,browser},testInfo)=>{
+let ownerCookies=[];
+// These serial tasks intentionally share the synthetic installation.
+// Separate per-task budgets keep actual workflows intact, even on slow CI
+// runners, and prevent a partial pass when an earlier task fails.
+test.describe.configure({mode:'serial'});
+test('real installer, access, CSRF, persistence, eight themes and responsive browser layout',async({page,request},testInfo)=>{
   const failed=[],external=[],errors=[];
   page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith('http://127.0.0.1:8085/'))external.push(r.url())});
   page.on('response',r=>{if(r.url().includes('/assets/')&&r.status()>=400)failed.push(r.url()+':'+r.status())});
@@ -77,12 +83,44 @@ test('real installer, access, CSRF, persistence, eight themes and responsive bro
   await page.locator('#password').fill(pw);
   await page.getByRole('button',{name:'ورود',exact:true}).click();
   await expect(page.getByRole('heading',{name:'داشبورد',exact:true})).toBeVisible();
+  ownerCookies=await page.context().cookies();
+  expect(external).toEqual([]);expect(failed).toEqual([]);expect(errors).toEqual([]);
+});
+
+function observeBrowser(page){
+  const failed=[],external=[],errors=[];
+  page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith('http://127.0.0.1:8085/'))external.push(r.url())});
+  page.on('response',r=>{if(r.url().includes('/assets/')&&r.status()>=400)failed.push(r.url()+':'+r.status())});
+  page.on('pageerror',e=>errors.push(String(e)));
+  return ()=>{expect(external).toEqual([]);expect(failed).toEqual([]);expect(errors).toEqual([]);};
+}
+async function resumeOwner(page){
+  // Keep the actual isolated owner session in memory across serial tests.
+  // No additional login attempts or synthetic role cookies are invented.
+  expect(ownerCookies.length).toBeGreaterThan(0);
+  await page.context().addCookies(ownerCookies);
   await page.setViewportSize({width:1440,height:900});
+  await page.goto(href('/admin'));
+  await expect(page.getByRole('heading',{name:'حساب مالک',exact:true})).toBeVisible();
+}
+
+test('catalog and site editor real publication workflows',async({page,request},testInfo)=>{
+  const verify=observeBrowser(page);await resumeOwner(page);
   await testCatalog({page,request},testInfo);
   await page.setViewportSize({width:1440,height:900});
   await testSite({page,request},testInfo);
+  ownerCookies=await page.context().cookies();
+  verify();
+});
+
+test('real role boundaries and large catalog navigation',async({page,request,browser},testInfo)=>{
+  const verify=observeBrowser(page);await resumeOwner(page);
   await testRoles({page,request,browser},testInfo);
   await testCatalogScale({page},testInfo);
   await testMenuTargetScale({page,request},testInfo);
-  expect(external).toEqual([]);expect(failed).toEqual([]);expect(errors).toEqual([]);
+  verify();
+});
+
+test('real core routes and keyboard catalog reflow in all eight themes',async({page},testInfo)=>{
+  await testThemeTasks({page},testInfo);
 });
