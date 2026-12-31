@@ -39,32 +39,10 @@ final class TemplateRegistry
         $document['logo_id']=$logo;
         if($document['brand']===''||($document['email']!==''&&!filter_var($document['email'],FILTER_VALIDATE_EMAIL))||
            ($document['phone']!==''&&!preg_match('/\A[+0-9 ()-]{3,40}\z/',$document['phone']))) throw new \DomainException('نام برند یا اطلاعات تماس معتبر نیست.');
-        foreach(['header'=>4,'footer'=>8] as $zone=>$limit) {
+        foreach(['header'=>[4,8,4],'footer'=>[8]] as $zone=>$limits){
             $rows=$input[$zone]??[];
-            if(!is_array($rows)||count($rows)>$limit) throw new \DomainException('تعداد لینک ها معتبر نیست.');
-            $document[$zone]=[];$used=[];
-            foreach(self::orderedRows($rows,$limit) as $row){
-                if(!is_array($row))throw new \DomainException('لینک معتبر نیست.');
-                $label=$row['label']??'';$target=$row['target']??'';
-                if(!is_string($label)||!is_string($target))throw new \DomainException('لینک معتبر نیست.');
-                $label=trim($label);$target=trim($target);
-                $children=[];
-                if($zone==='header'){
-                    $items=$row['children']??[];
-                    if(!is_array($items)||count($items)>8)throw new \DomainException('تعداد زیرمنوها معتبر نیست.');
-                    foreach(self::orderedRows($items,8) as $item){
-                        if(!is_array($item)||!is_string($item['label']??null)||!is_string($item['target']??null))throw new \DomainException('زیرمنو معتبر نیست.');
-                        $childLabel=trim($item['label']);$childTarget=trim($item['target']);
-                        if($childLabel===''&&$childTarget==='')continue;
-                        self::validateLink($childLabel,$childTarget,$used);
-                        $children[]=['label'=>$childLabel,'target'=>$childTarget];
-                    }
-                }
-                if($label===''&&$target===''&&$children===[])continue;
-                if($label===''||mb_strlen($label)>80)throw new \DomainException('عنوان لینک الزامی است.');
-                if($target!==''||$children===[])self::validateLink($label,$target,$used);
-                $document[$zone][]=['label'=>$label,'target'=>$target,'children'=>$children];
-            }
+            if(!is_array($rows))throw new \DomainException('تعداد لینک ها معتبر نیست.');
+            $used=[];$document[$zone]=self::menuRows($rows,$limits,$used);
         }
         // External brand-group links are explicitly limited to HTTPS.
         $external=$input['external']??[];
@@ -80,6 +58,38 @@ final class TemplateRegistry
         }
         return $document;
     }
+    /** Bounded three-level tree, unique stable targets within a zone.
+     * @param array<array-key,mixed> $rows @param list<int> $limits @param list<string> $used
+     * @return list<array<string,mixed>>
+     */
+    private static function menuRows(array $rows,array $limits,array &$used):array
+    {
+        if($limits===[])throw new \DomainException('عمق زیرمنو از سقف مجاز بیشتر است.');
+        $limit=array_shift($limits);$result=[];
+        foreach(self::orderedRows($rows,$limit) as $row){
+            $label=$row['label']??'';$target=$row['target']??'';
+            if(!is_string($label)||!is_string($target))throw new \DomainException('لینک معتبر نیست.');
+            $label=trim($label);$target=trim($target);
+            $items=$row['children']??[];
+            if(!is_array($items))throw new \DomainException('زیرمنو معتبر نیست.');
+            $children=$items===[]?[]:self::menuRows($items,$limits,$used);
+            if($label===''&&$target===''&&$children===[])continue;
+            if($label===''||mb_strlen($label)>80)throw new \DomainException('عنوان لینک الزامی است.');
+            if($target!==''||$children===[])self::validateLink($label,$target,$used);
+            $result[]=['label'=>$label,'target'=>$target,'children'=>$children];
+        }
+        return $result;
+    }
+
+    /** @param list<array<string,mixed>> $nodes @return \Generator<int,string> */
+    public static function menuTargets(array $nodes):\Generator
+    {
+        foreach($nodes as $node){
+            if($node['target']!=='')yield $node['target'];
+            if(($node['children']??[])!==[])yield from self::menuTargets($node['children']);
+        }
+    }
+
     /** Explicit sortable form positions are a permutation of fixed slots.
      * Legacy revision documents have no position field; their stored list order is retained.
      * @param array<array-key,mixed> $rows

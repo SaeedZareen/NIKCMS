@@ -111,19 +111,7 @@ final readonly class SiteController
         $layout['logo_url']=$logo>0&&$this->media->exists($logo)?$this->view->url('/media',['id'=>(string)$logo]):null;
         $layout['home_url']=$home===null?null:$this->view->url('/page',['locale'=>$locale,'slug'=>$home['slug']]);
         $layout['external']=$layout['external']??[];
-        foreach(['header','footer'] as $zone){
-            $links=[];
-            foreach($layout[$zone] as $link){
-                $url=$this->targetUrl($link['target'],$locale);
-                $children=[];
-                foreach($link['children']??[] as $child){
-                    $childUrl=$this->targetUrl($child['target'],$locale);
-                    if($childUrl!==null)$children[]=['label'=>$child['label'],'url'=>$childUrl];
-                }
-                if($url!==null||$children!==[])$links[]=['label'=>$link['label'],'url'=>$url,'children'=>$children];
-            }
-            $layout[$zone]=$links;
-        }
+        foreach(['header','footer'] as $zone)$layout[$zone]=$this->publishedMenu($layout[$zone],$locale);
         return $layout;
     }
     /** @param array<string,mixed> $common */
@@ -133,6 +121,18 @@ final readonly class SiteController
         $page=$this->store->published('home',$locale);
         if($page===null)return $this->view->render('private.twig',$common);
         return $this->publicPage($locale,$page['slug'],$common);
+    }
+    /** @param list<array<string,mixed>> $nodes @return list<array<string,mixed>> */
+    private function publishedMenu(array $nodes,string $locale,int $depth=1):array
+    {
+        if($depth>3)return [];
+        $links=[];
+        foreach($nodes as $node){
+            $url=$this->targetUrl($node['target'],$locale);
+            $children=$this->publishedMenu($node['children']??[],$locale,$depth+1);
+            if($url!==null||$children!==[])$links[]=['label'=>$node['label'],'url'=>$url,'children'=>$children];
+        }
+        return $links;
     }
     private function targetUrl(string $target,string $locale):?string
     {

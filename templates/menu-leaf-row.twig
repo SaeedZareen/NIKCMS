@@ -1,0 +1,7 @@
+<div class="form-grid submenu-row menu-leaf-row" data-menu-row data-menu-slot="{{ slot }}">
+<input type="hidden" data-menu-position name="{{ prefix }}[{{ slot }}][position]" value="{{ slot }}">
+{% include 'menu-reorder-controls.twig' with {'position':slot} %}
+<div class="field"><label class="label" data-menu-index-label="عنوان" for="{{ leaf_id }}-label-{{ slot }}">عنوان {{ slot+1 }}</label><input class="input" data-leaf-label id="{{ leaf_id }}-label-{{ slot }}" name="{{ prefix }}[{{ slot }}][label]" dir="{{ language.direction }}" maxlength="80" value="{{ leaf.label }}"></div>
+<div class="field"><label class="label" data-menu-index-label="مقصد" for="{{ leaf_id }}-target-{{ slot }}">مقصد {{ slot+1 }}</label><select class="select" data-leaf-target id="{{ leaf_id }}-target-{{ slot }}" name="{{ prefix }}[{{ slot }}][target]">{% include 'site-target-options.twig' with {'selected':leaf.target} %}</select></div>
+<div class="full menu-leaf-actions"><button type="button" class="btn" data-variant="outline" data-size="sm" data-menu-remove hidden>حذف زیرپیوند</button></div>
+</div>
