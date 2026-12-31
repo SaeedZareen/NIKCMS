@@ -119,3 +119,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .import-diff summary{cursor:pointer;white-space:nowrap;min-height:26px}
 .import-diff ul{display:grid;gap:4px;padding-block:6px;max-width:250px;overflow-wrap:anywhere}
 .product-language-form{align-items:end}
+
+/* A generous touch target for the genuine checkbox in the import preview table. */
+.import-select{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer}

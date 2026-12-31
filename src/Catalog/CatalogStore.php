@@ -38,16 +38,16 @@ final readonly class CatalogStore
         $code=$this->db->prepare('SELECT id FROM nk_products WHERE source_code=?');
         foreach($source->products as $p) {
             $q->execute([$p['id']]);$current=$q->fetch();
-            $collision=false;
+            $collision=false;$reason=null;
             if ($p['code']!==null) {
                 $code->execute([$p['code']]);$other=$code->fetchColumn();
                 $collision=is_string($other)&&$other!==$p['id'];
             }
-            if ($collision) {$state='conflict';$conflicts++;}
+            if ($collision) {$state='conflict';$reason='code_collision';$conflicts++;}
             elseif (!is_array($current)) {$state='new';$new++;}
             elseif ((int)$current['source_version']===$p['version']&&hash_equals((string)$current['source_hash'],$p['hash'])) {$state='same';$same++;}
             elseif ($p['version']>(int)$current['source_version']) {$state='update';$updated++;}
-            else {$state='conflict';$conflicts++;}
+            else {$state='conflict';$reason=$p['version']<(int)$current['source_version']?'older_version':'same_version_mismatch';$conflicts++;}
             $changes=[];
             if($state==='update'&&is_array($current)){
                 $old=json_decode((string)$current['source_values'],true,flags:JSON_THROW_ON_ERROR);
@@ -55,15 +55,15 @@ final readonly class CatalogStore
                     if(!array_key_exists($field,$old)||!array_key_exists($field,$p['values'])||$old[$field]!==$p['values'][$field])$changes[]=$field;
             }
             $changedLabels=array_map(static fn(string $field):string=>$labels[$field]??$field,$changes);
-            $rows[]=['id'=>$p['id'],'name'=>$p['name_fa'],'code'=>$p['code'],'version'=>$p['version'],'state'=>$state,'changes'=>$changes,'change_labels'=>$changedLabels,
+            $rows[]=['id'=>$p['id'],'name'=>$p['name_fa'],'code'=>$p['code'],'version'=>$p['version'],'state'=>$state,'reason'=>$reason,'changes'=>$changes,'change_labels'=>$changedLabels,
              'stored_version'=>is_array($current)?(int)$current['source_version']:null,'stored_hash'=>is_array($current)?$current['source_hash']:null];
         }
         $fingerprint=hash('sha256',$source->digest.json_encode($rows,JSON_THROW_ON_ERROR));
         return compact('rows','fingerprint','conflicts','new','updated','same')+['unapproved'=>$source->unapproved];
     }
 
-    /** @return array{new:int,updated:int} */
-    public function commit(EntryEnvelope $source,string $fingerprint,int $actor): array
+    /** @param array<array-key,mixed>|null $selected @return array{new:int,updated:int,conflicts:int,unselected:int} */
+    public function commit(EntryEnvelope $source,string $fingerprint,int $actor,?array $selected=null): array
     {
         $lock='nk-catalog-'.substr(hash('sha256',(string)$this->db->query('SELECT DATABASE()')->fetchColumn()),0,40);
         $q=$this->db->prepare('SELECT GET_LOCK(?,5)');$q->execute([$lock]);
@@ -71,16 +71,37 @@ final readonly class CatalogStore
         try {
             $this->db->beginTransaction();
             $plan=$this->preview($source);
-            if (!hash_equals($plan['fingerprint'],$fingerprint)||$plan['conflicts']>0) throw new \DomainException('پیش نمایش منقضی شده یا دارای تعارض است.');
-            if ($plan['new']===0&&$plan['updated']===0) {$this->db->commit();return ['new'=>0,'updated'=>0];}
-            $import=$this->db->prepare('INSERT INTO nk_catalog_imports(digest,source_revision,config_revision,metadata_json,actor_id) VALUES(?,?,?,?,?)');
-            $import->execute([$source->digest,$source->revision,$source->configRevision,json_encode($source->metadata,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),$actor]);
-            $importId=(int)$this->db->lastInsertId();
+            if (!hash_equals($plan['fingerprint'],$fingerprint)) throw new \DomainException('پیش نمایش منقضی شده است؛ دوباره فایل را بررسی کنید.');
+            $eligible=[];
+            foreach($plan['rows'] as $row) if(in_array($row['state'],['new','update'],true))$eligible[$row['id']]=$row['state'];
+            if($selected===null){
+                if($plan['conflicts']>0)throw new \DomainException('در فایل دارای تعارض، موارد معتبر را به صورت صریح انتخاب کنید.');
+                $selected=array_keys($eligible);
+            } elseif($selected===[]||!array_is_list($selected)||count($selected)>count($eligible)){
+                throw new \DomainException('انتخاب رکوردهای ورود معتبر نیست.');
+            }
+            $chosen=[];$new=0;$updated=0;
+            foreach($selected as $id){
+                if(!is_string($id)||!isset($eligible[$id])||isset($chosen[$id]))throw new \DomainException('انتخاب رکوردهای ورود معتبر نیست.');
+                $chosen[$id]=true;
+                if($eligible[$id]==='new')$new++;else $updated++;
+            }
+            $result=['new'=>$new,'updated'=>$updated,'conflicts'=>$plan['conflicts'],'unselected'=>count($eligible)-count($chosen)];
+            if($chosen===[]){$this->db->commit();return $result;}
+            // A previously committed subset of this exact source file already has immutable metadata.
+            // Reuse that digest entry, but audit each actual subset separately with its current actor.
+            $find=$this->db->prepare('SELECT id FROM nk_catalog_imports WHERE digest=?');$find->execute([$source->digest]);
+            $existing=$find->fetchColumn();
+            if($existing===false){
+                $import=$this->db->prepare('INSERT INTO nk_catalog_imports(digest,source_revision,config_revision,metadata_json,actor_id) VALUES(?,?,?,?,?)');
+                $import->execute([$source->digest,$source->revision,$source->configRevision,json_encode($source->metadata,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),$actor]);
+                $importId=(int)$this->db->lastInsertId();
+            }else $importId=(int)$existing;
             $insert=$this->db->prepare('INSERT INTO nk_products(id,name_fa,source_code,source_version,source_hash,source_values,import_id) VALUES(?,?,?,?,?,?,?)');
             $update=$this->db->prepare('UPDATE nk_products SET name_fa=?,source_code=?,source_version=?,source_hash=?,source_values=?,import_id=? WHERE id=? AND source_version=?');
             $history=$this->db->prepare('INSERT INTO nk_product_sources(product_id,source_version,source_hash,name_fa,source_code,source_values,import_id) VALUES(?,?,?,?,?,?,?)');
             foreach($source->products as $index=>$p) {
-                $row=$plan['rows'][$index];if(!in_array($row['state'],['new','update'],true))continue;
+                $row=$plan['rows'][$index];if(!isset($chosen[$p['id']]))continue;
                 $json=json_encode($p['values'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_PRESERVE_ZERO_FRACTION);
                 if($row['state']==='new')$insert->execute([$p['id'],$p['name_fa'],$p['code'],$p['version'],$p['hash'],$json,$importId]);
                 else{
@@ -89,9 +110,9 @@ final readonly class CatalogStore
                 }
                 $history->execute([$p['id'],$p['version'],$p['hash'],$p['name_fa'],$p['code'],$json,$importId]);
             }
-            Database::audit($this->db,$actor,'catalog.imported',['import_id'=>$importId,'new'=>$plan['new'],'updated'=>$plan['updated']]);
+            Database::audit($this->db,$actor,'catalog.imported',['import_id'=>$importId,'new'=>$new,'updated'=>$updated,'conflicts_skipped'=>$result['conflicts'],'unselected'=>$result['unselected'],'selected_ids'=>array_keys($chosen)]);
             $this->db->commit();
-            return ['new'=>$plan['new'],'updated'=>$plan['updated']];
+            return $result;
         } catch(\Throwable $e) {
             if ($this->db->inTransaction()) $this->db->rollBack();
             throw $e;
