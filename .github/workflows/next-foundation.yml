@@ -64,6 +64,20 @@ jobs:
             php -d memory_limit=128M scripts/entry-scale-bench.php parse "$fixture/${pair%:*}.json" "${pair#*:}" | tee -a "$profile"
           done
           php -d memory_limit=128M scripts/entry-scale-bench.php db "$fixture/byte-limit.json" "$storage" | tee -a "$profile"
+      - name: Bounded Entry parser candidate acceptance
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="$RUNNER_TEMP/nikcms-entry-53mib.json"
+          python3 scripts/entry-stream-fixture.py "$fixture"
+          php -d memory_limit=128M scripts/entry-stream-bench.php "$fixture" | tee "$RUNNER_TEMP/entry-stream-profile.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: entry-stream-profile
+          path: ${{ runner.temp }}/entry-stream-profile.jsonl
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: always()
         with:

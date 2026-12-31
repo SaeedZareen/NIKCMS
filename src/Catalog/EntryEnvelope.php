@@ -8,9 +8,10 @@ namespace NikCms\Catalog;
 final readonly class EntryEnvelope
 {
     public const MAX_BYTES=8*1024*1024;
-    /** @param array<string,mixed> $metadata @param list<array<string,mixed>> $products */
+    public const MAX_STREAM_BYTES=56*1024*1024;
+    /** @param array<string,mixed> $metadata @param list<array<string,mixed>>|EntryProductSpool $products */
     private function __construct(public string $digest, public int $revision, public int $configRevision,
-        public array $metadata, public array $products, public int $unapproved) {}
+        public array $metadata, public array|EntryProductSpool $products, public int $unapproved) {}
 
     public static function parse(string $json): self
     {
@@ -23,13 +24,60 @@ final readonly class EntryEnvelope
             $data=json_decode($json,true,128,JSON_THROW_ON_ERROR);
         }
         catch (\JsonException) { throw new \DomainException('فایل JSON معتبر نیست.'); }
+        return self::normalize($data,$data['products']??[],hash('sha256',$json));
+    }
+
+    /** Bounded candidate for larger files; transport/stage stay at MAX_BYTES until accepted. */
+    public static function parseFile(string $path):self
+    {
+        $file=fopen($path,'rb');
+        if($file===false)throw new \RuntimeException('Entry file unavailable');
+        try{
+            if(!flock($file,LOCK_SH))throw new \RuntimeException('Entry file lock failed');
+            $stat=fstat($file);
+            $size=$stat['size']??0;
+            if($size<1||$size>self::MAX_STREAM_BYTES)throw new \DomainException('اندازه فایل از سقف پردازش بیشتر است.');
+            // Native validation checks all lexical syntax, UTF-8, trailing data and
+            // depth before SAX. Reserve headroom for the validation buffer.
+            $limit=ini_parse_quantity((string)ini_get('memory_limit'));
+            if($limit>0&&$limit-memory_get_usage(true)<2*$size+12*1024*1024)throw new \DomainException('حافظه میزبان برای بررسی امن این فایل کافی نیست.');
+            $json=stream_get_contents($file,self::MAX_STREAM_BYTES+1);
+            if(!is_string($json)||strlen($json)!==$size||!json_validate($json,128))throw new \DomainException('فایل JSON معتبر نیست.');
+            $digest=hash('sha256',$json);unset($json);
+            if(!rewind($file))throw new \RuntimeException('Entry rewind failed');
+            $raw=new EntryProductSpool(false);
+            $listener=new EntryStreamListener($raw);
+            try{(new \JsonStreamingParser\Parser($file,$listener))->parse();}
+            catch(\JsonStreamingParser\Exception\ParsingException){throw new \DomainException('فایل JSON معتبر نیست.');}
+            $root=$listener->document();
+            $schema=json_decode((string)file_get_contents(__DIR__.'/entry-envelope.schema.json'),false,128,JSON_THROW_ON_ERROR);
+            $validator=new \Opis\JsonSchema\Validator();
+            if(!$validator->validate($root,$schema)->isValid())throw new \DomainException('ساختار فایل Entry نسخه 2.0 معتبر نیست.');
+            $metadata=json_decode(json_encode($root,JSON_THROW_ON_ERROR|JSON_PRESERVE_ZERO_FRACTION),true,128,JSON_THROW_ON_ERROR);
+            $products=(static function()use($raw,$validator,$schema):\Generator{
+                foreach($raw as $record){
+                    if(!$validator->validate($record,$schema->properties->products->items)->isValid())throw new \DomainException('ساختار محصول Entry معتبر نیست.');
+                    yield json_decode(json_encode($record,JSON_THROW_ON_ERROR|JSON_PRESERVE_ZERO_FRACTION),true,128,JSON_THROW_ON_ERROR);
+                }
+            })();
+            if(!rewind($file))throw new \RuntimeException('Entry rewind failed');
+            $ctx=hash_init('sha256');$read=hash_update_stream($ctx,$file);
+            if($read!==$size||!hash_equals($digest,hash_final($ctx)))throw new \DomainException('فایل در زمان پردازش تغییر کرده است.');
+            return self::normalize($metadata,$products,$digest,new EntryProductSpool(true));
+        }catch(\JsonException){throw new \DomainException('فایل JSON معتبر نیست.');}
+        finally{flock($file,LOCK_UN);fclose($file);}
+    }
+
+    /** @param array<string,mixed> $data @param iterable<mixed> $products */
+    private static function normalize(array $data,iterable $products,string $digest,?EntryProductSpool $spool=null):self
+    {
         if (!is_array($data)||($data['schema_version']??null)!=='2.0'||!is_int($data['revision']??null)||$data['revision']<0||
             !is_int($data['config_revision']??null)||$data['config_revision']<0||
             !is_array($data['groups']??null)||!is_array($data['fields']??null)||!is_array($data['lists']??null)||
             !is_array($data['products']??null)||!array_is_list($data['products'])) {
             throw new \DomainException('ساختار فایل Entry نسخه 2.0 معتبر نیست.');
         }
-        if (count($data['products'])>1000) throw new \DomainException('تعداد محصولات فایل بیش از حد مجاز است.');
+        if ($spool===null&&count($data['products'])>1000) throw new \DomainException('تعداد محصولات فایل بیش از حد مجاز است.');
         $fields=[];
         foreach ($data['fields'] as $field) {
             if (!is_array($field)||!is_string($field['key']??null)||!preg_match('/\A[a-z][a-z0-9_]{0,59}\z/',$field['key'])||isset($fields[$field['key']])) {
@@ -46,7 +94,7 @@ final readonly class EntryEnvelope
             $containers[$container['id']]=true;
         }
         $ids=[];$codes=[];$accepted=[];$unapproved=0;
-        foreach ($data['products'] as $product) {
+        foreach ($products as $product) {
             if (!is_array($product)||!is_string($product['id']??null)||!self::uuid($product['id'])||
                 !is_int($product['version']??null)||$product['version']<1||!is_array($product['values']??null)||
                 !in_array($product['status']??null,['draft','submitted','approved','returned'],true)||
@@ -89,11 +137,12 @@ final readonly class EntryEnvelope
             }
             // Owner names and review notes are not needed in the website catalog.
             $encoded=json_encode($v,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_PRESERVE_ZERO_FRACTION);
-            $accepted[]=['id'=>$id,'version'=>$product['version'],'name_fa'=>$v['name_fa'],'code'=>$code,
+            $record=['id'=>$id,'version'=>$product['version'],'name_fa'=>$v['name_fa'],'code'=>$code,
                 'hash'=>hash('sha256',$encoded),'values'=>$v];
+            if($spool!==null)$spool->append($record);else $accepted[]=$record;
         }
-        return new self(hash('sha256',$json),$data['revision'],$data['config_revision'],
-            ['groups'=>$data['groups'],'fields'=>$data['fields'],'lists'=>$data['lists']],$accepted,$unapproved);
+        return new self($digest,$data['revision'],$data['config_revision'],
+            ['groups'=>$data['groups'],'fields'=>$data['fields'],'lists'=>$data['lists']],$spool??$accepted,$unapproved);
     }
 
     private static function uuid(string $id): bool
