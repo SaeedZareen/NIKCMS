@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 use NikCms\Site\TemplateRegistry;
+use NikCms\Core\SeoLinks;
 use PHPUnit\Framework\TestCase;
 
 final class SiteContractTest extends TestCase
@@ -33,5 +34,14 @@ final class SiteContractTest extends TestCase
     {
         $this->expectException(DomainException::class);
         TemplateRegistry::validate('layout',['brand'=>'Example','external'=>[['label'=>'Bad','url'=>'javascript:alert(1)']]]);
+    }
+    public function testCanonicalOriginIsExplicitAndSafe():void
+    {
+        self::assertSame('',SeoLinks::normalizeOrigin(''));
+        self::assertSame('https://fixture.example',SeoLinks::normalizeOrigin(' HTTPS://Fixture.Example:443/ '));
+        foreach(['http://fixture.example','https://user@fixture.example','https://fixture.example/path','https://fixture.example?x=1','https://fixture.example/#part','https://127.0.0.1','https://fixture.example:8080','//fixture.example','https://bad_host.example'] as $bad){
+            try{SeoLinks::normalizeOrigin($bad);self::fail('Unsafe origin accepted: '.$bad);}
+            catch(DomainException){self::assertTrue(true);}
+        }
     }
 }

@@ -1,0 +1,1 @@
+{% if seo.noindex %}<meta name="robots" content="noindex,nofollow">{% else %}<link rel="canonical" href="{{ seo.canonical }}">{% for alternate in seo.alternates %}<link rel="alternate" hreflang="{{ alternate.locale }}" href="{{ alternate.url }}">{% endfor %}{% endif %}

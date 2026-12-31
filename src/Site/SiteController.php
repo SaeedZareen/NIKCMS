@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace NikCms\Site;
 
-use NikCms\Core\View;
+use NikCms\Core\{View,SeoLinks};
 use Symfony\Component\HttpFoundation\{Request,Response,RedirectResponse,File\UploadedFile};
 use Symfony\Component\Security\Csrf\{CsrfToken,CsrfTokenManager};
 
@@ -94,7 +94,9 @@ final readonly class SiteController
     private function renderPage(array $page,array $language,?array $layout,array $common,bool $preview,string $key):Response
     {
         $shared=$this->publicLayout($language['code'],$layout);
-        $response=$this->view->render('public-page.twig',$common+['title'=>$page['title'],'record'=>$page,'language'=>$language,'shared'=>$shared,'preview'=>$preview,'key'=>$key]);
+        $seo=$preview?SeoLinks::nonIndexable():SeoLinks::build($this->view,(string)($common['seo_origin']??''),'/page',(string)$language['code'],$this->store->publishedLocales($key));
+        $response=$this->view->render('public-page.twig',$common+['title'=>$page['title'],'record'=>$page,'language'=>$language,'shared'=>$shared,'preview'=>$preview,'key'=>$key,'seo'=>$seo]);
+        if($seo['noindex'])$response->headers->set('X-Robots-Tag','noindex, nofollow');
         if($preview)$response->headers->set('Cache-Control','private, no-store');
         return $response;
     }
@@ -150,7 +152,7 @@ final readonly class SiteController
         if($user===null&&!$public)return new Response('',404);
         // Authorization and checksum are checked even when the client has an ETag.
         // In particular, an unpublished or revoked asset can never return 304 to a visitor.
-        $response=new Response($this->media->content($record),200,['Content-Type'=>$record['mime'],'Content-Disposition'=>$record['mime']==='application/pdf'?'attachment; filename="document-'.$id.'.pdf"':'inline','Cache-Control'=>'private, no-store','Vary'=>'Cookie']);
+        $response=new Response($this->media->content($record),200,['Content-Type'=>$record['mime'],'Content-Disposition'=>$record['mime']==='application/pdf'?'attachment; filename="document-'.$id.'.pdf"':'inline','Cache-Control'=>'private, no-store','Vary'=>'Cookie','X-Robots-Tag'=>'noindex, nofollow']);
         if($public){$response->setEtag((string)$record['digest']);$response->isNotModified($request);}
         return $response;
     }

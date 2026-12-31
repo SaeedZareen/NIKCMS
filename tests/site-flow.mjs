@@ -39,6 +39,40 @@ export async function testSite({page,request},testInfo){
   await page.locator('#description').fill('Testprodukt Beschreibung');
   await saveDraft('/admin/products/edit','#product-title');
   await publish('انتشار فقط Deutsch','/admin/products/publish');
+  const canonicalOrigin='https://fixture.example';
+  const absolute=(path)=>new URL(path,canonicalOrigin).href;
+  const checkSeo=async(path,variants)=>{
+    await page.goto(path);
+    await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href',absolute(path));
+    await expect(page.locator('meta[name=robots]')).toHaveCount(0);
+    await expect(page.locator('link[rel=alternate][hreflang]')).toHaveCount(Object.keys(variants).length);
+    for(const [locale,target] of Object.entries(variants))await expect(page.locator('link[rel=alternate][hreflang="'+locale+'"]')).toHaveAttribute('href',absolute(target));
+  };
+  const germanProduct=route('/product',{locale:'de',slug:'testprodukt'});
+  const englishProduct=route('/product',{locale:'en',slug:'english-fixture-new'});
+  const initialProduct=await page.goto(germanProduct);
+  expect(initialProduct.headers()['x-robots-tag']).toContain('noindex');
+  await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex,nofollow');
+  await expect(page.locator('link[rel=canonical]')).toHaveCount(0);
+  await page.goto(route('/admin/site/seo'));
+  const seoForm=page.locator('form:has(#canonical-origin)');
+  const seoToken=await seoForm.locator('[name=_csrf]').inputValue();
+  expect((await request.get(route('/admin/site/seo'),{maxRedirects:0})).status()).toBe(303);
+  expect((await page.request.post(route('/admin/site/seo'),{form:{origin:canonicalOrigin,expected:''}})).status()).toBe(403);
+  const badOrigin=await page.request.post(route('/admin/site/seo'),{form:{_csrf:seoToken,origin:'https://fixture.example/path',expected:''},maxRedirects:0});
+  expect(badOrigin.status()).toBe(409);
+  await page.locator('#canonical-origin').fill(canonicalOrigin);
+  await submit('ذخیره تنظیمات سئو','/admin/site/seo');
+  await expect(page.locator('#canonical-origin')).toHaveValue(canonicalOrigin);
+  await page.screenshot({path:testInfo.outputPath('seo-settings-desktop.png'),fullPage:true});
+  const staleOrigin=await page.request.post(route('/admin/site/seo'),{form:{_csrf:seoToken,origin:'https://different.example',expected:''},maxRedirects:0});
+  expect(staleOrigin.status()).toBe(409);
+  await checkSeo(germanProduct,{de:germanProduct,en:englishProduct});
+  await checkSeo(englishProduct,{de:germanProduct,en:englishProduct});
+  const spoof=await request.get(germanProduct,{headers:{Host:'forged.example'}});
+  expect(spoof.status()).toBe(200);
+  expect(await spoof.text()).toContain('https://fixture.example/index.php');
+  expect(await spoof.text()).not.toContain('forged.example');
   await navigate('about');
   await expect(page.locator('#site-locale')).toHaveValue('de');
   const fill=async(title,slug,body)=>{
@@ -60,6 +94,11 @@ export async function testSite({page,request},testInfo){
   await publish();
   expect((await request.get(publicPath('uber-uns'))).status()).toBe(200);
   expect((await request.get(publicPath('uber-uns','fa'))).status()).toBe(404);
+  await checkSeo(publicPath('uber-uns'),{de:publicPath('uber-uns')});
+  await navigate('about','en');await fill('About fixture','about-fixture','English about');await publish();
+  const englishAbout=publicPath('about-fixture','en');
+  await checkSeo(englishAbout,{en:englishAbout,de:publicPath('uber-uns')});
+  await checkSeo(publicPath('uber-uns'),{en:englishAbout,de:publicPath('uber-uns')});
   await page.goto(route('/admin/site/media'));
   await page.locator('#media-label').fill('Fixture logo');
   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgMGgHAADrALid2Cn5AAAAAElFTkSuQmCC','base64');
@@ -185,7 +224,7 @@ export async function testSite({page,request},testInfo){
   await publish();
   const redirect=await request.get(publicPath('uber-uns'),{maxRedirects:0});
   expect(redirect.status()).toBe(301);expect(redirect.headers().location).toContain('unternehmen');
-  await page.goto(publicPath('unternehmen'));
+  await checkSeo(publicPath('unternehmen'),{en:englishAbout,de:publicPath('unternehmen')});
   await expect(page.locator('header nav > a')).toHaveAttribute('href',/unternehmen/);
   await expect(page.locator('h1')).toHaveText('Über uns neu');
   await navigate('about');
@@ -253,6 +292,11 @@ export async function testSite({page,request},testInfo){
   expect((await page.request.get(route('/admin/site/edit',{key:'about',locale:'de'}))).status()).toBe(404);
   expect((await page.request.get(route('/admin/products/edit',{id:productId,locale:'de'}))).status()).toBe(404);
   expect((await request.get(route('/'))).status()).toBe(200);
+  // The English routes remain published, but disabled German alternates vanish.
+  const disabledLanguageUrl=page.url();
+  await checkSeo(englishProduct,{en:englishProduct});
+  await checkSeo(englishAbout,{en:englishAbout});
+  await page.goto(disabledLanguageUrl);
   await page.screenshot({path:testInfo.outputPath('languages-desktop.png'),fullPage:true});
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
@@ -267,6 +311,8 @@ export async function testSite({page,request},testInfo){
   expect((await request.get(publicPath('unternehmen'),{maxRedirects:0})).status()).toBe(301);
   expect((await request.get(route('/product',{locale:'de',slug:'testprodukt'}))).status()).toBe(200);
   expect((await request.get(mediaUrl)).status()).toBe(200);
+  await checkSeo(englishProduct,{en:englishProduct,de:germanProduct});
+  await checkSeo(englishAbout,{en:englishAbout,de:publicPath('uber-uns')});
   await page.goto(route('/admin/site/languages',{edit:'de'}));
   await page.locator('#edit-language-direction').selectOption('ltr');
   await submit('ذخیره تنظیمات زبان','/admin/site/languages/edit');
@@ -285,4 +331,13 @@ export async function testSite({page,request},testInfo){
   expect(forbidden.status()).toBe(409);expect(await forbidden.text()).toContain('زبان منبع فارسی');
   expect((await page.request.post(route('/admin/site/languages/edit'),{form:{...sourceLanguage,enabled:'1',direction:'ltr'},maxRedirects:0})).status()).toBe(409);
   expect((await request.get(route('/'))).status()).toBe(200);
+  await page.goto(route('/admin/site/seo'));await page.locator('#canonical-origin').fill('');
+  await submit('ذخیره تنظیمات سئو','/admin/site/seo');
+  await page.goto(germanProduct);await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex,nofollow');
+  await expect(page.locator('link[rel=canonical]')).toHaveCount(0);
+  await expect(page.locator('link[rel=alternate][hreflang]')).toHaveCount(0);
+  await page.goto(route('/admin/site/seo'));await page.locator('#canonical-origin').fill(canonicalOrigin);
+  await submit('ذخیره تنظیمات سئو','/admin/site/seo');
+  await checkSeo(germanProduct,{de:germanProduct,en:englishProduct});
+  await page.screenshot({path:testInfo.outputPath('seo-public-mobile.png'),fullPage:true});
 }

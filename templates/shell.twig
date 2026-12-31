@@ -15,7 +15,7 @@
       {% if user.role == 'owner' %}
       <div role="group" aria-labelledby="settings-nav">
         <h3 id="settings-nav">تنظیمات سامانه</h3>
-        <ul><li><a href="{{ url('/admin/site/languages') }}"{% if route == 'site_languages' %} aria-current="page"{% endif %}>{{ icon('globe') }}<span>زبان های سایت</span></a></li><li><a href="{{ url('/admin/appearance') }}"{% if route == 'appearance' %} aria-current="page"{% endif %}>{{ icon('palette') }}<span>ظاهر پنل</span></a></li></ul>
+        <ul><li><a href="{{ url('/admin/site/languages') }}"{% if route == 'site_languages' %} aria-current="page"{% endif %}>{{ icon('globe') }}<span>زبان های سایت</span></a></li><li><a href="{{ url('/admin/site/seo') }}"{% if route == 'site_seo' %} aria-current="page"{% endif %}>{{ icon('settings') }}<span>تنظیمات سئو</span></a></li><li><a href="{{ url('/admin/appearance') }}"{% if route == 'appearance' %} aria-current="page"{% endif %}>{{ icon('palette') }}<span>ظاهر پنل</span></a></li></ul>
       </div>
       {% endif %}
     </section>
