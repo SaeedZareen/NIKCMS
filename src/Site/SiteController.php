@@ -56,6 +56,7 @@ final readonly class SiteController
             if($route==='site_edit'){
                 if($request->isMethod('POST')){
                     if(!$this->valid($request,'site-edit:'.$key.':'.$locale))return $this->error($common,403,'درخواست معتبر نیست.');
+                    if($key===TemplateRegistry::SHARED&&$request->request->getString('layout_complete')!=='1')throw new \DomainException('فرم کامل دریافت نشده است؛ محدودیت ورودی میزبان را بررسی کنید.');
                     $input=[];foreach(array_keys(TemplateRegistry::empty($key)) as $field){
                         $input[$field]=in_array($field,['header','footer','external'],true)?$request->request->all($field):$request->request->getString($field);
                     }

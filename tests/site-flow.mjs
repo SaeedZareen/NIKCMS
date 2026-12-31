@@ -340,4 +340,82 @@ export async function testSite({page,request},testInfo){
   await submit('ذخیره تنظیمات سئو','/admin/site/seo');
   await checkSeo(germanProduct,{de:germanProduct,en:englishProduct});
   await page.screenshot({path:testInfo.outputPath('seo-public-mobile.png'),fullPage:true});
+
+  // Reorder actual sibling rows with the keyboard; the entire header group
+  // (and all child destinations) must move together as one node.
+  await page.setViewportSize({width:1440,height:900});
+  await navigate('privacy');await fill('Datenschutz','datenschutz','Privacy fixture');await publish();
+  await navigate('layout');
+  await page.locator('#site-logo').selectOption({label:'Fixture logo'});
+  const layoutForm=page.locator('form:has(#site-brand)');
+  const beforeMenu=await layoutForm.locator('[name=version]').inputValue();
+  const menuToken=await layoutForm.locator('[name=_csrf]').inputValue();
+  const forgedMenu=async(fields)=>page.request.post(route('/admin/site/edit',{key:'layout',locale:'de'}),{
+    maxRedirects:0,form:{_csrf:menuToken,version:beforeMenu,brand:'Fixture Paint',layout_complete:'1',...fields}
+  });
+  const missing=await forgedMenu({layout_complete:'0'});expect(missing.status()).toBe(409);expect(await missing.text()).toContain('فرم کامل دریافت نشده');
+  const duplicateOrder=await forgedMenu({'header[0][label]':'A','header[0][target]':'about','header[0][position]':'0',
+    'header[1][label]':'B','header[1][target]':'home','header[1][position]':'0'});
+  expect(duplicateOrder.status()).toBe(409);expect(await duplicateOrder.text()).toContain('ترتیب پیوندها');
+  const unknownTarget=await forgedMenu({'header[0][label]':'Missing','header[0][target]':'product:be123100-1302-4000-8000-000000009999','header[0][position]':'0'});
+  expect(unknownTarget.status()).toBe(409);expect(await unknownTarget.text()).toContain('محصول مقصد یافت نشد');
+  await expect(layoutForm.locator('[name=version]')).toHaveValue(beforeMenu);
+  await page.getByRole('tab',{name:'هدر',exact:true}).click();
+  await page.getByText('زیرمنوهای گروه 3',{exact:true}).click();
+  await page.locator('#header-2-child-label-1').fill('Datenschutz');
+  await page.locator('#header-2-child-target-1').selectOption('privacy');
+  await page.locator('#header-2-child-label-2').fill('Nicht veröffentlicht');
+  await page.locator('#header-2-child-target-2').selectOption('terms');
+  const shiftUp=async(selector)=>{
+    // Use the nearest data-menu-row, not a parent group.
+    const trigger=page.locator(selector).locator('xpath=ancestor::*[@data-menu-row][1]').locator(':scope > [data-menu-controls] button[data-menu-shift="-1"]');
+    await trigger.focus();await trigger.press('Enter');
+    await expect(page.locator('#menu-reorder-status')).toContainText('ترتیب');
+  };
+  await shiftUp('#header-2-child-label-1');
+  await shiftUp('#header-label-2');await shiftUp('#header-label-2');
+  const headerRows=page.locator('[data-menu-list="هدر"] > [data-menu-row]');
+  await expect(headerRows.first().locator('#header-label-2')).toHaveValue('Produkte');
+  await expect(headerRows.first().locator('[data-menu-list] > [data-menu-row]').first().locator('#header-2-child-label-1')).toHaveValue('Datenschutz');
+  await page.locator('#external-label-1').fill('Zweiter Partner');
+  await page.locator('#external-url-1').fill('https://second.example.invalid/');
+  await shiftUp('#external-label-1');
+  await page.screenshot({path:testInfo.outputPath('menu-editor-desktop.png'),fullPage:false});
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+  await page.screenshot({path:testInfo.outputPath('menu-editor-mobile.png'),fullPage:false});
+  const historyRegion=page.getByRole('region',{name:'جدول تاریخچه نسخه های صفحه'});
+  await expect(historyRegion).toHaveAttribute('tabindex','0');
+  await historyRegion.focus();await expect(historyRegion).toBeFocused();
+  const menuAudit=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+  expect(menuAudit.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
+  await page.getByRole('tab',{name:'فوتر',exact:true}).click();
+  await page.locator('#footer-label-1').fill('Datenschutz');
+  await page.locator('#footer-target-1').selectOption('privacy');
+  await shiftUp('#footer-label-1');
+  await saveDraft('/admin/site/edit','#site-brand');
+  await page.getByRole('tab',{name:'هدر',exact:true}).click();
+  await expect(page.locator('#header-label-0')).toHaveValue('Produkte');
+  await page.getByText('زیرمنوهای گروه 1',{exact:true}).click();
+  await expect(page.locator('#header-0-child-label-0')).toHaveValue('Datenschutz');
+  const stillOldMenu=await request.get(publicPath('uber-uns'));
+  expect(await stillOldMenu.text()).not.toContain('Datenschutz');
+  await page.getByRole('link',{name:'پیش نمایش',exact:true}).click();
+  await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex,nofollow');
+  await page.getByText('Produkte',{exact:true}).click();
+  await expect(page.locator('.site-submenu a').first()).toHaveText('Datenschutz');
+  await expect(page.locator('.site-submenu a').nth(1)).toHaveText('Testprodukt');
+  await expect(page.locator('.site-submenu a')).toHaveCount(2);
+  await page.getByRole('link',{name:'بازگشت به ویرایش'}).click();
+  await publish();
+  await page.goto(publicPath('uber-uns'));
+  await expect(page.locator('header nav > *').first().locator('summary')).toHaveText('Produkte');
+  await page.getByText('Produkte',{exact:true}).click();
+  await expect(page.locator('.site-submenu a').first()).toHaveText('Datenschutz');
+  await expect(page.locator('.site-submenu a').nth(1)).toHaveText('Testprodukt');
+  await expect(page.locator('.site-submenu a')).toHaveCount(2);
+  await expect(page.locator('.site-topbar a').first()).toHaveText('Zweiter Partner');
+  await expect(page.locator('footer nav a').first()).toHaveText('Datenschutz');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+  await page.screenshot({path:testInfo.outputPath('menu-published-mobile.png'),fullPage:true});
 }

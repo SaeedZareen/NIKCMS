@@ -43,7 +43,7 @@ final class TemplateRegistry
             $rows=$input[$zone]??[];
             if(!is_array($rows)||count($rows)>$limit) throw new \DomainException('تعداد لینک ها معتبر نیست.');
             $document[$zone]=[];$used=[];
-            foreach($rows as $row){
+            foreach(self::orderedRows($rows,$limit) as $row){
                 if(!is_array($row))throw new \DomainException('لینک معتبر نیست.');
                 $label=$row['label']??'';$target=$row['target']??'';
                 if(!is_string($label)||!is_string($target))throw new \DomainException('لینک معتبر نیست.');
@@ -52,7 +52,7 @@ final class TemplateRegistry
                 if($zone==='header'){
                     $items=$row['children']??[];
                     if(!is_array($items)||count($items)>8)throw new \DomainException('تعداد زیرمنوها معتبر نیست.');
-                    foreach($items as $item){
+                    foreach(self::orderedRows($items,8) as $item){
                         if(!is_array($item)||!is_string($item['label']??null)||!is_string($item['target']??null))throw new \DomainException('زیرمنو معتبر نیست.');
                         $childLabel=trim($item['label']);$childTarget=trim($item['target']);
                         if($childLabel===''&&$childTarget==='')continue;
@@ -70,7 +70,7 @@ final class TemplateRegistry
         $external=$input['external']??[];
         if(!is_array($external)||count($external)>2)throw new \DomainException('تعداد لینک های بیرونی معتبر نیست.');
         $document['external']=[];
-        foreach($external as $row){
+        foreach(self::orderedRows($external,2) as $row){
             if(!is_array($row)||!is_string($row['label']??null)||!is_string($row['url']??null))throw new \DomainException('لینک بیرونی معتبر نیست.');
             $label=trim($row['label']);$url=trim($row['url']);
             if($label===''&&$url==='')continue;
@@ -80,6 +80,30 @@ final class TemplateRegistry
         }
         return $document;
     }
+    /** Explicit sortable form positions are a permutation of fixed slots.
+     * Legacy revision documents have no position field; their stored list order is retained.
+     * @param array<array-key,mixed> $rows
+     * @return list<array<string,mixed>>
+     */
+    private static function orderedRows(array $rows,int $limit):array
+    {
+        if(count($rows)>$limit)throw new \DomainException('تعداد پیوندها معتبر نیست.');
+        $positions=[];$ordered=[];$hasPositions=false;$hasLegacy=false;
+        foreach($rows as $row){
+            if(!is_array($row))throw new \DomainException('پیوند معتبر نیست.');
+            if(!array_key_exists('position',$row)){$hasLegacy=true;$ordered[]=$row;continue;}
+            $hasPositions=true;$raw=$row['position'];
+            if(!(is_int($raw)||(is_string($raw)&&preg_match('/\A[0-9]{1,2}\z/',$raw))))throw new \DomainException('ترتیب پیوندها معتبر نیست.');
+            $position=(int)$raw;
+            if($position<0||$position>=$limit||isset($positions[$position]))throw new \DomainException('ترتیب پیوندها تکراری یا نامعتبر است.');
+            $positions[$position]=$row;
+        }
+        if($hasPositions&&$hasLegacy)throw new \DomainException('ترتیب پیوندها ناقص است.');
+        if(!$hasPositions)return $ordered;
+        ksort($positions,SORT_NUMERIC);
+        return array_values($positions);
+    }
+
     /** @param list<string> $used */
     private static function validateLink(string $label,string $target,array &$used):void
     {
