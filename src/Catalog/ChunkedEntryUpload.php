@@ -6,13 +6,14 @@ namespace NikCms\Catalog;
 final readonly class ChunkedEntryUpload
 {
     public const CHUNK_BYTES=262144;
+    public const MAX_BYTES=53*1024*1024;
     public const TTL=1800;
     public function __construct(private string $storage){}
 
     /** @return array{id:string,offset:int,size:int,chunk_bytes:int} */
     public function begin(int $actor,int $size,string $digest):array
     {
-        if($size<1||$size>EntryEnvelope::MAX_BYTES||!self::validDigest($digest))throw new \DomainException('اندازه یا شناسه فایل معتبر نیست.');
+        if($size<1||$size>self::MAX_BYTES||!self::validDigest($digest))throw new \DomainException('اندازه یا شناسه فایل معتبر نیست.');
         $state=$this->active($actor);
         if($state!==null&&$state['size']===$size&&hash_equals($state['digest'],$digest)){
             $this->renew($state);
@@ -53,20 +54,25 @@ final readonly class ChunkedEntryUpload
         return $this->progress($state);
     }
 
-    public function complete(int $actor,string $id):string
+    /** @return array{path:string,digest:string,size:int} */
+    public function completeFile(int $actor,string $id):array
     {
         $state=$this->requireState($actor,$id);
-        $fp=fopen($this->path($id),'rb');if($fp===false)throw new \RuntimeException('Upload unavailable');
+        $path=$this->path($id);
+        $fp=fopen($path,'rb');if($fp===false)throw new \RuntimeException('Upload unavailable');
         try{
             if(!flock($fp,LOCK_SH))throw new \RuntimeException('Upload lock unavailable');
             $stat=fstat($fp);
             if($stat===false||$stat['size']!==$state['size'])throw new \DomainException('انتقال فایل هنوز کامل نشده است.');
-            $raw=stream_get_contents($fp,EntryEnvelope::MAX_BYTES+1);
+            $ctx=hash_init('sha256');
+            $read=hash_update_stream($ctx,$fp);
+            $digest=hash_final($ctx);
         }finally{flock($fp,LOCK_UN);fclose($fp);}
-        if(!is_string($raw)||strlen($raw)!==$state['size']||!hash_equals($state['digest'],hash('sha256',$raw))){
+        if($read!==$state['size']||!hash_equals($state['digest'],$digest)){
             $this->clear();throw new \DomainException('هش نهایی فایل مطابقت ندارد؛ فایل را دوباره منتقل کنید.');
         }
-        return $raw;
+        $this->renew($state);
+        return ['path'=>$path,'digest'=>$digest,'size'=>$read];
     }
 
     public function clear():void
@@ -82,7 +88,7 @@ final readonly class ChunkedEntryUpload
     private function active(int $actor):?array
     {
         $s=$_SESSION['entry_upload']??null;
-        if(!is_array($s)||($s['actor']??null)!==$actor||($s['expires']??0)<time()||!is_string($s['id']??null)||!preg_match('/\A[a-f0-9]{48}\z/',$s['id'])||!is_int($s['size']??null)||$s['size']<1||$s['size']>EntryEnvelope::MAX_BYTES||!is_string($s['digest']??null)||!self::validDigest($s['digest']))return null;
+        if(!is_array($s)||($s['actor']??null)!==$actor||($s['expires']??0)<time()||!is_string($s['id']??null)||!preg_match('/\A[a-f0-9]{48}\z/',$s['id'])||!is_int($s['size']??null)||$s['size']<1||$s['size']>self::MAX_BYTES||!is_string($s['digest']??null)||!self::validDigest($s['digest']))return null;
         $path=$this->path($s['id']);clearstatcache(true,$path);
         if(!is_file($path)||is_link($path))return null;
         $offset=filesize($path);

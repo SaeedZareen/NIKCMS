@@ -27,7 +27,7 @@ final readonly class EntryEnvelope
         return self::normalize($data,$data['products']??[],hash('sha256',$json));
     }
 
-    /** Bounded candidate for larger files; transport/stage stay at MAX_BYTES until accepted. */
+    /** Bounded parser for larger files; HTTP transport has a separate tested cap. */
     public static function parseFile(string $path):self
     {
         $file=fopen($path,'rb');
@@ -66,6 +66,20 @@ final readonly class EntryEnvelope
             return self::normalize($metadata,$products,$digest,new EntryProductSpool(true));
         }catch(\JsonException){throw new \DomainException('فایل JSON معتبر نیست.');}
         finally{flock($file,LOCK_UN);fclose($file);}
+    }
+
+    /** Reconstitute only server-normalized records after ImportStage verifies the
+     * authenticated session manifest and complete stage digest.
+     * @param array<string,mixed> $header
+     */
+    public static function restoreVerifiedStage(array $header,EntryProductSpool $products):self
+    {
+        if(!is_string($header['source_digest']??null)||!preg_match('/\A[a-f0-9]{64}\z/',$header['source_digest'])||
+            !is_int($header['revision']??null)||$header['revision']<0||!is_int($header['config_revision']??null)||$header['config_revision']<0||
+            !is_array($header['metadata']??null)||!is_array($header['metadata']['groups']??null)||!is_array($header['metadata']['fields']??null)||!is_array($header['metadata']['lists']??null)||
+            !is_int($header['approved']??null)||count($products)!==$header['approved']||!is_int($header['unapproved']??null)||$header['unapproved']<0||
+            count($products)+$header['unapproved']>1000)throw new \DomainException('پیش نمایش ذخیره شده معتبر نیست.');
+        return new self($header['source_digest'],$header['revision'],$header['config_revision'],$header['metadata'],$products,$header['unapproved']);
     }
 
     /** @param array<string,mixed> $data @param iterable<mixed> $products */

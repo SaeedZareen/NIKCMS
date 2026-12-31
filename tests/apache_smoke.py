@@ -10,11 +10,11 @@ def client():
     return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),NoRedirect())
 c=client()
 count=0
-def call(path, data=None, expected=200, opener=c, content_type=None):
+def call(path, data=None, expected=200, opener=c, content_type=None, timeout=10):
     global count
     raw=data if isinstance(data,bytes) else urllib.parse.urlencode(data).encode() if data is not None else None
     req=urllib.request.Request(BASE+path,data=raw,headers={'Content-Type':content_type} if content_type else {})
-    try: resp=opener.open(req,timeout=10)
+    try: resp=opener.open(req,timeout=timeout)
     except urllib.error.HTTPError as ex: resp=ex
     with resp:
         body=resp.read().decode('utf-8','replace')
@@ -131,6 +131,79 @@ with tempfile.TemporaryDirectory(prefix='nikcms-http-fixture-') as tmp:
     pending,_=call(done['redirect']);assert 'SCALE-0000' in pending and 'SCALE-0999' in pending
     products,_=call(route('/admin/products'));assert 'Migration fixture' in products and 'SCALE-0000' not in products
     print('PASS: exact 8 MiB resumable HTTP transfer under low PHP upload limits; preview only')
+    # Exercise the actual larger path, not merely CLI parsing. Only synthetic
+    # data in the isolated Apache fixture database, preserve the migrated locale.
+    large_path=Path(tmp)/'large.json'
+    subprocess.run(['python3','scripts/entry-stream-fixture.py',str(large_path)],check=True)
+    large=large_path.read_bytes();assert len(large)==53*1024*1024
+    digest=hashlib.sha256(large).hexdigest()
+    def sql_value(query):
+        return subprocess.check_output(['docker','exec','-e','MYSQL_PWD='+os.environ['NK_SMOKE_DB_ROOT_PASSWORD'],'db-next','mariadb','-uroot','-N','-B','nk_install','-e',query],text=True).strip()
+    def counts():
+        return [int(sql_value('SELECT COUNT(*) FROM '+t)) for t in ('nk_products','nk_product_sources','nk_catalog_imports','nk_product_locales')]
+    before=counts();assert before==[1,1,1,1],before
+    # Re-read token from current import page. One extra byte must not begin.
+    chunk_token=re.search(r'data-upload-token="([^"]+)"',pending).group(1)
+    call(route('/admin/products/import/upload/start'),{'_csrf':chunk_token,'size':len(large)+1,'digest':digest},409)
+    def large_transfer():
+        begin={'_csrf':chunk_token,'size':len(large),'digest':digest}
+        state=json.loads(call(route('/admin/products/import/upload/start'),begin)[0])
+        assert state['offset']==0 and state['chunk_bytes']==262144
+        start_time=time.monotonic()
+        for offset in range(0,len(large),state['chunk_bytes']):
+            part=large[offset:offset+state['chunk_bytes']]
+            body,ctype=multipart({'_csrf':chunk_token,'id':state['id'],'offset':offset,'digest':hashlib.sha256(part).hexdigest()},'chunk',part,'chunk.bin')
+            progress=json.loads(call(route('/admin/products/import/upload/chunk'),body,content_type=ctype)[0])
+            assert progress['offset']==offset+len(part)
+            if offset==10*state['chunk_bytes']:
+                resume=json.loads(call(route('/admin/products/import/upload/start'),begin)[0])
+                assert resume['id']==state['id'] and resume['offset']==progress['offset']
+        transferred=time.monotonic()-start_time
+        start_time=time.monotonic()
+        done=json.loads(call(route('/admin/products/import/upload/finish'),{'_csrf':chunk_token,'id':state['id']},timeout=90)[0])
+        prepared=time.monotonic()-start_time
+        start_time=time.monotonic()
+        html,_=call(done['redirect'],timeout=30)
+        previewed=time.monotonic()-start_time
+        assert 'SCALE-0000' in html and 'SCALE-0999' in html
+        print('53 MiB HTTP phase timings:',json.dumps({'chunks':212,'transfer_s':round(transferred,3),'prepare_s':round(prepared,3),'preview_s':round(previewed,3)}))
+        return html
+    pending=large_transfer()
+    assert counts()==before
+    # Tamper with normalized stage file without a valid session hash: it must
+    # not become an approved source. Restore by uploading the same exact file.
+    # Exercise tampering under the same isolated container user without
+    # changing the actual 0700/0600 storage permission policy.
+    files=subprocess.check_output(['docker','exec','-u','www-data','apache-next','sh','-c','find /var/www/app/storage/imports -maxdepth 1 -type f -name "*.json"'],text=True).splitlines()
+    assert len(files)==1 and re.fullmatch(r'/var/www/app/storage/imports/[a-f0-9]{48}\.json',files[0])
+    staged=files[0]
+    subprocess.run(['docker','exec','-u','www-data','apache-next','sh','-c','printf "\n" >> "$1"','sh',staged],check=True)
+    invalid,_=call(route('/admin/products/import'),timeout=30)
+    assert 'SCALE-0000' not in invalid and counts()==before
+    subprocess.run(['docker','exec','-u','www-data','apache-next','test','!','-e',staged],check=True)
+    pending=large_transfer()
+    assert counts()==before
+    fingerprint=re.search(r'name="fingerprint" value="([^"]+)"',pending).group(1)
+    token=csrf(pending,2)
+    call(route('/admin/products/import/commit'),{'_csrf':token,'fingerprint':'0'*64},409,timeout=60)
+    assert counts()==before
+    start_time=time.monotonic()
+    call(route('/admin/products/import/commit'),{'_csrf':token,'fingerprint':fingerprint},303,timeout=90)
+    print('53 MiB HTTP atomic commit seconds:',round(time.monotonic()-start_time,3))
+    assert counts()==[1001,1001,2,1],counts()
+    assert sql_value(f"SELECT COUNT(*) FROM nk_catalog_imports WHERE digest='{digest}'")=='1'
+    assert sql_value("SELECT COUNT(*) FROM nk_products WHERE source_code LIKE 'SCALE-%' AND BINARY source_hash=BINARY SHA2(source_values,256)")=='1000'
+    assert sql_value("SELECT COUNT(*) FROM nk_product_sources WHERE source_code LIKE 'SCALE-%' AND BINARY source_hash=BINARY SHA2(source_values,256)")=='1000'
+    assert sql_value("SELECT COUNT(*) FROM nk_audit WHERE event='catalog.imported'")=='1'
+    assert 'Migrated fixture' in call('/index.php?'+urllib.parse.urlencode({'r':'/product','locale':'en','slug':'migration-fixture'}),opener=client())[0]
+    # Full repeat: preview all same, no second import or new history/audit.
+    pending=large_transfer()
+    assert 'بدون تغییر: 1000' in pending
+    fingerprint=re.search(r'name="fingerprint" value="([^"]+)"',pending).group(1)
+    call(route('/admin/products/import/commit'),{'_csrf':csrf(pending,2),'fingerprint':fingerprint},303,timeout=90)
+    assert counts()==[1001,1001,2,1] and sql_value("SELECT COUNT(*) FROM nk_audit WHERE event='catalog.imported'")=='1'
+    print('PASS: exact 53 MiB / 212 chunks, digest-bound private stage, tamper rejection, no DB writes before confirmation, atomic 1000 products, unchanged publication and idempotent repeat')
+
 call(route('/logout'),expected=405)
 # Logout CSRF is the first hidden input on the shell.
 call(route('/logout'),{'_csrf':csrf(appearance)},303)
