@@ -60,6 +60,7 @@ for path in ['/storage/config.json','/storage/setup-token.txt','/vendor/autoload
     body,_=call(path,expected=404)
     assert pw not in body and dbpw not in body
 # The parent deny rule deliberately returns 403 even for the otherwise absent lock path.
+call('/.user.ini',expected=403)
 body,_=call('/composer.lock',expected=403)
 assert dbpw not in body and pw not in body
 login,_=call(route('/login'))
@@ -111,8 +112,11 @@ with tempfile.TemporaryDirectory(prefix='nikcms-http-fixture-') as tmp:
     # Both PHP upload limits produce an actionable 413, not a missing/invalid CSRF error.
     for sample in (raw[:1024*1024+1],raw):
         body,ctype=multipart({'_csrf':direct_token},'catalog',sample,'boundary.json')
-        rejected,_=call(route('/admin/products/import'),body,413,content_type=ctype)
+        rejected,h=call(route('/admin/products/import'),body,413,content_type=ctype)
         assert 'سقف' in rejected and 'انتقال قطعه ای' in rejected
+        assert 'PHP Request Startup' not in rejected and 'Warning</b>' not in rejected
+        assert h['X-Content-Type-Options']=='nosniff' and 'no-store' in h['Cache-Control']
+        assert 'apache-owner' in call(route('/admin'))[0]
     begin={'_csrf':chunk_token,'size':len(raw),'digest':hashlib.sha256(raw).hexdigest()}
     start=json.loads(call(route('/admin/products/import/upload/start'),begin)[0]);assert start['offset']==0 and start['chunk_bytes']==262144
     for offset in range(0,len(raw),start['chunk_bytes']):
