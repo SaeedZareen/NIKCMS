@@ -507,7 +507,10 @@ export async function testCatalog({page,request},testInfo){
   await page.getByRole('button',{name:/^ستون ها/}).click();
   const columns=page.locator('.dt-button-collection:visible');
   await expect(columns).toBeVisible();
-  await columns.getByRole('button',{name:'کد',exact:true}).click();
+  const codeToggle=columns.getByRole('button',{name:'کد',exact:true});
+  await expect(codeToggle).toHaveAttribute('aria-pressed','true');
+  await codeToggle.click();
+  await expect(codeToggle).toHaveAttribute('aria-pressed','false');
   await expect(codeHeader).toHaveCount(0);
   await page.locator('.dt-button-background:visible').click({position:{x:5,y:5}});
   await expect(columns).toHaveCount(0);
@@ -523,7 +526,9 @@ export async function testCatalog({page,request},testInfo){
   expect(filteredSheet).toContain('=1+1');
   // Restore the actual column through the toolbar.
   await page.getByRole('button',{name:/^ستون ها/}).click();
-  await columns.getByRole('button',{name:'کد',exact:true}).click();
+  await expect(codeToggle).toHaveAttribute('aria-pressed','false');
+  await codeToggle.click();
+  await expect(codeToggle).toHaveAttribute('aria-pressed','true');
   await page.locator('.dt-button-background:visible').click({position:{x:5,y:5}});
   await expect(columns).toHaveCount(0);
   await expect(codeHeader).toBeVisible();

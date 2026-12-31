@@ -83,3 +83,16 @@ div.dt-button-collection .dtsb-criteria button{flex:0 0 auto}
  div.dt-button-collection:has(.dtsb-searchBuilder){padding:12px!important}
  div.dt-button-collection .dtsb-criteria :is(select,input){flex:1 1 110px;min-width:90px!important}
 }
+
+/* The vendor tick is right-aligned. Reserve a separate RTL slot so it
+   never overlaps the column label; toggled state is visible and semantic. */
+div.dt-button-collection .buttons-columnVisibility{
+ position:relative;text-align:center!important;padding-inline:36px!important;
+}
+div.dt-button-collection .buttons-columnVisibility.dt-button-active{
+ background:var(--accent)!important;color:var(--accent-foreground)!important;
+}
+div.dt-button-collection .buttons-columnVisibility.dt-button-active:after{
+ inset-inline-start:12px;inset-inline-end:auto;top:50%;margin:0;
+ transform:translateY(-50%);color:currentColor;
+}

@@ -44,6 +44,13 @@ const enhance=()=>{
     for(const button of wrap.querySelectorAll('button')){
       button.classList.add('btn');button.dataset.variant='outline';
     }
+    // Buttons adds a generated tick to the active column button. Give
+    // it a stable accessible name and an explicit toggle state instead
+    // of including the generated decoration in the label.
+    for(const button of wrap.querySelectorAll('button.buttons-columnVisibility')){
+      button.setAttribute('aria-label',button.textContent.trim());
+      button.setAttribute('aria-pressed',String(button.classList.contains('dt-button-active')));
+    }
     for(const input of wrap.querySelectorAll('input:not([type=checkbox])'))input.classList.add('input');
     for(const select of wrap.querySelectorAll('select'))select.classList.add('select');
     for(const field of wrap.querySelectorAll('select.dtsb-data,select.dtsb-condition,select.dtsb-value,input.dtsb-value')){
@@ -55,6 +62,7 @@ const enhance=()=>{
     }
   }
   styleControls();
+  dt.on('column-visibility.dt',()=>queueMicrotask(styleControls));
   new MutationObserver(styleControls).observe(wrap,{childList:true,subtree:true});
   table.dataset.tableReady='true';
   window.NikCatalogTable=dt;
