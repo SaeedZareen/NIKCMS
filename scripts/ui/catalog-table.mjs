@@ -53,6 +53,9 @@ const enhance=()=>{
     }
     for(const input of wrap.querySelectorAll('input:not([type=checkbox])'))input.classList.add('input');
     for(const select of wrap.querySelectorAll('select'))select.classList.add('select');
+    for(const button of table.querySelectorAll('tbody button.catalog-details')){
+      button.setAttribute('aria-expanded',String(button.closest('tr').classList.contains('dtr-expanded')));
+    }
     for(const field of wrap.querySelectorAll('select.dtsb-data,select.dtsb-condition,select.dtsb-value,input.dtsb-value')){
       const kind=field.classList.contains('dtsb-data')?'ستون':field.classList.contains('dtsb-condition')?'شرط':'مقدار';
       field.setAttribute('aria-label',kind);
@@ -62,8 +65,27 @@ const enhance=()=>{
     }
   }
   styleControls();
-  dt.on('column-visibility.dt',()=>queueMicrotask(styleControls));
+  dt.on('column-visibility.dt responsive-display.dt responsive-resize.dt draw.dt',()=>queueMicrotask(styleControls));
   new MutationObserver(styleControls).observe(wrap,{childList:true,subtree:true});
+  // Responsive 4.1.1's locked build listens to orientationchange but
+  // does not recalculate on every desktop viewport resize. Recalculate
+  // through its public API on actual viewport/container width changes.
+  let viewportWidth=document.documentElement.clientWidth,containerWidth=wrap?.clientWidth??0;
+  let scheduled=0;
+  const recalc=()=>{
+    if(scheduled)return;
+    scheduled=requestAnimationFrame(()=>{
+      scheduled=0;
+      const nextViewport=document.documentElement.clientWidth,nextContainer=wrap?.clientWidth??0;
+      if(nextViewport===viewportWidth&&nextContainer===containerWidth)return;
+      viewportWidth=nextViewport;containerWidth=nextContainer;
+      dt.responsive.recalc();
+      styleControls();
+    });
+  };
+  window.addEventListener('resize',recalc,{passive:true});
+  const resizeObserver=new ResizeObserver(recalc);
+  if(wrap)resizeObserver.observe(wrap);
   table.dataset.tableReady='true';
   window.NikCatalogTable=dt;
 };

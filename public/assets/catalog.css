@@ -96,3 +96,72 @@ div.dt-button-collection .buttons-columnVisibility.dt-button-active:after{
  inset-inline-start:12px;inset-inline-end:auto;top:50%;margin:0;
  transform:translateY(-50%);color:currentColor;
 }
+
+/* Responsive hides secondary numeric columns on phones rather than
+   compressing a product code into a column of single letters. The normal
+   Responsive child-row renderer still owns the hidden data. */
+#catalog-table .catalog-details{display:none}
+#catalog-table.collapsed .catalog-details{
+ display:inline-flex;vertical-align:middle;align-items:center;justify-content:center;
+ width:36px;min-height:36px;padding:0;margin-inline-start:6px;flex:0 0 auto;
+}
+#catalog-table.collapsed .catalog-details::before{
+ content:"";display:block;border-inline-start:7px solid currentColor;
+ border-block:5px solid transparent;transform:rotate(180deg);
+}
+#catalog-table.collapsed tr.dtr-expanded .catalog-details::before{transform:rotate(-90deg)}
+#catalog-table.dtr-inline.collapsed>tbody>tr>td.dtr-control::before{display:none}
+#catalog-table .catalog-name{overflow-wrap:break-word;word-break:normal}
+#catalog-table .dtr-details{width:100%;max-width:100%;text-align:start}
+#catalog-table .dtr-details>li{display:flex;align-items:center;justify-content:space-between;gap:12px;white-space:normal}
+#catalog-table .dtr-details .dtr-data{overflow-wrap:anywhere}
+@media(max-width:767px){
+ #catalog-table td[dir=ltr]{min-width:88px;overflow-wrap:break-word;word-break:normal;font-size:.88rem}
+ #catalog-table td:has(.catalog-name){min-width:88px}
+ #catalog-table td:has(.btn[href]){min-width:86px}
+ #catalog-table td:has(.btn[href]) .btn{min-height:38px;max-width:104px}
+ /* Vendor changes flex direction to vertical below 550px; a flex-basis in
+    pixels previously became a very tall control. Keep every field at a
+    predictable touch size and provide room for alternate/between values. */
+ div.dt-button-collection .dtsb-searchBuilder{margin:0!important;text-align:start}
+ div.dt-button-collection .dtsb-group{margin-inline:0!important;margin-block:8px!important}
+ div.dt-button-collection .dtsb-group>button:first-child{margin-inline:0!important}
+ div.dt-button-collection .dtsb-group .dtsb-logicContainer{
+  position:static!important;transform:none!important;display:flex;align-items:center;gap:6px;
+  margin-block:6px;
+ }
+ div.dt-button-collection .dtsb-group .dtsb-criteria{
+  padding:0!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:center;gap:8px!important;margin-block:8px!important;
+ }
+ div.dt-button-collection .dtsb-criteria :is(select,input){
+  flex:none!important;width:100%!important;min-width:0!important;
+  height:40px!important;min-height:40px!important;max-height:40px!important;
+ }
+ div.dt-button-collection .dtsb-criteria .dtsb-inputCont{
+  min-width:0;width:100%;grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;
+  align-items:center;white-space:normal!important;
+ }
+ div.dt-button-collection .dtsb-criteria .dtsb-inputCont :is(select,input){
+  flex:1 1 100px!important;width:auto!important;min-width:80px!important;
+ }
+ div.dt-button-collection .dtsb-criteria .dtsb-buttonContainer{
+  grid-column:1/-1;display:flex!important;gap:6px;margin:0!important;justify-content:flex-end;
+ }
+ div.dt-button-collection .dtsb-group .dtsb-criteria .dtsb-buttonContainer button{margin:0!important}
+}
+
+@media(max-width:767px){
+ /* SearchBuilder sets rotated group-control dimensions inline. Once
+    unrotated on mobile, those dimensions must no longer stretch a row. */
+ div.dt-button-collection .dtsb-group .dtsb-logicContainer{
+  width:100%!important;height:auto!important;min-width:0!important;min-height:0!important;
+  flex-direction:row;justify-content:space-between;align-items:center;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+ }
+ div.dt-button-collection .dtsb-group .dtsb-logicContainer button{
+  flex:none!important;height:36px!important;min-height:36px!important;
+  width:auto!important;min-width:36px!important;max-width:100%!important;
+  margin:0!important;padding:6px 12px!important;
+ }
+}
