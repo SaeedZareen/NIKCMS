@@ -81,6 +81,19 @@ final readonly class SiteStore
         $this->db->beginTransaction();
         try{
             LanguagePolicy::lockActive($this->db,$locale);
+            if($key===TemplateRegistry::SHARED){
+                // Save only stable, existing product IDs. Unpublished products
+                // remain selectable for drafts, but never appear in public navigation.
+                $find=$this->db->prepare('SELECT id FROM nk_products WHERE id=?');
+                foreach(['header','footer'] as $zone)foreach($content[$zone] as $node){
+                    foreach(array_merge([$node],$node['children']??[]) as $link){
+                        if(str_starts_with($link['target'],'product:')){
+                            $find->execute([substr($link['target'],8)]);
+                            if($find->fetchColumn()===false)throw new \DomainException('محصول مقصد یافت نشد.');
+                        }
+                    }
+                }
+            }
             if($key===TemplateRegistry::SHARED&&$content['logo_id']!==''){
                 // Serialize a new historical reference against removal of an unused media row.
                 $q=$this->db->prepare('SELECT mime FROM nk_site_media WHERE id=? FOR UPDATE');

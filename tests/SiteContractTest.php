@@ -44,4 +44,28 @@ final class SiteContractTest extends TestCase
             catch(DomainException){self::assertTrue(true);}
         }
     }
+    public function testMenuPositionsNormalizeAllSiblingLists():void
+    {
+        $doc=TemplateRegistry::validate('layout',['brand'=>'Example','header'=>[
+            ['position'=>'2','label'=>'About','target'=>'about'],
+            ['position'=>'0','label'=>'Group','target'=>'','children'=>[
+                ['position'=>'5','label'=>'Second','target'=>'privacy'],
+                ['position'=>'1','label'=>'First','target'=>'contact']
+            ]]
+        ],'footer'=>[['position'=>'1','label'=>'About','target'=>'about'],['position'=>'0','label'=>'Home','target'=>'home']],
+        'external'=>[['position'=>'1','label'=>'B','url'=>'https://b.example'],['position'=>'0','label'=>'A','url'=>'https://a.example']]]);
+        self::assertSame(['Group','About'],array_column($doc['header'],'label'));
+        self::assertSame(['First','Second'],array_column($doc['header'][0]['children'],'label'));
+        self::assertSame(['Home','About'],array_column($doc['footer'],'label'));
+        self::assertSame(['A','B'],array_column($doc['external'],'label'));
+        self::assertSame($doc,TemplateRegistry::validate('layout',$doc));
+    }
+    public function testDuplicateMixedAndInvalidMenuPositionsReject():void
+    {
+        $a=['label'=>'About','target'=>'about','position'=>'0'];$b=['label'=>'Home','target'=>'home'];
+        foreach([[$a,$b+['position'=>'0']],[$a,$b],[$a,$b+['position'=>'4']],[$a,$b+['position'=>'bad']]] as $bad){
+            try{TemplateRegistry::validate('layout',['brand'=>'Example','header'=>$bad]);self::fail('Invalid order accepted');}
+            catch(DomainException){self::assertTrue(true);}
+        }
+    }
 }

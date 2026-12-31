@@ -92,3 +92,45 @@ if(entryUploadForm instanceof HTMLFormElement&&window.isSecureContext&&crypto.su
     finally{controller=null;if(!completed){start.disabled=false;direct.disabled=false;input.disabled=false;pause.hidden=true;}}
   });
 }
+
+// Native keyboard/touch buttons move whole sibling rows, including their children.
+// Slot positions are submitted and validated server-side; no implicit DOM order trust.
+function menuRows(list){return Array.from(list.children).filter(el=>el.matches('[data-menu-row]'));}
+function refreshMenu(list){
+  const rows=menuRows(list);
+  rows.forEach((row,index)=>{
+    const controls=Array.from(row.children).find(el=>el.hasAttribute('data-menu-controls'));
+    const position=Array.from(row.children).find(el=>el.hasAttribute('data-menu-position'));
+    if(!controls||!position)return;
+    controls.hidden=false;
+    position.value=String(index);
+    controls.querySelector('[data-menu-row-number]').textContent='ردیف '+(index+1);
+    row.querySelectorAll('[data-menu-index-label]').forEach(label=>{
+      if(label.closest('[data-menu-row]')===row)label.textContent=label.dataset.menuIndexLabel+' '+(index+1);
+    });
+    for(const button of controls.querySelectorAll('button[data-menu-shift]')){
+      const delta=Number(button.dataset.menuShift);
+      button.disabled=index+delta<0||index+delta>=rows.length;
+      button.setAttribute('aria-label',(delta<0?'بالاتر':'پایین تر')+' بردن ردیف '+(index+1)+' '+list.dataset.menuList);
+    }
+    if(list.dataset.menuList==='هدر'){
+      const childList=row.querySelector('[data-menu-list]');
+      if(childList){childList.dataset.menuList='زیرمنوی گروه '+(index+1);refreshMenu(childList);}
+    }
+  });
+}
+document.querySelectorAll('[data-menu-list]').forEach(refreshMenu);
+document.addEventListener('click',event=>{
+  const button=event.target instanceof Element?event.target.closest('button[data-menu-shift]'):null;
+  if(!(button instanceof HTMLButtonElement)||button.disabled)return;
+  const row=button.closest('[data-menu-row]'),list=row?.parentElement;
+  if(!row||!list?.hasAttribute('data-menu-list'))return;
+  const rows=menuRows(list),index=rows.indexOf(row),delta=Number(button.dataset.menuShift),next=index+delta;
+  if(![-1,1].includes(delta)||next<0||next>=rows.length)return;
+  if(delta<0)list.insertBefore(row,rows[next]);else list.insertBefore(rows[next],row);
+  refreshMenu(list);
+  const status=document.getElementById('menu-reorder-status');
+  if(status){status.hidden=false;status.textContent='ترتیب '+list.dataset.menuList+' تغییر کرد: ردیف '+(index+1)+' به جایگاه '+(next+1)+' منتقل شد. پیش نویس را ذخیره کنید.';}
+  if(!button.disabled)button.focus();
+  else row.querySelector('button[data-menu-shift="'+(-delta)+'"]')?.focus();
+});
