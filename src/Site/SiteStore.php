@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace NikCms\Site;
 
-use NikCms\Core\Database;
+use NikCms\Core\{Database,LanguagePolicy};
 use PDO;
 
 final readonly class SiteStore
@@ -19,19 +19,47 @@ final readonly class SiteStore
         $q=$this->db->prepare('SELECT code,label,direction FROM nk_languages WHERE enabled=1 AND code=?');
         $q->execute([$locale]);$v=$q->fetch();return is_array($v)?$v:null;
     }
-    public function addLanguage(string $code,string $label,string $direction,int $actor):void
+    public function addLanguage(string $code,string $label,string $direction,int $actor,int $order=100):void
     {
         // Canonical lower-case BCP47 subset: language, optional script/region/variants.
         $code=strtolower(trim($code));$label=trim($label);
         if(strlen($code)>35||!preg_match('/\A[a-z]{2,3}(?:-[a-z]{4})?(?:-[a-z]{2}|-[0-9]{3})?(?:-[a-z0-9]{5,8}|-[0-9][a-z0-9]{3})*\z/',$code)||
-            $label===''||mb_strlen($label)>100||!in_array($direction,['rtl','ltr'],true))throw new \DomainException('کد زبان یا جهت نامعتبر است.');
+            $label===''||!mb_check_encoding($label,'UTF-8')||mb_strlen($label)>100||!in_array($direction,['rtl','ltr'],true)||$order<0||$order>10000)throw new \DomainException('کد زبان یا جهت نامعتبر است.');
         $this->db->beginTransaction();
         try {
-            $q=$this->db->prepare('INSERT INTO nk_languages(code,label,direction,enabled,sort_order) VALUES(?,?,?,1,100)');
-            $q->execute([$code,$label,$direction]);Database::audit($this->db,$actor,'site.language.added',['locale'=>$code]);$this->db->commit();
+            $q=$this->db->prepare('INSERT INTO nk_languages(code,label,direction,enabled,sort_order) VALUES(?,?,?,1,?)');
+            $q->execute([$code,$label,$direction,$order]);Database::audit($this->db,$actor,'site.language.added',['locale'=>$code]);$this->db->commit();
         }catch(\PDOException $e){if($this->db->inTransaction())$this->db->rollBack();if($e->getCode()==='23000')throw new \DomainException('این زبان قبلا تعریف شده است.');throw $e;}
         catch(\Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
     }
+    /** @param array<string,mixed> $row */
+    public static function languageFingerprint(array $row):string
+    {
+        return hash('sha256',json_encode([(string)$row['code'],(string)$row['label'],(string)$row['direction'],(int)$row['enabled'],(int)$row['sort_order']],JSON_THROW_ON_ERROR));
+    }
+
+    public function configureLanguage(string $code,string $label,string $direction,int $enabled,int $order,string $expected,int $actor):void
+    {
+        $label=trim($label);
+        if($label===''||!mb_check_encoding($label,'UTF-8')||mb_strlen($label)>100||!in_array($direction,['rtl','ltr'],true)||
+            !in_array($enabled,[0,1],true)||$order<0||$order>10000||!preg_match('/\A[a-f0-9]{64}\z/',$expected))throw new \DomainException('نام، جهت، وضعیت یا ترتیب زبان معتبر نیست.');
+        if($code==='fa'&&($enabled!==1||$direction!=='rtl'))throw new \DomainException('زبان منبع فارسی باید فعال و راست به چپ بماند.');
+        $this->db->beginTransaction();
+        try{
+            $q=$this->db->prepare('SELECT code,label,direction,enabled,sort_order FROM nk_languages WHERE code=? FOR UPDATE');
+            $q->execute([$code]);$old=$q->fetch();
+            if(!is_array($old))throw new \DomainException('زبان یافت نشد.');
+            if(!hash_equals(self::languageFingerprint($old),$expected))throw new \DomainException('تنظیمات زبان تغییر کرده است. صفحه را دوباره باز کنید.');
+            $new=['code'=>$code,'label'=>$label,'direction'=>$direction,'enabled'=>$enabled,'sort_order'=>$order];
+            if(!hash_equals(self::languageFingerprint($old),self::languageFingerprint($new))){
+                $q=$this->db->prepare('UPDATE nk_languages SET label=?,direction=?,enabled=?,sort_order=? WHERE code=?');
+                $q->execute([$label,$direction,$enabled,$order,$code]);
+                Database::audit($this->db,$actor,'site.language.configured',['locale'=>$code,'before'=>$old,'after'=>$new]);
+            }
+            $this->db->commit();
+        }catch(\Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
+    }
+
     /** @return array<string,mixed> */
     public function draft(string $key,string $locale):array
     {
@@ -50,9 +78,9 @@ final readonly class SiteStore
     public function save(string $key,string $locale,int $expected,array $input,int $actor):void
     {
         $content=TemplateRegistry::validate($key,$input);
-        if($this->language($locale)===null)throw new \DomainException('زبان فعال نیست.');
         $this->db->beginTransaction();
         try{
+            LanguagePolicy::lockActive($this->db,$locale);
             if($key===TemplateRegistry::SHARED&&$content['logo_id']!==''){
                 // Serialize a new historical reference against removal of an unused media row.
                 $q=$this->db->prepare('SELECT mime FROM nk_site_media WHERE id=? FOR UPDATE');
@@ -71,9 +99,10 @@ final readonly class SiteStore
     }
     public function publish(string $key,string $locale,int $expected,int $revision,int $actor):void
     {
-        if(!TemplateRegistry::valid($key)||$this->language($locale)===null)throw new \DomainException('قالب یا زبان فعال نیست.');
+        if(!TemplateRegistry::valid($key))throw new \DomainException('قالب معتبر نیست.');
         $this->db->beginTransaction();
         try{
+            LanguagePolicy::lockActive($this->db,$locale);
             $state=$this->lock($key,$locale);
             if((int)$state['revision']!==$expected)throw new \DomainException('پیش نویس تغییر کرده است.');
             $q=$this->db->prepare('SELECT document FROM nk_site_revisions WHERE id=? AND template_key=? AND locale=?');$q->execute([$revision,$key,$locale]);$raw=$q->fetchColumn();

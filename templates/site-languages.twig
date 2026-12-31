@@ -1,16 +1,28 @@
 {% extends 'shell.twig' %}
 {% block content %}
 <header class="page-heading"><div><h1>زبان های سایت</h1><p class="muted">زبان محتوای عمومی مستقل از زبان پنل مدیریت است.</p></div></header>
-<section class="card"><header><h2>زبان های تعریف شده</h2></header><section class="table-wrap">
-<table class="table" aria-label="زبان ها"><thead><tr><th>نام</th><th>کد</th><th>جهت</th><th>وضعیت</th></tr></thead><tbody>
-{% for lang in languages %}<tr><td>{{ lang.label }}</td><td dir="ltr">{{ lang.code }}</td><td dir="ltr">{{ lang.direction|upper }}</td><td><span class="badge" data-variant="outline">{{ lang.enabled?'فعال':'غیرفعال' }}</span></td></tr>{% endfor %}
-</tbody></table></section></section>
+<section class="card"><header><h2>زبان های تعریف شده</h2><p>غیرفعال کردن، محتوا و تاریخچه را حذف نمی کند؛ نمایش عمومی تا فعال سازی دوباره متوقف می شود.</p></header><section><div class="table-wrap" tabindex="0" role="region" aria-label="جدول تنظیمات زبان">
+<table class="table" aria-label="زبان ها"><thead><tr><th scope="col">نام</th><th scope="col">کد</th><th scope="col">جهت</th><th scope="col">ترتیب</th><th scope="col">وضعیت</th><th scope="col">تنظیمات</th></tr></thead><tbody>
+{% for lang in languages %}<tr><td>{{ lang.label }}{% if lang.code=='fa' %} <span class="badge" data-variant="outline">منبع</span>{% endif %}</td><td dir="ltr">{{ lang.code }}</td><td dir="ltr">{{ lang.direction|upper }}</td><td>{{ lang.sort_order }}</td><td><span class="badge" data-variant="outline">{{ lang.enabled?'فعال':'غیرفعال' }}</span></td><td><a class="btn" data-variant="outline" aria-label="ویرایش زبان {{ lang.code }}" href="{{ url('/admin/site/languages',{'edit':lang.code}) }}">ویرایش</a></td></tr>{% endfor %}
+</tbody></table></div></section></section>
+{% if selected is not null %}
+<section class="card" id="language-edit"><header><h2>ویرایش زبان <bdi>{{ selected.code }}</bdi></h2><p>کد زبان ثابت است. زبان منبع فارسی همیشه فعال و راست به چپ باقی می ماند.</p></header><section>
+<form class="form form-stack" action="{{ url('/admin/site/languages/edit') }}" method="post">
+<input type="hidden" name="_csrf" value="{{ csrf('site-language-edit') }}"><input type="hidden" name="code" value="{{ selected.code }}"><input type="hidden" name="expected" value="{{ selected.expected }}">
+<div class="form-grid">
+<div class="field"><label class="label" for="edit-language-label">نام نمایشی</label><input id="edit-language-label" class="input" name="label" maxlength="100" value="{{ selected.label }}" required></div>
+<div class="field"><label class="label" for="edit-language-order">ترتیب نمایش</label><input id="edit-language-order" class="input" name="sort_order" type="number" min="0" max="10000" value="{{ selected.sort_order }}" required dir="ltr"></div>
+<div class="field"><label class="label" for="edit-language-direction">جهت نوشتار</label>{% if selected.code=='fa' %}<input id="edit-language-direction" class="input" value="راست به چپ" readonly><input type="hidden" name="direction" value="rtl">{% else %}<select class="select" id="edit-language-direction" name="direction"><option value="ltr" {{ selected.direction=='ltr'?'selected':'' }}>چپ به راست</option><option value="rtl" {{ selected.direction=='rtl'?'selected':'' }}>راست به چپ</option></select>{% endif %}</div>
+<div class="field"><label class="label" for="edit-language-enabled">وضعیت</label>{% if selected.code=='fa' %}<input id="edit-language-enabled" class="input" value="فعال" readonly><input type="hidden" name="enabled" value="1">{% else %}<select class="select" id="edit-language-enabled" name="enabled"><option value="1" {{ selected.enabled?'selected':'' }}>فعال</option><option value="0" {{ not selected.enabled?'selected':'' }}>غیرفعال</option></select>{% endif %}</div>
+</div><div class="actions"><button class="btn" type="submit">ذخیره تنظیمات زبان</button><a class="btn" data-variant="outline" href="{{ url('/admin/site/languages') }}">انصراف</a></div></form></section></section>
+{% endif %}
 <section class="card"><header><h2>افزودن زبان</h2><p>برای مثال ترکی (tr)، آلمانی (de) یا فارسی افغانستان (fa-af).</p></header><section>
 <form class="form form-stack" action="{{ url('/admin/site/languages') }}" method="post">
 <input type="hidden" name="_csrf" value="{{ csrf('site-language') }}">
-<div class="language-grid">
+<div class="form-grid">
 <div class="field"><label class="label" for="language-code">کد زبان</label><input id="language-code" class="input" name="code" dir="ltr" maxlength="35" placeholder="de" required></div>
 <div class="field"><label class="label" for="language-label">نام نمایشی</label><input id="language-label" class="input" name="label" maxlength="100" required></div>
 <div class="field"><label class="label" for="language-direction">جهت نوشتار</label><select class="select" id="language-direction" name="direction"><option value="ltr">چپ به راست</option><option value="rtl">راست به چپ</option></select></div>
+<div class="field"><label class="label" for="language-order">ترتیب نمایش</label><input id="language-order" class="input" type="number" name="sort_order" min="0" max="10000" value="100" dir="ltr" required></div>
 </div><div class="actions"><button class="btn" type="submit">افزودن زبان</button></div></form></section></section>
 {% endblock %}
