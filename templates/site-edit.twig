@@ -12,6 +12,11 @@
 <form method="post" class="form form-stack" action="{{ url('/admin/site/edit',{'key':key,'locale':language.code}) }}">
 <input type="hidden" name="_csrf" value="{{ csrf('site-edit:'~key~':'~language.code) }}"><input type="hidden" name="version" value="{{ state.revision }}">
 {% if key=='layout' %}
+<div id="menu-target-search" class="menu-target-search" data-search-url="{{ url('/admin/site/product-targets') }}" hidden>
+<div class="field"><label class="label" for="menu-product-query">جستجوی محصول برای مقصد منو (نام یا کد)</label><input class="input" id="menu-product-query" type="search" maxlength="120" aria-describedby="menu-product-status"></div>
+<button class="btn" type="button" id="menu-product-search">جستجوی محصول</button>
+<p class="muted full" role="status" id="menu-product-status">{{ targets|length }} محصول در گزینه ها{% if target_more %}؛ برای موارد دیگر جستجو کنید{% endif %}. مقصدهای انتخاب شده محفوظ هستند.</p>
+</div><noscript><p class="muted">برای جستجوی سایر محصولات جاوااسکریپت محلی لازم است. مقصدهای ثبت شده محفوظ هستند.</p></noscript>
 <div class="tabs site-tabs" id="layout-tabs">
 <nav role="tablist" aria-label="تنظیمات هدر و فوتر" aria-orientation="horizontal" data-variant="line">
 {% for tab,label in {'brand':'هویت برند','header':'هدر','footer':'فوتر'} %}<button type="button" role="tab" id="layout-tab-{{ tab }}" aria-controls="layout-panel-{{ tab }}" aria-selected="{{ loop.first?'true':'false' }}" tabindex="{{ loop.first?'0':'-1' }}">{{ label }}</button>{% endfor %}

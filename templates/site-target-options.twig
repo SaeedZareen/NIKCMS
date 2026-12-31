@@ -1,3 +1,6 @@
 <option value="">بدون لینک</option>
 <optgroup label="صفحات">{% for id,label in pages %}<option value="{{ id }}" {{ selected==id?'selected':'' }}>{{ label }}</option>{% endfor %}</optgroup>
-{% if targets %}<optgroup label="محصولات">{% for product in targets %}{% set target='product:'~product.id %}<option value="{{ target }}" {{ selected==target?'selected':'' }}>{{ product.name_fa }}</option>{% endfor %}</optgroup>{% endif %}
+<optgroup label="محصولات" data-menu-product-options>
+{% set found=false %}{% for product in targets %}{% set target='product:'~product.id %}{% if selected==target %}{% set found=true %}{% endif %}<option value="{{ target }}" {{ selected==target?'selected':'' }}>{{ product.name_fa }}{% if product.source_code %} · {{ product.source_code }}{% endif %}</option>{% endfor %}
+{% if selected starts with 'product:' and not found %}<option value="{{ selected }}" selected>{{ selected_targets[selected]|default('محصول ثبت شده (یافت نشد)') }}</option>{% endif %}
+</optgroup>

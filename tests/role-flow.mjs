@@ -152,6 +152,8 @@ export async function testRoles({page:ownerPage,request,browser},testInfo){
     await get('/admin/products');
     await expect(page.getByRole('link',{name:'ورود JSON'})).toHaveCount(0);
     await expect(page.locator('#catalog-table')).toHaveAttribute('data-table-ready','true');
+    const targetLookup=await page.request.get(route('/admin/site/product-targets',{q:'FIXTURE-001'}));
+    expect(targetLookup.status()).toBe(200);expect((await targetLookup.json()).rows.map(row=>row.id)).toEqual([productId]);
     await get('/admin/site/media',{edit:mediaId});
     await expect(page.getByRole('heading',{name:'فراداده و کاربرد: Role unused fixture'})).toBeVisible();
     await expect(page.getByRole('button',{name:'افزودن فایل',exact:true})).toHaveCount(0);
@@ -186,6 +188,7 @@ export async function testRoles({page:ownerPage,request,browser},testInfo){
     await submit('ذخیره پیش نویس','/admin/site/edit');
     await expect(page.locator('#site-title')).toHaveValue('Editor draft page fixture');
     await page.setViewportSize({width:390,height:844});
+    await expect(page.locator('#admin-menu')).toHaveAttribute('aria-hidden','true');
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
     await page.screenshot({path:testInfo.outputPath('editor-draft-mobile.png'),fullPage:true});
     const audit=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();

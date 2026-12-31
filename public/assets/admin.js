@@ -182,3 +182,54 @@ document.addEventListener('click',event=>{
     if(status){status.hidden=false;status.textContent='زیرپیوند از فرم پیش نویس حذف شد؛ برای ثبت تغییر ذخیره کنید.';}
   }
 });
+
+// Bounded product destination lookup for all visible and lazy menu fields.
+// Changing the candidate list must never erase an existing user selection.
+const menuTargetSearch=document.getElementById('menu-target-search');
+if(menuTargetSearch instanceof HTMLElement){
+  const input=document.getElementById('menu-product-query');
+  const button=document.getElementById('menu-product-search');
+  const status=document.getElementById('menu-product-status');
+  const template=document.getElementById('menu-leaf-template');
+  menuTargetSearch.hidden=false;
+  const groups=()=>[
+    ...document.querySelectorAll('#layout-tabs [data-menu-product-options]'),
+    ...(template instanceof HTMLTemplateElement?template.content.querySelectorAll('[data-menu-product-options]'):[])
+  ];
+  function updateGroup(group,rows){
+    const select=group.parentElement;
+    if(!(select instanceof HTMLSelectElement))return;
+    const previous=select.value;
+    const saved=previous.startsWith('product:')?Array.from(group.querySelectorAll('option')).find(o=>o.value===previous):null;
+    const previousLabel=saved?.textContent??'';
+    const options=[];
+    for(const row of rows){
+      const value='product:'+row.id,label=row.name_fa+(row.source_code?' · '+row.source_code:'');
+      options.push(new Option(label,value));
+    }
+    if(saved&&!options.some(option=>option.value===previous))options.push(new Option(previousLabel,previous));
+    group.replaceChildren(...options);
+    select.value=previous;
+  }
+  let pending=false;
+  async function searchTargets(){
+    if(pending)return;
+    pending=true;button.disabled=true;input.disabled=true;status.textContent='در حال جستجو...';
+    try{
+      const url=new URL(menuTargetSearch.dataset.searchUrl,location.href);
+      if(url.origin!==location.origin)throw new Error('Invalid origin');
+      url.searchParams.set('q',input.value.trim());
+      const response=await fetch(url,{credentials:'same-origin',redirect:'error',headers:{Accept:'application/json'}});
+      if(!response.ok)throw new Error('Search failed');
+      const result=await response.json();
+      if(!Array.isArray(result.rows)||result.rows.length>30||typeof result.more!=='boolean'||
+        result.rows.some(row=>typeof row.id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(row.id)||typeof row.name_fa!=='string'||(row.source_code!==null&&typeof row.source_code!=='string')))throw new Error('Invalid search response');
+      for(const group of groups())updateGroup(group,result.rows);
+      status.textContent=result.rows.length===0?'محصولی یافت نشد. مقصدهای انتخاب شده محفوظ هستند.':
+        result.rows.length+' محصول در گزینه ها'+(result.more?'؛ جستجو را دقیق تر کنید':'')+'. مقصدهای انتخاب شده محفوظ هستند.';
+    }catch{status.textContent='جستجو انجام نشد. گزینه ها و مقصدهای قبلی محفوظ هستند.';}
+    finally{pending=false;button.disabled=false;input.disabled=false;}
+  }
+  button.addEventListener('click',searchTargets);
+  input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();searchTargets();}});
+}

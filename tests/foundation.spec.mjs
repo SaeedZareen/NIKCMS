@@ -1,4 +1,4 @@
-import {testSite} from './site-flow.mjs';
+import {testSite,testMenuTargetScale} from './site-flow.mjs';
 import {testRoles} from './role-flow.mjs';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
@@ -83,5 +83,6 @@ test('real installer, access, CSRF, persistence, eight themes and responsive bro
   await testSite({page,request},testInfo);
   await testRoles({page,request,browser},testInfo);
   await testCatalogScale({page},testInfo);
+  await testMenuTargetScale({page,request},testInfo);
   expect(external).toEqual([]);expect(failed).toEqual([]);expect(errors).toEqual([]);
 });
