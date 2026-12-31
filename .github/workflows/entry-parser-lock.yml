@@ -15,9 +15,9 @@ jobs:
           extensions: pdo_mysql, mbstring, intl, dom
           tools: composer:v2
           coverage: none
-      - name: Pin and audit candidate
+      - name: Resolve and audit candidate
         run: |
-          composer require salsify/json-streaming-parser:8.3.1 --no-install --no-interaction
+          composer require 'salsify/json-streaming-parser:~8.3.1' --no-install --no-interaction
           composer validate --strict
           composer audit --locked
       - uses: actions/upload-artifact@v4
