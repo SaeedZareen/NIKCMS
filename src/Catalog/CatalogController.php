@@ -43,7 +43,7 @@ final readonly class CatalogController
             if ($route==='catalog_commit') {
                 if (!$owner||!$this->valid($request,'catalog-commit'))return $this->error($common,403,'درخواست مجاز نیست.');
                 $pending=$this->stage->read($actor);
-                if ($pending===null) throw new \DomainException('پیش نمایش منقضی شده است.');
+                if ($pending===null||!hash_equals($pending['fingerprint'],$request->request->getString('fingerprint'))) throw new \DomainException('پیش نمایش تغییر کرده یا منقضی شده است. دوباره فایل را بررسی کنید.');
                 $count=$this->store->commit($pending['source'],$pending['fingerprint'],$actor);
                 $this->stage->clear();
                 $_SESSION['catalog_flash']=$count['new'].' محصول جدید، '.$count['updated'].' نسخه فنی جدید ثبت شد.';
@@ -58,7 +58,7 @@ final readonly class CatalogController
                     if (!$this->valid($request,'product-edit:'.$id.':'.$locale))return $this->error($common,403,'درخواست معتبر نیست.');
                     $input=[];foreach(['title','slug','description','seo_title','seo_description'] as $field)$input[$field]=trim($request->request->getString($field));
                     $version=$request->request->getInt('version',-1);
-                    $this->locales->save($id,$locale,$version,$input,$actor,$request->request->all('media'));
+                    $this->locales->save($id,$locale,$version,$request->request->getInt('source_version',-1),$input,$actor,$request->request->all('media'));
                     return $this->redirect('/admin/products/edit',['id'=>$id,'locale'=>$locale]);
                 }
                 return $this->view->render('product-edit.twig',$common+['title'=>'مدیریت محصول','product'=>$product,'language'=>$language,'languages'=>$this->store->languages(),'draft'=>$draft,'history'=>$this->locales->history($id,$locale),'source_history'=>$this->store->sourceHistory($id),'media_options'=>$this->locales->mediaOptions()]);
@@ -70,7 +70,7 @@ final readonly class CatalogController
             if ($route==='product_publish') {
                 if (!$owner||!$this->valid($request,'product-publish:'.$id.':'.$locale))return $this->error($common,403,'درخواست مجاز نیست.');
                 $historical=$request->request->getInt('revision_id',0);
-                $this->locales->publish($id,$locale,$request->request->getInt('draft',0),$actor,$historical>0?$historical:null);
+                $this->locales->publish($id,$locale,$request->request->getInt('draft',0),$request->request->getInt('published',-1),$actor,$historical>0?$historical:null);
                 return $this->redirect('/admin/products/edit',['id'=>$id,'locale'=>$locale]);
             }
             return $this->error($common,404,'صفحه یافت نشد.');

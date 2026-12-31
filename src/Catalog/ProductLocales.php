@@ -29,13 +29,14 @@ final readonly class ProductLocales
     }
 
     /** @param array{title:string,slug:string,description:string,seo_title:string,seo_description:string} $input @param array<string,mixed> $media */
-    public function save(string $product,string $locale,int $expected,array $input,int $actor,array $media=[]): int
+    public function save(string $product,string $locale,int $expected,int $expectedSource,array $input,int $actor,array $media=[]): int
     {
         if ($this->language($locale)===null) throw new \DomainException('زبان انتخاب شده فعال نیست.');
         $this->validate($input);
         $this->db->beginTransaction();
         try {
             $source=$this->lockProduct($product);
+            if ($expectedSource<1||$source!==$expectedSource) throw new \DomainException('نسخه فنی تغییر کرده است. صفحه را دوباره باز کنید و اطلاعات منبع را بررسی کنید.');
             $q=$this->db->prepare('INSERT IGNORE INTO nk_product_locales(product_id,locale) VALUES(?,?)');
             $q->execute([$product,$locale]);
             $state=$this->lockLocale($product,$locale);
@@ -53,7 +54,7 @@ final readonly class ProductLocales
         } catch(\Throwable $e) {if($this->db->inTransaction())$this->db->rollBack();throw $e;}
     }
 
-    public function publish(string $product,string $locale,int $expectedDraft,int $actor,?int $historical=null): void
+    public function publish(string $product,string $locale,int $expectedDraft,int $expectedPublished,int $actor,?int $historical=null): void
     {
         if ($this->language($locale)===null) throw new \DomainException('زبان انتخاب شده فعال نیست.');
         $this->db->beginTransaction();
@@ -61,6 +62,7 @@ final readonly class ProductLocales
             $source=$this->lockProduct($product);
             $state=$this->lockLocale($product,$locale);
             if ((int)$state['draft_id']!==$expectedDraft||$expectedDraft<1) throw new \DomainException('پیش نویس تغییر کرده است.');
+            if ($expectedPublished<0||(int)$state['published_id']!==$expectedPublished) throw new \DomainException('نسخه منتشر شده تغییر کرده است. صفحه را دوباره باز کنید.');
             $publishId=$historical??$expectedDraft;
             $q=$this->db->prepare('SELECT slug,source_version FROM nk_product_revisions WHERE id=? AND product_id=? AND locale=?');
             $q->execute([$publishId,$product,$locale]);$revision=$q->fetch();
