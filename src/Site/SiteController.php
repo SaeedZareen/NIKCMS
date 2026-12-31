@@ -30,14 +30,25 @@ final readonly class SiteController
                 }
                 return $this->view->render('site-media.twig',$common+['title'=>'کتابخانه رسانه','media'=>$this->media->list()]);
             }
+            if($route==='site_language_edit'){
+                if(!$owner||!$this->valid($request,'site-language-edit'))return $this->error($common,403,'درخواست مجاز نیست.');
+                $code=$request->request->getString('code');
+                $this->store->configureLanguage($code,$request->request->getString('label'),$request->request->getString('direction'),$request->request->getInt('enabled',-1),$request->request->getInt('sort_order',-1),$request->request->getString('expected'),$user['id']);
+                return $this->redirect('/admin/site/languages',['edit'=>$code]);
+            }
             if($route==='site_languages'){
                 if(!$owner)return $this->error($common,403,'دسترسی لازم را ندارید.');
                 if($request->isMethod('POST')){
                     if(!$this->valid($request,'site-language'))return $this->error($common,403,'درخواست معتبر نیست.');
-                    $this->store->addLanguage($request->request->getString('code'),$request->request->getString('label'),$request->request->getString('direction'),$user['id']);
+                    $this->store->addLanguage($request->request->getString('code'),$request->request->getString('label'),$request->request->getString('direction'),$user['id'],$request->request->getInt('sort_order',100));
                     return $this->redirect('/admin/site/languages');
                 }
-                return $this->view->render('site-languages.twig',$common+['title'=>'زبان های سایت','languages'=>$this->store->languages(false)]);
+                $languages=$this->store->languages(false);$selected=null;$edit=$request->query->getString('edit');
+                if($edit!==''){
+                    foreach($languages as $lang)if($lang['code']===$edit){$selected=$lang+['expected'=>SiteStore::languageFingerprint($lang)];break;}
+                    if($selected===null)return $this->error($common,404,'زبان یافت نشد.');
+                }
+                return $this->view->render('site-languages.twig',$common+['title'=>'زبان های سایت','languages'=>$languages,'selected'=>$selected]);
             }
             $language=$this->store->language($locale);
             if(!TemplateRegistry::valid($key)||$language===null)return $this->error($common,404,'قالب یا زبان یافت نشد.');
@@ -115,6 +126,7 @@ final readonly class SiteController
     /** @param array<string,mixed> $common */
     public function home(string $locale,array $common):Response
     {
+        if($this->store->language($locale)===null)return $this->error($common,404,'زبان یافت نشد.');
         $page=$this->store->published('home',$locale);
         if($page===null)return $this->view->render('private.twig',$common);
         return $this->publicPage($locale,$page['slug'],$common);

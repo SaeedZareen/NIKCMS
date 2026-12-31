@@ -222,4 +222,67 @@ export async function testSite({page,request},testInfo){
   await page.setViewportSize({width:390,height:844});await page.goto(publicPath('uber-uns'));
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
   await page.screenshot({path:testInfo.outputPath('site-mobile-de.png'),fullPage:true});
+
+  // Language settings are independent of content history and the Persian admin.
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(route('/admin/site/languages'));
+  await page.getByRole('link',{name:'ویرایش زبان de'}).click();
+  const languageForm=page.locator('form:has(#edit-language-label)');
+  const oldLanguage={
+    _csrf:await languageForm.locator('[name=_csrf]').inputValue(),
+    code:'de',label:'Deutsch',direction:'ltr',enabled:'1',sort_order:'100',
+    expected:await languageForm.locator('[name=expected]').inputValue(),
+  };
+  expect((await page.request.get(route('/admin/site/languages/edit'))).status()).toBe(405);
+  expect((await page.request.post(route('/admin/site/languages/edit'),{form:{...oldLanguage,_csrf:'invalid'}})).status()).toBe(403);
+  await page.locator('#edit-language-label').fill('Deutsch geändert');
+  await page.locator('#edit-language-direction').selectOption('rtl');
+  await page.locator('#edit-language-order').fill('5');
+  await page.locator('#edit-language-enabled').selectOption('0');
+  await submit('ذخیره تنظیمات زبان','/admin/site/languages/edit');
+  await expect(page.locator('#edit-language-enabled')).toHaveValue('0');
+  await expect(page.getByRole('table',{name:'زبان ها'}).locator('tbody tr').nth(1)).toContainText('Deutsch geändert');
+  await expect(page.getByRole('table',{name:'زبان ها'}).locator('tbody tr').nth(1)).toContainText('غیرفعال');
+  const staleLanguage=await page.request.post(route('/admin/site/languages/edit'),{form:oldLanguage,maxRedirects:0});
+  expect(staleLanguage.status()).toBe(409);expect(await staleLanguage.text()).toContain('تنظیمات زبان تغییر کرده است');
+  expect((await request.get(publicPath('uber-uns'))).status()).toBe(404);
+  expect((await request.get(publicPath('unternehmen'),{maxRedirects:0})).status()).toBe(404);
+  expect((await request.get(route('/product',{locale:'de',slug:'testprodukt'}))).status()).toBe(404);
+  expect((await request.get(route('/',{locale:'de'}))).status()).toBe(404);
+  expect((await request.get(mediaUrl,{headers:{'If-None-Match':logoTag}})).status()).toBe(404);
+  expect((await page.request.get(route('/admin/site/edit',{key:'about',locale:'de'}))).status()).toBe(404);
+  expect((await page.request.get(route('/admin/products/edit',{id:productId,locale:'de'}))).status()).toBe(404);
+  expect((await request.get(route('/'))).status()).toBe(200);
+  await page.screenshot({path:testInfo.outputPath('languages-desktop.png'),fullPage:true});
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+  await page.screenshot({path:testInfo.outputPath('languages-mobile.png'),fullPage:true});
+  const languageAudit=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+  expect(languageAudit.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
+  await page.locator('#edit-language-enabled').selectOption('1');
+  await submit('ذخیره تنظیمات زبان','/admin/site/languages/edit');
+  await expect(page.locator('#edit-language-enabled')).toHaveValue('1');
+  await page.goto(publicPath('uber-uns'));await expect(page.locator('html')).toHaveAttribute('dir','rtl');
+  await expect(page.locator('h1')).toHaveText('Über uns');
+  expect((await request.get(publicPath('unternehmen'),{maxRedirects:0})).status()).toBe(301);
+  expect((await request.get(route('/product',{locale:'de',slug:'testprodukt'}))).status()).toBe(200);
+  expect((await request.get(mediaUrl)).status()).toBe(200);
+  await page.goto(route('/admin/site/languages',{edit:'de'}));
+  await page.locator('#edit-language-direction').selectOption('ltr');
+  await submit('ذخیره تنظیمات زبان','/admin/site/languages/edit');
+  await page.goto(publicPath('uber-uns'));await expect(page.locator('html')).toHaveAttribute('dir','ltr');
+  await navigate('about');await expect(page.getByRole('table',{name:'تاریخچه صفحه'}).locator('tbody tr')).toHaveCount(2);
+
+  await page.goto(route('/admin/site/languages',{edit:'fa'}));
+  const sourceForm=page.locator('form:has(#edit-language-label)');
+  const sourceLanguage={
+    _csrf:await sourceForm.locator('[name=_csrf]').inputValue(),
+    expected:await sourceForm.locator('[name=expected]').inputValue(),
+    code:'fa',label:await page.locator('#edit-language-label').inputValue(),direction:'rtl',enabled:'0',sort_order:'0',
+  };
+  await expect(page.locator('#edit-language-enabled')).toHaveAttribute('readonly','');
+  const forbidden=await page.request.post(route('/admin/site/languages/edit'),{form:sourceLanguage,maxRedirects:0});
+  expect(forbidden.status()).toBe(409);expect(await forbidden.text()).toContain('زبان منبع فارسی');
+  expect((await page.request.post(route('/admin/site/languages/edit'),{form:{...sourceLanguage,enabled:'1',direction:'ltr'},maxRedirects:0})).status()).toBe(409);
+  expect((await request.get(route('/'))).status()).toBe(200);
 }

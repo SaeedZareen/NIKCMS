@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace NikCms\Catalog;
 
-use NikCms\Core\Database;
+use NikCms\Core\{Database,LanguagePolicy};
 use PDO;
 
 final readonly class ProductLocales
@@ -31,10 +31,10 @@ final readonly class ProductLocales
     /** @param array{title:string,slug:string,description:string,seo_title:string,seo_description:string} $input @param array<string,mixed> $media */
     public function save(string $product,string $locale,int $expected,int $expectedSource,array $input,int $actor,array $media=[]): int
     {
-        if ($this->language($locale)===null) throw new \DomainException('زبان انتخاب شده فعال نیست.');
         $this->validate($input);
         $this->db->beginTransaction();
         try {
+            LanguagePolicy::lockActive($this->db,$locale);
             $source=$this->lockProduct($product);
             if ($expectedSource<1||$source!==$expectedSource) throw new \DomainException('نسخه فنی تغییر کرده است. صفحه را دوباره باز کنید و اطلاعات منبع را بررسی کنید.');
             $q=$this->db->prepare('INSERT IGNORE INTO nk_product_locales(product_id,locale) VALUES(?,?)');
@@ -56,9 +56,9 @@ final readonly class ProductLocales
 
     public function publish(string $product,string $locale,int $expectedDraft,int $expectedPublished,int $actor,?int $historical=null): void
     {
-        if ($this->language($locale)===null) throw new \DomainException('زبان انتخاب شده فعال نیست.');
         $this->db->beginTransaction();
         try {
+            LanguagePolicy::lockActive($this->db,$locale);
             $source=$this->lockProduct($product);
             $state=$this->lockLocale($product,$locale);
             if ((int)$state['draft_id']!==$expectedDraft||$expectedDraft<1) throw new \DomainException('پیش نویس تغییر کرده است.');
