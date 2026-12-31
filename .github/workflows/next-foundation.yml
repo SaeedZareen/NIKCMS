@@ -29,7 +29,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
-          extensions: pdo_mysql, mbstring, intl, dom
+          extensions: pdo_mysql, mbstring, intl, dom, gd, exif
           tools: composer:v2
           coverage: none
       - uses: actions/setup-node@v4
@@ -120,7 +120,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
-          extensions: pdo_mysql, mbstring, intl, dom
+          extensions: pdo_mysql, mbstring, intl, dom, gd, exif
           tools: composer:v2
           coverage: none
       - uses: actions/setup-node@v4
@@ -132,7 +132,10 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: printf '%s' 'fixture-key-1038-9dA3-very-long-token-99' > storage/setup-token.txt
       - shell: bash
-        run: npx playwright test
+        run: |
+          python3 scripts/media-thumbnail-fixture.py "$RUNNER_TEMP/nk-thumb.png"
+          export NK_THUMB_FIXTURE="$RUNNER_TEMP/nk-thumb.png"
+          npx playwright test
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -149,7 +152,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
-          extensions: pdo_mysql, mbstring, intl, dom
+          extensions: pdo_mysql, mbstring, intl, dom, gd, exif
           tools: composer:v2
           coverage: none
       - uses: actions/setup-node@v4

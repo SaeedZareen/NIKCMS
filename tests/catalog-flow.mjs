@@ -173,6 +173,19 @@ export async function testCatalog({page,request},testInfo){
   await page.getByRole('button',{name:'افزودن فایل'}).click();
   const productImg=await page.getByRole('img',{name:'Fixture product image'}).getAttribute('src');
   expect((await request.get(productImg)).status()).toBe(404);
+  const largePng=await fs.readFile(process.env.NK_THUMB_FIXTURE);
+  await page.locator('#media-label').fill('Fixture large gallery');
+  await page.locator('#media-image').setInputFiles({name:'large.png',mimeType:'image/png',buffer:largePng});
+  await submit('افزودن فایل','/admin/site/media');
+  const largeImage=page.getByRole('img',{name:'Fixture large gallery'});
+  await expect(largeImage).toBeVisible();
+  await expect.poll(()=>largeImage.evaluate(img=>img.complete&&img.naturalWidth===320&&img.naturalHeight===240)).toBe(true);
+  const largeThumb=await largeImage.getAttribute('src');expect(largeThumb).toContain('variant=thumb');
+  expect((await request.get(largeThumb,{headers:{'If-None-Match':'*'}})).status()).toBe(404);
+  const privateThumb=await page.request.get(largeThumb);expect(privateThumb.status()).toBe(200);
+  expect(privateThumb.headers()['x-nikcms-media-variant']).toBe('thumbnail');
+  expect((await privateThumb.body()).length).toBeLessThan(largePng.length);
+  await page.screenshot({path:testInfo.outputPath('media-thumbnails-desktop.png'),fullPage:true});
   await page.goto(route('/admin/products/edit',{id,locale:'en'}));
   await expect(page.locator('#product-title')).toHaveValue('English fixture coating');
   await page.getByRole('tab',{name:'رسانه و اسناد',exact:true}).click();
@@ -181,6 +194,8 @@ export async function testCatalog({page,request},testInfo){
   await page.locator('#product-hero-alt').fill('English hero description');
   await page.locator('#gallery-0').selectOption({label:'Fixture product image'});
   await page.locator('#gallery-alt-0').fill('English gallery description');
+  await page.locator('#gallery-1').selectOption({label:'Fixture large gallery'});
+  await page.locator('#gallery-alt-1').fill('Large gallery thumbnail');
   await page.getByRole('tab',{name:'معرفی',exact:true}).click();
   await page.locator('#slug').fill('english-fixture-new');
   await submit('ذخیره پیش نویس','/admin/products/edit');
@@ -202,6 +217,14 @@ export async function testCatalog({page,request},testInfo){
   await page.goto(publicPath);
   await expect(page.locator('.product-hero-image')).toHaveAttribute('alt','English hero description');
   await expect(page.locator('.product-gallery img').first()).toHaveAttribute('alt','English gallery description');
+  const publishedLarge=page.getByRole('img',{name:'Large gallery thumbnail'});
+  await publishedLarge.scrollIntoViewIfNeeded();await expect.poll(()=>publishedLarge.evaluate(img=>img.complete&&img.naturalWidth===320)).toBe(true);
+  const largeFull=await publishedLarge.locator('xpath=..').getAttribute('href');
+  expect(await (await request.get(largeFull)).body()).toEqual(largePng);
+  const publicThumb=await request.get(largeThumb);expect(publicThumb.status()).toBe(200);
+  const thumbTag=publicThumb.headers().etag;expect(thumbTag).toMatch(/^"[a-f0-9]{64}"$/);
+  expect((await request.get(largeThumb,{headers:{'If-None-Match':thumbTag}})).status()).toBe(304);
+  expect((await request.get(largeFull)).headers().etag).not.toBe(thumbTag);
   const imageId=new URL(productImg,'http://localhost').searchParams.get('id');
   await page.goto(route('/admin/site/media',{edit:imageId}));
   const metaForm=page.locator('form:has(#media-edit-label)');
@@ -244,6 +267,7 @@ export async function testCatalog({page,request},testInfo){
   expect((await request.get(docPath)).status()).toBe(404);
   expect((await request.get(docPath,{headers:{'If-None-Match':publicDocTag}})).status()).toBe(404);
   expect((await request.get(productImg)).status()).toBe(404);
+  expect((await request.get(largeThumb,{headers:{'If-None-Match':thumbTag}})).status()).toBe(404);
   expect((await request.get(route('/product',{locale:'en',slug:'english-fixture-new'}),{maxRedirects:0})).status()).toBe(301);
   await publish();
   expect((await request.get(docPath)).status()).toBe(200);
@@ -309,10 +333,10 @@ export async function testCatalog({page,request},testInfo){
   const hero=page.locator('.product-hero-image');
   const gallery=page.locator('.product-gallery img');
   await expect(hero).toBeVisible();
-  await expect(gallery).toHaveCount(1);
-  // A render screenshot must actually contain the lazy-loaded gallery, not only its empty box.
-  await gallery.scrollIntoViewIfNeeded();
-  for(const img of [hero,gallery]){
+  await expect(gallery).toHaveCount(2);
+  // Every real gallery image must decode, including the resized second item.
+  for(const img of [hero,gallery.nth(0),gallery.nth(1)]){
+    await img.scrollIntoViewIfNeeded();
     await expect.poll(()=>img.evaluate(el=>el.complete&&el.naturalWidth>0)).toBe(true);
     await img.evaluate(el=>el.decode());
   }

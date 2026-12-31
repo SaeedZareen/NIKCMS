@@ -166,8 +166,11 @@ final readonly class SiteController
         if($user===null&&!$public)return new Response('',404);
         // Authorization and checksum are checked even when the client has an ETag.
         // In particular, an unpublished or revoked asset can never return 304 to a visitor.
-        $response=new Response($this->media->content($record),200,['Content-Type'=>$record['mime'],'Content-Disposition'=>$record['mime']==='application/pdf'?'attachment; filename="document-'.$id.'.pdf"':'inline','Cache-Control'=>'private, no-store','Vary'=>'Cookie','X-Robots-Tag'=>'noindex, nofollow']);
-        if($public){$response->setEtag((string)$record['digest']);$response->isNotModified($request);}
+        $variant=$request->query->getString('variant','');
+        if(!in_array($variant,['','thumb'],true)||($variant==='thumb'&&$record['mime']==='application/pdf'))return new Response('',404);
+        $asset=$variant==='thumb'?$this->media->thumbnail($record):['content'=>$this->media->content($record),'mime'=>$record['mime'],'digest'=>$record['digest'],'derived'=>false];
+        $response=new Response($asset['content'],200,['Content-Type'=>$asset['mime'],'Content-Disposition'=>$asset['mime']==='application/pdf'?'attachment; filename="document-'.$id.'.pdf"':'inline','Cache-Control'=>'private, no-store','Vary'=>'Cookie','X-Robots-Tag'=>'noindex, nofollow','X-NIKCMS-Media-Variant'=>$asset['derived']?'thumbnail':'original']);
+        if($public){$response->setEtag((string)$asset['digest']);$response->isNotModified($request);}
         return $response;
     }
     private function valid(Request $r,string $id):bool{return $this->csrf->isTokenValid(new CsrfToken($id,$r->request->getString('_csrf')));}
