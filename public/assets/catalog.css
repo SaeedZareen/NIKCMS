@@ -172,3 +172,11 @@ div.dt-button-collection button.dtb-popover-close{
  background:var(--background)!important;
 }
 div.dt-button-collection :is(button,select,input):focus-visible{outline:2px solid var(--ring)!important;outline-offset:2px}
+
+@media(max-width:767px){
+ /* SearchBuilder's mobile setup writes absolute left/top inline on its
+    row delete/reorder buttons. Our grid needs the actual control row. */
+ div.dt-button-collection .dtsb-group .dtsb-criteria .dtsb-buttonContainer{
+  position:static!important;inset:auto!important;transform:none!important;
+ }
+}

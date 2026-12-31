@@ -30,6 +30,8 @@ const enhance=()=>{
       search:'جستجو:',lengthMenu:'_MENU_ ردیف',info:'نمایش _START_ تا _END_ از _TOTAL_ ردیف',
       infoEmpty:'بدون محصول',infoFiltered:'(از _MAX_ ردیف)',zeroRecords:'محصولی یافت نشد',emptyTable:'جدول خالی است',
       paginate:{first:'اول',last:'آخر',previous:'قبلی',next:'بعدی'},
+      aria:{paginate:{first:'اول',last:'آخر',previous:'قبلی',next:'بعدی',number:'صفحه '},
+        orderable:'فعال کردن مرتب سازی',orderableReverse:'معکوس کردن ترتیب',orderableRemove:'حذف مرتب سازی'},
       buttons:{colvis:'ستون ها',colvisRestore:'بازیابی ستون ها',copyTitle:'کپی جدول',copySuccess:{1:'یک ردیف کپی شد',_:'%d ردیف کپی شد'}},
       searchBuilder:{button:{0:'فیلتر پیشرفته',_:'فیلتر پیشرفته (%d)'},title:{0:'فیلتر پیشرفته',_:'فیلتر پیشرفته (%d)'},add:'افزودن شرط',clearAll:'پاک کردن',condition:'شرط',data:'ستون',logicAnd:'و',logicOr:'یا',value:'مقدار',deleteTitle:'حذف شرط',leftTitle:'کاهش سطح',rightTitle:'افزایش سطح',search:'جستجو',valueJoiner:'و',
         conditions:{
@@ -106,6 +108,10 @@ const enhance=()=>{
     for(const field of wrap.querySelectorAll('select.dtsb-data,select.dtsb-condition,select.dtsb-value,input.dtsb-value')){
       const kind=field.classList.contains('dtsb-data')?'ستون':field.classList.contains('dtsb-condition')?'شرط':'مقدار';
       field.setAttribute('aria-label',kind);
+      // The plugin inserts autocomplete="hacking" on condition selects,
+      // which is not a valid HTML autocomplete token.
+      if(field instanceof HTMLSelectElement)field.removeAttribute('autocomplete');
+      else field.setAttribute('autocomplete','off');
     }
     for(const dialog of wrap.querySelectorAll('.dt-button-collection[role="dialog"]')){
       dialog.setAttribute('aria-label',dialog.querySelector('.dtsb-searchBuilder')?'فیلتر پیشرفته':'ستون ها');
