@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace NikCms\Core;
 
 use NikCms\Auth\Authentication;
-use NikCms\Site\{SiteSchema,SiteStore,SiteController,MediaStore};
+use NikCms\Site\{SiteSchema,SiteStore,SiteController,MediaStore,MediaMetadataSchema};
 use NikCms\Catalog\{CatalogSchema,CatalogHistorySchema,CatalogStore,ProductLocales,ImportStage,ChunkedEntryUpload,CatalogController};
 use Symfony\Component\HttpFoundation\{Request,Response,RedirectResponse};
 use Symfony\Component\Routing\{Route,RouteCollection,RequestContext};
@@ -52,6 +52,7 @@ final class Kernel
             'public_media'=>['/media',['GET']],
             'site_media'=>['/admin/site/media',['GET','POST']],
             'site_media_remove'=>['/admin/site/media/remove',['POST']],
+            'site_media_edit'=>['/admin/site/media/edit',['POST']],
             'site_edit'=>['/admin/site/edit',['GET','POST']],
             'site_preview'=>['/admin/site/preview',['GET']],
             'site_publish'=>['/admin/site/publish',['POST']],
@@ -85,7 +86,7 @@ final class Kernel
         if ($name === 'install') return $this->view->render('error.twig',['title'=>'نصب انجام شده','message'=>'راه اندازی اولیه قبلا انجام شده است.'],409);
         $db=Database::connect($this->config->db());
         $schema=(int)$db->query('SELECT MAX(version) FROM nk_schema')->fetchColumn();
-        if (!in_array($schema,[1,2,3,CatalogHistorySchema::VERSION],true)) {
+        if (!in_array($schema,[1,2,3,CatalogHistorySchema::VERSION,MediaMetadataSchema::VERSION],true)) {
             return $this->view->render('error.twig',['title'=>'نیاز به بررسی ساختار','message'=>'ساختار دیتابیس با این نسخه سازگار نیست.'],503);
         }
         $auth=new Authentication($db,$this->config->storage);
@@ -95,11 +96,11 @@ final class Kernel
         $theme=$settings->get('theme');
         $theme=Theme::valid($theme) ? $theme : Theme::DEFAULT;
         $common=['site'=>$site,'theme'=>$theme,'user'=>$user,'route'=>$name,'seo_origin'=>$settings->canonicalOrigin()];
-        if ($name === 'public_product' && $schema===CatalogHistorySchema::VERSION) {
+        if ($name === 'public_product' && $schema===MediaMetadataSchema::VERSION) {
             $catalog=new CatalogController(new CatalogStore($db),new ProductLocales($db),new ImportStage($this->config->storage),$this->view,$this->csrf,new SiteController(new SiteStore($db),$this->view,$this->csrf,new MediaStore($db,$this->config->storage)));
             return $catalog->publicPage($request->query->getString('locale'),$request->query->getString('slug'),$common);
         }
-        if ($schema===CatalogHistorySchema::VERSION && in_array($name,['home','public_page','public_media'],true)){
+        if ($schema===MediaMetadataSchema::VERSION && in_array($name,['home','public_page','public_media'],true)){
             $public=new SiteController(new SiteStore($db),$this->view,$this->csrf,new MediaStore($db,$this->config->storage));
             if($name==='public_media')return $public->image($request->query->getInt('id'),$user,$request);
             $locale=$request->query->getString('locale','fa');
@@ -128,7 +129,7 @@ final class Kernel
             $auth->logout();
             return $this->redirect('/login');
         }
-        if ($schema<CatalogHistorySchema::VERSION) {
+        if ($schema<MediaMetadataSchema::VERSION) {
             if ($user['role']!=='owner') return $this->error(403);
             if ($name!=='upgrade') return $this->redirect('/admin/upgrade');
             if (!$request->isMethod('POST')) return $this->view->render('upgrade.twig',$common+['title'=>'ارتقای ساختار']);
@@ -138,16 +139,18 @@ final class Kernel
             if ((int)$q->fetchColumn()!==1) return $this->error(409);
             try {
                 $current=(int)$db->query('SELECT MAX(version) FROM nk_schema')->fetchColumn();
-                if ($current<CatalogHistorySchema::VERSION) {
+                if ($current<MediaMetadataSchema::VERSION) {
                     if ($current===1) CatalogSchema::apply($db);
                     if ($current<3) SiteSchema::apply($db);
-                    CatalogHistorySchema::apply($db);
+                    if($current<CatalogHistorySchema::VERSION)CatalogHistorySchema::apply($db);
+                    MediaMetadataSchema::apply($db);
                     $db->beginTransaction();
                     try {
                         if ($current===1) $db->exec('INSERT INTO nk_schema(version) VALUES(2)');
                         if ($current<3) $db->exec('INSERT INTO nk_schema(version) VALUES(3)');
-                        $db->exec('INSERT INTO nk_schema(version) VALUES(4)');
-                        Database::audit($db,$user['id'],'schema.upgraded',['version'=>4]);
+                        if($current<4)$db->exec('INSERT INTO nk_schema(version) VALUES(4)');
+                        $db->exec('INSERT INTO nk_schema(version) VALUES(5)');
+                        Database::audit($db,$user['id'],'schema.upgraded',['version'=>5]);
                         $db->commit();
                     } catch (\Throwable $e) {if ($db->inTransaction()) $db->rollBack();throw $e;}
                 }
@@ -155,7 +158,7 @@ final class Kernel
             return $this->redirect('/admin');
         }
         if ($name==='upgrade') return $this->redirect('/admin');
-        if (in_array($name,['site_edit','site_preview','site_publish','site_languages','site_language_edit','site_media','site_media_remove'],true)){
+        if (in_array($name,['site_edit','site_preview','site_publish','site_languages','site_language_edit','site_media','site_media_remove','site_media_edit'],true)){
             return (new SiteController(new SiteStore($db),$this->view,$this->csrf,new MediaStore($db,$this->config->storage)))->handle($name,$request,$user,$common);
         }
         if (in_array($name,['products','catalog_import','catalog_commit','catalog_upload_start','catalog_upload_chunk','catalog_upload_finish','product_edit','product_preview','product_publish'],true)) {

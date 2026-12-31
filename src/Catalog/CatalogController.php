@@ -66,7 +66,7 @@ final readonly class CatalogController
                     if (!$this->valid($request,'product-edit:'.$id.':'.$locale))return $this->error($common,403,'درخواست معتبر نیست.');
                     $input=[];foreach(['title','slug','description','seo_title','seo_description'] as $field)$input[$field]=trim($request->request->getString($field));
                     $version=$request->request->getInt('version',-1);
-                    $this->locales->save($id,$locale,$version,$request->request->getInt('source_version',-1),$input,$actor,$request->request->all('media'));
+                    $this->locales->save($id,$locale,$version,$request->request->getInt('source_version',-1),$input,$actor,$request->request->all('media'),$request->request->all('media_alt'));
                     return $this->redirect('/admin/products/edit',['id'=>$id,'locale'=>$locale]);
                 }
                 return $this->view->render('product-edit.twig',$common+['title'=>'مدیریت محصول','product'=>$product,'language'=>$language,'languages'=>$this->store->languages(),'draft'=>$draft,'history'=>$this->locales->history($id,$locale),'source_history'=>$this->store->sourceHistory($id),'media_options'=>$this->locales->mediaOptions()]);

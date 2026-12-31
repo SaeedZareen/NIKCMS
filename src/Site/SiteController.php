@@ -15,6 +15,12 @@ final readonly class SiteController
         $owner=$user['role']==='owner';
         $locale=$request->query->getString('locale','fa');$key=$request->query->getString('key','home');
         try{
+            if($route==='site_media_edit'){
+                if(!$owner||!$this->valid($request,'site-media-edit'))return $this->error($common,403,'درخواست مجاز نیست.');
+                $id=$request->request->getInt('id');
+                $this->media->configureMetadata($id,$request->request->getString('label'),$request->request->getString('description'),$request->request->getString('alt_hint'),$request->request->getString('expected'),$user['id']);
+                return $this->redirect('/admin/site/media',['edit'=>(string)$id]);
+            }
             if($route==='site_media_remove'){
                 if(!$owner||!$this->valid($request,'site-media-remove'))return $this->error($common,403,'درخواست مجاز نیست.');
                 $this->media->removeUnused($request->request->getInt('id'),$user['id']);
@@ -28,7 +34,14 @@ final readonly class SiteController
                     $this->media->add($file->getContent(),$request->request->getString('label'),$user['id']);
                     return $this->redirect('/admin/site/media');
                 }
-                return $this->view->render('site-media.twig',$common+['title'=>'کتابخانه رسانه','media'=>$this->media->list()]);
+                $selected=null;$usage=null;$edit=$request->query->getInt('edit',0);
+                if($edit>0){
+                    $selected=$this->media->find($edit);
+                    if($selected===null)return $this->error($common,404,'فایل یافت نشد.');
+                    $selected['expected']=MediaStore::metadataFingerprint($selected);
+                    $usage=$this->media->usage($edit);
+                }
+                return $this->view->render('site-media.twig',$common+['title'=>'کتابخانه رسانه','media'=>$this->media->list(),'selected'=>$selected,'usage'=>$usage]);
             }
             if($route==='site_language_edit'){
                 if(!$owner||!$this->valid($request,'site-language-edit'))return $this->error($common,403,'درخواست مجاز نیست.');

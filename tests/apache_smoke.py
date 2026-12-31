@@ -204,6 +204,30 @@ with tempfile.TemporaryDirectory(prefix='nikcms-http-fixture-') as tmp:
     assert counts()==[1001,1001,2,1] and sql_value("SELECT COUNT(*) FROM nk_audit WHERE event='catalog.imported'")=='1'
     print('PASS: exact 53 MiB / 212 chunks, digest-bound private stage, tamper rejection, no DB writes before confirmation, atomic 1000 products, unchanged publication and idempotent repeat')
 
+# Rehearse a separate additive v4 -> v5 migration preserving a real
+# uploaded PNG and revision reference (only the isolated fixture DB).
+import base64
+image=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgMGgHAADrALid2Cn5AAAAAElFTkSuQmCC')
+library,_=call(route('/admin/site/media'))
+body,ctype=multipart({'_csrf':csrf(library,1),'label':'migration-v4-image'},'image',image,'fixture.png')
+call(route('/admin/site/media'),body,303,content_type=ctype)
+media_id=int(sql_value("SELECT id FROM nk_site_media WHERE label='migration-v4-image'"))
+rev_id=int(sql_value(f"SELECT published_id FROM nk_product_locales WHERE product_id='{fixture_id}' AND locale='en'"))
+sql_value(f"INSERT INTO nk_product_revision_media(revision_id,role,position,media_id) VALUES({rev_id},'hero',0,{media_id});")
+sql_value("ALTER TABLE nk_site_media DROP COLUMN description, DROP COLUMN alt_hint; ALTER TABLE nk_product_revision_media DROP COLUMN alt_text; DELETE FROM nk_schema WHERE version=5;")
+assert sql_value('SELECT MAX(version) FROM nk_schema')=='4'
+call(route('/admin'),expected=303)
+upgrade,_=call(route('/admin/upgrade'))
+call(route('/admin/upgrade'),{'_csrf':csrf(upgrade,1)},303)
+assert sql_value('SELECT MAX(version) FROM nk_schema')=='5'
+assert sql_value(f"SELECT digest FROM nk_site_media WHERE id={media_id}")==hashlib.sha256(image).hexdigest()
+assert sql_value(f"SELECT COUNT(*) FROM nk_product_revision_media WHERE revision_id={rev_id} AND media_id={media_id} AND alt_text IS NULL")=='1'
+published,_=call('/index.php?'+urllib.parse.urlencode({'r':'/product','locale':'en','slug':'migration-fixture'}),opener=client())
+assert 'alt="Migrated fixture"' in published
+call('/index.php?'+urllib.parse.urlencode({'r':'/media','id':media_id}),opener=client())
+call(route('/admin/upgrade'),expected=303)
+assert sql_value('SELECT COUNT(*) FROM nk_schema WHERE version=5')=='1'
+print('PASS: isolated v4 -> v5 additive media migration, same image digest and publication reference, legacy alt fallback')
 call(route('/logout'),expected=405)
 # Logout CSRF is the first hidden input on the shell.
 call(route('/logout'),{'_csrf':csrf(appearance)},303)

@@ -28,8 +28,8 @@ final readonly class ProductLocales
         return ['media'=>[],'revision'=>0,'draft_id'=>null,'published_id'=>null,'title'=>'','slug'=>'','description'=>'','seo_title'=>'','seo_description'=>'','source_version'=>null];
     }
 
-    /** @param array{title:string,slug:string,description:string,seo_title:string,seo_description:string} $input @param array<string,mixed> $media */
-    public function save(string $product,string $locale,int $expected,int $expectedSource,array $input,int $actor,array $media=[]): int
+    /** @param array{title:string,slug:string,description:string,seo_title:string,seo_description:string} $input @param array<string,mixed> $media @param array<string,mixed> $mediaAlt */
+    public function save(string $product,string $locale,int $expected,int $expectedSource,array $input,int $actor,array $media=[],array $mediaAlt=[]): int
     {
         $this->validate($input);
         $this->db->beginTransaction();
@@ -45,7 +45,7 @@ final readonly class ProductLocales
             $q=$this->db->prepare('INSERT INTO nk_product_revisions(product_id,locale,revision,source_version,title,slug,description,seo_title,seo_description,actor_id) VALUES(?,?,?,?,?,?,?,?,?,?)');
             $q->execute([$product,$locale,$revision,$source,$input['title'],$input['slug'],$input['description'],$input['seo_title'],$input['seo_description'],$actor]);
             $id=(int)$this->db->lastInsertId();
-            $this->saveMedia($id,$media);
+            $this->saveMedia($id,$media,$mediaAlt);
             $q=$this->db->prepare('UPDATE nk_product_locales SET revision=?,draft_id=? WHERE product_id=? AND locale=?');
             $q->execute([$revision,$id,$product,$locale]);
             Database::audit($this->db,$actor,'product.translation.saved',['product'=>$product,'locale'=>$locale,'revision'=>$revision]);
@@ -126,19 +126,24 @@ final readonly class ProductLocales
     /** @return list<array<string,mixed>> */
     public function mediaOptions():array
     {
-        return $this->db->query('SELECT id,label,mime FROM nk_site_media ORDER BY id DESC LIMIT 200')->fetchAll();
+        return $this->db->query('SELECT id,label,mime,alt_hint FROM nk_site_media ORDER BY id DESC LIMIT 200')->fetchAll();
     }
     /** @return list<array<string,mixed>> */
     private function revisionMedia(int $revision):array
     {
-        $q=$this->db->prepare('SELECT r.media_id,r.role,r.position,m.label,m.mime FROM nk_product_revision_media r JOIN nk_site_media m ON m.id=r.media_id WHERE r.revision_id=? ORDER BY r.role,r.position');
+        $q=$this->db->prepare('SELECT r.media_id,r.role,r.position,r.alt_text,m.label,m.mime FROM nk_product_revision_media r JOIN nk_site_media m ON m.id=r.media_id WHERE r.revision_id=? ORDER BY r.role,r.position');
         $q->execute([$revision]);return $q->fetchAll();
     }
-    /** @param array<string,mixed> $input */
-    private function saveMedia(int $revision,array $input):void
+    /** @param array<string,mixed> $input @param array<string,mixed> $altInput */
+    private function saveMedia(int $revision,array $input,array $altInput):void
     {
-        $insert=$this->db->prepare('INSERT INTO nk_product_revision_media(revision_id,role,position,media_id) VALUES(?,?,?,?)');
+        $insert=$this->db->prepare('INSERT INTO nk_product_revision_media(revision_id,role,position,media_id,alt_text) VALUES(?,?,?,?,?)');
         $find=$this->db->prepare('SELECT mime FROM nk_site_media WHERE id=? FOR UPDATE');
+        foreach($altInput as $role=>$alts){
+            $limit=['hero'=>1,'gallery'=>4][$role]??0;
+            if($limit===0||!is_array($alts)||!array_is_list($alts)||count($alts)>$limit)throw new \DomainException('متن جایگزین تصویر معتبر نیست.');
+            foreach($alts as $alt)if(!is_string($alt)||!mb_check_encoding($alt,'UTF-8')||mb_strlen($alt)>250)throw new \DomainException('متن جایگزین تصویر معتبر نیست.');
+        }
         foreach(['hero'=>1,'gallery'=>4,'tds'=>1,'sds'=>1] as $role=>$limit){
             $values=$input[$role]??[];
             if(!is_array($values)||count($values)>$limit)throw new \DomainException('تعداد فایل های انتخاب شده معتبر نیست.');
@@ -150,7 +155,8 @@ final readonly class ProductLocales
                 $find->execute([$value]);$mime=$find->fetchColumn();
                 $valid=in_array($role,['tds','sds'],true)?$mime==='application/pdf':in_array($mime,['image/png','image/jpeg','image/webp'],true);
                 if(!$valid)throw new \DomainException('نوع فایل برای این فیلد معتبر نیست.');
-                $insert->execute([$revision,$role,$position,$value]);
+                $alt=trim((string)($altInput[$role][$position]??''));
+                $insert->execute([$revision,$role,$position,$value,$alt===''?null:$alt]);
             }
         }
     }
