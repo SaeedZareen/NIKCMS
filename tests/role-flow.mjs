@@ -18,7 +18,10 @@ export async function testRoles({page:ownerPage,request,browser},testInfo){
   page.on('response',r=>{if(r.url().includes('/assets/')&&r.status()>=400)failed.push(r.url()+':'+r.status())});
   page.on('pageerror',e=>errors.push(String(e)));
   const get=async (path,params={})=>{const r=await page.goto(route(path,params));expect(r.status(),path).toBe(200);};
-  const formFields=locator=>locator.evaluate(form=>Object.fromEntries([...new FormData(form)].filter(([,value])=>typeof value==='string')));
+  const formFields=async locator=>{
+    await expect(locator).toHaveCount(1);
+    return locator.evaluate(form=>Object.fromEntries([...new FormData(form)].filter(([,value])=>typeof value==='string')));
+  };
   const formByButton=name=>page.locator('form').filter({has:page.getByRole('button',{name,exact:true})});
   const submit=async(name,path)=>{
     const [response]=await Promise.all([
@@ -54,7 +57,9 @@ export async function testRoles({page:ownerPage,request,browser},testInfo){
     await get('/admin/products/edit',productParams);
     await page.locator('#product-title').fill('Owner pending product fixture');
     await submit('ذخیره پیش نویس','/admin/products/edit');
-    const productPublish=await formFields(formByButton('انتشار فقط Deutsch'));
+    // The preceding language-settings flow intentionally renamed Deutsch.
+    await expect(page.locator('#product-locale option:checked')).toContainText('Deutsch geändert');
+    const productPublish=await formFields(formByButton('انتشار فقط Deutsch geändert'));
     await get('/admin/site/edit',siteParams);
     await page.locator('#site-title').fill('Owner pending page fixture');
     await submit('ذخیره پیش نویس','/admin/site/edit');
@@ -109,6 +114,7 @@ export async function testRoles({page:ownerPage,request,browser},testInfo){
 
     // The database role changes while the authenticated session and its
     // original owner-issued form tokens remain present.
+    console.log('Role fixture: authentic owner forms and complete private chunk staged.');
     fixture('demote');
     const deniedBaseline=snapshot();
     for(const path of ['/admin/appearance','/admin/site/seo','/admin/site/languages','/admin/products/import']){
@@ -131,6 +137,7 @@ export async function testRoles({page:ownerPage,request,browser},testInfo){
     expect(snapshot()).toEqual(deniedBaseline);
     expect(await state(publicProduct)).toBe(beforeProduct);
     expect(await state(publicPage)).toBe(beforePage);
+    console.log('Role fixture: owner-only authorization denials preserve every snapshot.');
 
     await get('/admin');
     await expect(page.getByRole('heading',{name:'حساب ویراستار',exact:true})).toBeVisible();
