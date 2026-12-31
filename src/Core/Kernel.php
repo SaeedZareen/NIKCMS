@@ -50,6 +50,7 @@ final class Kernel
             'public_page'=>['/page',['GET']],
             'public_media'=>['/media',['GET']],
             'site_media'=>['/admin/site/media',['GET','POST']],
+            'site_media_remove'=>['/admin/site/media/remove',['POST']],
             'site_edit'=>['/admin/site/edit',['GET','POST']],
             'site_preview'=>['/admin/site/preview',['GET']],
             'site_publish'=>['/admin/site/publish',['POST']],
@@ -98,7 +99,7 @@ final class Kernel
         }
         if ($schema===CatalogHistorySchema::VERSION && in_array($name,['home','public_page','public_media'],true)){
             $public=new SiteController(new SiteStore($db),$this->view,$this->csrf,new MediaStore($db,$this->config->storage));
-            if($name==='public_media')return $public->image($request->query->getInt('id'),$user);
+            if($name==='public_media')return $public->image($request->query->getInt('id'),$user,$request);
             $locale=$request->query->getString('locale','fa');
             return $name==='home'?$public->home($locale,$common):$public->publicPage($locale,$request->query->getString('slug'),$common);
         }
@@ -152,7 +153,7 @@ final class Kernel
             return $this->redirect('/admin');
         }
         if ($name==='upgrade') return $this->redirect('/admin');
-        if (in_array($name,['site_edit','site_preview','site_publish','site_languages','site_media'],true)){
+        if (in_array($name,['site_edit','site_preview','site_publish','site_languages','site_media','site_media_remove'],true)){
             return (new SiteController(new SiteStore($db),$this->view,$this->csrf,new MediaStore($db,$this->config->storage)))->handle($name,$request,$user,$common);
         }
         if (in_array($name,['products','catalog_import','catalog_commit','catalog_upload_start','catalog_upload_chunk','catalog_upload_finish','product_edit','product_preview','product_publish'],true)) {

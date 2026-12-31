@@ -15,11 +15,16 @@ final readonly class SiteController
         $owner=$user['role']==='owner';
         $locale=$request->query->getString('locale','fa');$key=$request->query->getString('key','home');
         try{
+            if($route==='site_media_remove'){
+                if(!$owner||!$this->valid($request,'site-media-remove'))return $this->error($common,403,'درخواست مجاز نیست.');
+                $this->media->removeUnused($request->request->getInt('id'),$user['id']);
+                return $this->redirect('/admin/site/media');
+            }
             if($route==='site_media'){
                 if($request->isMethod('POST')){
                     if(!$owner||!$this->valid($request,'site-media'))return $this->error($common,403,'درخواست مجاز نیست.');
                     $file=$request->files->get('image');
-                    if(!$file instanceof UploadedFile||!$file->isValid()||$file->getSize()>MediaStore::MAX_BYTES)throw new \DomainException('تصویر معتبر و حداکثر 6 مگابایت انتخاب کنید.');
+                    if(!$file instanceof UploadedFile||!$file->isValid()||$file->getSize()>MediaStore::MAX_BYTES)throw new \DomainException('تصویر یا سند معتبر و حداکثر 6 مگابایت انتخاب کنید.');
                     $this->media->add($file->getContent(),$request->request->getString('label'),$user['id']);
                     return $this->redirect('/admin/site/media');
                 }
@@ -125,11 +130,17 @@ final readonly class SiteController
         return $doc===null?null:$this->view->url('/page',['locale'=>$locale,'slug'=>$doc['slug']]);
     }
     /** @param array<string,mixed>|null $user */
-    public function image(int $id,?array $user):Response
+    public function image(int $id,?array $user,Request $request):Response
     {
         $record=$this->media->find($id);
-        if($record===null||($user===null&&!$this->media->publicReference($id)))return new Response('',404);
-        return new Response($this->media->content($record),200,['Content-Type'=>$record['mime'],'Content-Disposition'=>$record['mime']==='application/pdf'?'attachment; filename="document-'.$id.'.pdf"':'inline','Cache-Control'=>'private, no-store']);
+        if($record===null)return new Response('',404);
+        $public=$this->media->publicReference($id);
+        if($user===null&&!$public)return new Response('',404);
+        // Authorization and checksum are checked even when the client has an ETag.
+        // In particular, an unpublished or revoked asset can never return 304 to a visitor.
+        $response=new Response($this->media->content($record),200,['Content-Type'=>$record['mime'],'Content-Disposition'=>$record['mime']==='application/pdf'?'attachment; filename="document-'.$id.'.pdf"':'inline','Cache-Control'=>'private, no-store','Vary'=>'Cookie']);
+        if($public){$response->setEtag((string)$record['digest']);$response->isNotModified($request);}
+        return $response;
     }
     private function valid(Request $r,string $id):bool{return $this->csrf->isTokenValid(new CsrfToken($id,$r->request->getString('_csrf')));}
     /** @param array<string,string> $params */

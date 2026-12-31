@@ -70,6 +70,48 @@ export async function testSite({page,request},testInfo){
   expect((await request.get(mediaUrl)).status()).toBe(404);
   expect((await page.request.get(mediaUrl)).status()).toBe(200);
   expect(await page.getByRole('img',{name:'Fixture logo'}).evaluate(img=>img.naturalWidth)).toBe(1);
+  expect((await request.get(mediaUrl,{headers:{'If-None-Match':'*'}})).status()).toBe(404);
+  const privateLogo=await page.request.get(mediaUrl,{headers:{'If-None-Match':'*'}});
+  expect(privateLogo.status()).toBe(200);expect(privateLogo.headers().etag).toBeUndefined();
+  const orphanPng=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGPUtMlkYGBgYmBgYGBgAAAJkgDSXzRx9gAAAABJRU5ErkJggg==','base64');
+  const addOrphan=async()=>{
+    await page.locator('#media-label').fill('Fixture unused');
+    await page.locator('#media-image').setInputFiles({name:'unused.png',mimeType:'image/png',buffer:orphanPng});
+    await submit('افزودن فایل','/admin/site/media');
+    await expect(page.getByRole('img',{name:'Fixture unused'})).toBeVisible();
+    return await page.getByRole('img',{name:'Fixture unused'}).getAttribute('src');
+  };
+  const orphanUrl=await addOrphan();
+  const orphanCard=page.locator('.media-card').filter({has:page.getByRole('img',{name:'Fixture unused'})});
+  const removalToken=await orphanCard.locator('input[name=_csrf]').inputValue();
+  const orphanId=new URL(orphanUrl,'http://localhost').searchParams.get('id');
+  const logoId=new URL(mediaUrl,'http://localhost').searchParams.get('id');
+  expect((await page.request.get(route('/admin/site/media/remove'))).status()).toBe(405);
+  expect((await page.request.post(route('/admin/site/media/remove'),{form:{id:orphanId}})).status()).toBe(403);
+  const removeOrphan=async()=>{
+    const [response]=await Promise.all([
+      page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).searchParams.get('r')==='/admin/site/media/remove'),
+      page.waitForEvent('domcontentloaded'),
+      orphanCard.getByRole('button',{name:'خروج از کتابخانه'}).click(),
+    ]);
+    expect(response.status()).toBe(303);
+    await expect(page.getByRole('img',{name:'Fixture unused'})).toHaveCount(0);
+  };
+  await removeOrphan();
+  expect((await page.request.get(orphanUrl)).status()).toBe(404);
+  const restoredUrl=await addOrphan();expect(restoredUrl).not.toBe(orphanUrl);
+  await removeOrphan();
+  const referencedDoc=page.locator('.media-card').filter({hasText:'Fixture TDS'});
+  const docUrl=await referencedDoc.locator('a').getAttribute('href');
+  const docId=new URL(docUrl,'http://localhost').searchParams.get('id');
+  await expect(referencedDoc.getByRole('button',{name:'خروج از کتابخانه'})).toHaveCount(0);
+  const forgedDoc=await page.request.post(route('/admin/site/media/remove'),{form:{id:docId,_csrf:removalToken},maxRedirects:0});
+  expect(forgedDoc.status()).toBe(409);
+  await page.screenshot({path:testInfo.outputPath('media-library-desktop.png'),fullPage:true});
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+  await page.screenshot({path:testInfo.outputPath('media-library-mobile.png'),fullPage:true});
+  await page.setViewportSize({width:1440,height:900});
   await page.locator('#media-label').fill('Rejected');
   await page.locator('#media-image').setInputFiles({name:'fake.png',mimeType:'image/png',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>')});
   await submit('افزودن فایل','/admin/site/media',409);
@@ -96,11 +138,17 @@ export async function testSite({page,request},testInfo){
   await page.locator('#footer-label-0').fill('Über uns');
   await page.locator('#footer-target-0').selectOption('about');
   await saveDraft('/admin/site/edit','#site-brand');
+  const draftRef=await page.request.post(route('/admin/site/media/remove'),{form:{id:logoId,_csrf:removalToken},maxRedirects:0});
+  expect(draftRef.status()).toBe(409);
   await publish();
   await page.goto(publicPath('uber-uns'));
   await expect(page.locator('header .site-brand')).toHaveText('Fixture Paint');
   await expect(page.locator('.site-logo')).toBeVisible();
   const mediaResponse=await request.get(mediaUrl);expect(mediaResponse.status()).toBe(200);expect(mediaResponse.headers()['content-type']).toBe('image/png');
+  const logoTag=mediaResponse.headers().etag;expect(logoTag).toMatch(/^"[a-f0-9]{64}"$/);
+  const same=await request.get(mediaUrl,{headers:{'If-None-Match':logoTag}});expect(same.status()).toBe(304);expect((await same.body()).length).toBe(0);
+  expect((await request.get(mediaUrl,{headers:{'If-None-Match':'"different"'}})).status()).toBe(200);
+  expect(mediaResponse.headers()['cache-control']).toContain('no-store');
   await expect(page.locator('header nav > a')).toHaveCount(1); // unpublished contact omitted
   await expect(page.locator('.site-topbar a')).toHaveAttribute('href','https://example.invalid/partner');
   await page.getByText('Produkte',{exact:true}).click();
@@ -148,6 +196,14 @@ export async function testSite({page,request},testInfo){
   await navigate('home','fa');await fill('خانه آزمایشی','خانه','محتوای آزمایشی');await publish();
   await page.goto(route('/'));await expect(page.locator('html')).toHaveAttribute('dir','rtl');await expect(page.locator('h1')).toHaveText('خانه آزمایشی');
   await navigate('layout');
+  await page.locator('#site-logo').selectOption('');
+  await saveDraft('/admin/site/edit','#site-brand');await publish();
+  const revoked=await request.get(mediaUrl,{headers:{'If-None-Match':logoTag}});
+  expect(revoked.status()).toBe(404);expect(revoked.headers().etag).toBeUndefined();
+  const historical=await page.request.post(route('/admin/site/media/remove'),{form:{id:logoId,_csrf:removalToken},maxRedirects:0});
+  expect(historical.status()).toBe(409);expect(await historical.text()).toContain('تاریخچه');
+  await publish('انتشار نسخه 1');
+  expect((await request.get(mediaUrl)).status()).toBe(200);
   for(const width of [390,768,1440]){
     await page.setViewportSize({width,height:900});await page.waitForTimeout(250);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1), 'layout editor '+width).toBeTruthy();

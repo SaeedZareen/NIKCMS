@@ -53,6 +53,12 @@ final readonly class SiteStore
         if($this->language($locale)===null)throw new \DomainException('زبان فعال نیست.');
         $this->db->beginTransaction();
         try{
+            if($key===TemplateRegistry::SHARED&&$content['logo_id']!==''){
+                // Serialize a new historical reference against removal of an unused media row.
+                $q=$this->db->prepare('SELECT mime FROM nk_site_media WHERE id=? FOR UPDATE');
+                $q->execute([$content['logo_id']]);
+                if(!in_array($q->fetchColumn(),['image/png','image/jpeg','image/webp'],true))throw new \DomainException('لوگو یافت نشد.');
+            }
             $q=$this->db->prepare('INSERT IGNORE INTO nk_site_documents(template_key,locale) VALUES(?,?)');$q->execute([$key,$locale]);
             $state=$this->lock($key,$locale);
             if((int)$state['revision']!==$expected)throw new \DomainException('نسخه تغییر کرده است. صفحه را دوباره باز کنید.');
