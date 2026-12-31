@@ -466,10 +466,13 @@ export async function testCatalog({page,request},testInfo){
   await page.getByRole('button',{name:'فیلتر پیشرفته',exact:true}).click();
   const builder=page.locator('.dtsb-searchBuilder:visible');
   await expect(builder).toBeVisible();
-  await builder.getByRole('button',{name:'افزودن شرط',exact:true}).click();
+  // SearchBuilder creates one empty criterion when first opened. A second
+  // click on Add creates an additional condition, not the initial row.
+  await expect(builder.locator('select.dtsb-data')).toHaveCount(1);
   await builder.locator('select.dtsb-data').selectOption({label:'نسخه فنی'});
   await builder.locator('select.dtsb-condition').selectOption({label:'برابر'});
-  const value=builder.locator('.dtsb-value').first();
+  const value=builder.locator('input.dtsb-value:visible,select.dtsb-value:visible');
+  await expect(value).toHaveCount(1);
   await expect(value).toBeVisible();
   if(await value.evaluate(el=>el.tagName==='SELECT'))await value.selectOption({label:'2'});
   else await value.fill('2');
