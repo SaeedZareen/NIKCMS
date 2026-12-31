@@ -37,7 +37,12 @@ export async function testRoles({page:ownerPage,request,browser},testInfo){
   const unauthorized=async(path,options,bodyType='form')=>{
     const r=await page.request.post(path,{[bodyType]:options,maxRedirects:0});
     expect(r.status(),path).toBe(403);
-    expect(await r.text()).toMatch(/دسترسی لازم|درخواست مجاز نیست/);
+    // Chunk endpoints return JSON with escaped Unicode. Assert the
+    // decoded authorization error and content type, not raw JSON bytes.
+    if(new URL(path,'http://127.0.0.1').searchParams.get('r').startsWith('/admin/products/import/upload/')){
+      expect(r.headers()['content-type']).toContain('application/json');
+      expect(await r.json()).toEqual({error:'دسترسی لازم را ندارید.'});
+    }else expect(await r.text()).toMatch(/دسترسی لازم|درخواست مجاز نیست/);
   };
   const productParams={id:productId,locale:'de'};
   const siteParams={key:'about',locale:'de'};
