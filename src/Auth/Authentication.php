@@ -24,7 +24,12 @@ final readonly class Authentication
         $q = $this->db->prepare('SELECT id,username,role FROM nk_users WHERE id=? AND active=1');
         $q->execute([$id]);
         $row = $q->fetch();
-        if (!is_array($row)) return null;
+        if (!is_array($row)) {
+            // A disabled/deleted account must not regain its old session
+            // merely because it is later enabled again.
+            unset($_SESSION['user_id'], $_SESSION['last_activity']);
+            return null;
+        }
         $_SESSION['last_activity'] = time();
         return ['id'=>(int)$row['id'],'username'=>(string)$row['username'],'role'=>(string)$row['role']];
     }

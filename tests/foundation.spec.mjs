@@ -1,4 +1,5 @@
 import {testSite} from './site-flow.mjs';
+import {testRoles} from './role-flow.mjs';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs/promises';
@@ -6,7 +7,7 @@ import {testCatalog,testCatalogScale} from './catalog-flow.mjs';
 const styles=['vega','nova','maia','lyra','mira','luma','sera','rhea'];
 const owner='qa-owner',pw='Fixture-owner-2026!',token='fixture-key-1038-9dA3-very-long-token-99';
 const href=r=>'/index.php?r='+encodeURIComponent(r);
-test('real installer, access, CSRF, persistence, eight themes and responsive browser layout',async({page,request},testInfo)=>{
+test('real installer, access, CSRF, persistence, eight themes and responsive browser layout',async({page,request,browser},testInfo)=>{
   const failed=[],external=[],errors=[];
   page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith('http://127.0.0.1:8085/'))external.push(r.url())});
   page.on('response',r=>{if(r.url().includes('/assets/')&&r.status()>=400)failed.push(r.url()+':'+r.status())});
@@ -80,6 +81,7 @@ test('real installer, access, CSRF, persistence, eight themes and responsive bro
   await testCatalog({page,request},testInfo);
   await page.setViewportSize({width:1440,height:900});
   await testSite({page,request},testInfo);
+  await testRoles({page,request,browser},testInfo);
   await testCatalogScale({page},testInfo);
   expect(external).toEqual([]);expect(failed).toEqual([]);expect(errors).toEqual([]);
 });
