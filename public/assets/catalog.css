@@ -150,3 +150,18 @@ div.dt-button-collection .buttons-columnVisibility.dt-button-active:after{
  }
  div.dt-button-collection .dtsb-group .dtsb-criteria .dtsb-buttonContainer button{margin:0!important}
 }
+
+@media(max-width:767px){
+ /* SearchBuilder sets rotated group-control dimensions inline. Once
+    unrotated on mobile, those dimensions must no longer stretch a row. */
+ div.dt-button-collection .dtsb-group .dtsb-logicContainer{
+  width:100%!important;height:auto!important;min-width:0!important;min-height:0!important;
+  flex-direction:row;justify-content:space-between;align-items:center;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+ }
+ div.dt-button-collection .dtsb-group .dtsb-logicContainer button{
+  flex:none!important;height:36px!important;min-height:36px!important;
+  width:auto!important;min-width:36px!important;max-width:100%!important;
+  margin:0!important;padding:6px 12px!important;
+ }
+}

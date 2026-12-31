@@ -542,6 +542,7 @@ export async function testCatalog({page,request},testInfo){
   // boxes created by a flex-basis on a vertical flex layout.
   const mobileFields=builder.locator('select.dtsb-data,select.dtsb-condition,select.dtsb-value,input.dtsb-value');
   await expect.poll(()=>mobileFields.evaluateAll(els=>els.length===3&&els.every(e=>{const b=e.getBoundingClientRect();return b.height>=36&&b.height<=48&&b.width>=80}))).toBe(true);
+  await expect.poll(()=>builder.locator('.dtsb-logicContainer:visible').evaluateAll(els=>els.every(e=>e.getBoundingClientRect().height<=48))).toBe(true);
   await page.screenshot({path:testInfo.outputPath('products-filter-mobile.png'),fullPage:false});
   await builder.getByRole('button',{name:'پاک کردن',exact:true}).click();
   await expect.poll(appliedCount).toBe(14);
