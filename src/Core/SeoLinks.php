@@ -32,6 +32,23 @@ final class SeoLinks
         return ['canonical'=>$canonical,'alternates'=>$alternates,'noindex'=>false];
     }
 
+    /** Clean catalog or collection URL, including its genuine pagination.
+     * Different languages can have different membership/counts and page order,
+     * so hreflang is limited to equivalent root destinations, not page N.
+     * @param list<string> $variants
+     * @return array{canonical:?string,alternates:list<array{locale:string,url:string}>,noindex:bool}
+     */
+    public static function catalog(View $view,string $origin,string $current,string $collection,int $page,array $variants):array
+    {
+        if($origin===''||$page<1||!in_array($current,$variants,true))return self::nonIndexable();
+        $origin=self::normalizeOrigin($origin);
+        $args=$collection===''?[]:['collection'=>$collection];
+        $canonical=$origin.$view->url('/products',['locale'=>$current]+$args+($page>1?['page'=>(string)$page]:[]));
+        $alternates=[];
+        if($page===1)foreach($variants as $locale)$alternates[]=['locale'=>$locale,'url'=>$origin.$view->url('/products',['locale'=>$locale]+$args)];
+        return ['canonical'=>$canonical,'alternates'=>$alternates,'noindex'=>false];
+    }
+
     /** @return array{canonical:null,alternates:array{},noindex:true} */
     public static function nonIndexable():array{return ['canonical'=>null,'alternates'=>[],'noindex'=>true];}
 }

@@ -50,6 +50,10 @@ export async function testSite({page,request},testInfo){
   };
   const germanProduct=route('/product',{locale:'de',slug:'testprodukt'});
   const englishProduct=route('/product',{locale:'en',slug:'english-fixture-new'});
+  const englishCatalog=route('/products',{locale:'en'}),germanCatalog=route('/products',{locale:'de'}),persianCatalog=route('/products',{locale:'fa'});
+  const initialCatalog=await page.goto(englishCatalog);
+  expect(initialCatalog.headers()['x-robots-tag']).toContain('noindex');
+  await expect(page.locator('link[rel=canonical]')).toHaveCount(0);
   const initialProduct=await page.goto(germanProduct);
   expect(initialProduct.headers()['x-robots-tag']).toContain('noindex');
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex,nofollow');
@@ -69,6 +73,16 @@ export async function testSite({page,request},testInfo){
   expect(staleOrigin.status()).toBe(409);
   await checkSeo(germanProduct,{de:germanProduct,en:englishProduct});
   await checkSeo(englishProduct,{de:germanProduct,en:englishProduct});
+  await checkSeo(englishCatalog,{de:germanCatalog,en:englishCatalog});
+  await checkSeo(germanCatalog,{de:germanCatalog,en:englishCatalog});
+  const emptyCatalog=await page.goto(persianCatalog);
+  expect(emptyCatalog.headers()['x-robots-tag']).toContain('noindex');
+  await expect(page.locator('link[rel=canonical],link[rel=alternate][hreflang]')).toHaveCount(0);
+  const spoofCatalog=await request.get(englishCatalog,{headers:{Host:'forged.example','X-Forwarded-Host':'other.example'}});
+  expect(spoofCatalog.status()).toBe(200);
+  expect(await spoofCatalog.text()).toContain('https://fixture.example/index.php');
+  expect(await spoofCatalog.text()).not.toContain('forged.example');
+  expect(await spoofCatalog.text()).not.toContain('other.example');
   const spoof=await request.get(germanProduct,{headers:{Host:'forged.example'}});
   expect(spoof.status()).toBe(200);
   expect(await spoof.text()).toContain('https://fixture.example/index.php');
@@ -294,7 +308,9 @@ export async function testSite({page,request},testInfo){
   expect((await page.request.get(route('/admin/products/edit',{id:productId,locale:'de'}))).status()).toBe(404);
   expect((await request.get(route('/'))).status()).toBe(200);
   // The English routes remain published, but disabled German alternates vanish.
+  expect((await request.get(germanCatalog)).status()).toBe(404);
   const disabledLanguageUrl=page.url();
+  await checkSeo(englishCatalog,{en:englishCatalog});
   await checkSeo(englishProduct,{en:englishProduct});
   await expect(page.locator('.site-language a[hreflang=de]')).toHaveCount(0);
   await checkSeo(englishAbout,{en:englishAbout});

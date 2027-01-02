@@ -1,6 +1,7 @@
 """Actual extracted ZIP running under Apache + isolated MariaDB; HTTP only."""
 import os, subprocess, urllib.request, urllib.error, urllib.parse, http.cookiejar, re, time, json, hashlib, tempfile, struct
 from pathlib import Path
+from html import escape as html_escape
 
 BASE='http://127.0.0.1:8086'
 def route(r,**params): return '/index.php?'+urllib.parse.urlencode({'r':r,**params})
@@ -258,6 +259,25 @@ with tempfile.TemporaryDirectory(prefix='nikcms-http-fixture-') as tmp:
     call(route('/products',locale='en',sort='unsafe'),expected=400,opener=client())
     call(route('/products',locale='en'),data={},expected=405,opener=client())
     print('PASS: published-only public catalog, literal search, anonymous route and method validation')
+    # Trusted origin is an actual owner-only setting, not a request Host.
+    seo,_=call(route('/admin/site/seo'))
+    origin='https://fixture.example'
+    call(route('/admin/site/seo'),{'_csrf':csrf(seo,1),'expected':'','origin':origin},303)
+    en_route=route('/products',locale='en')
+    indexed,h=call(en_route,opener=client(),headers_extra={'X-Forwarded-Host':'forged.example'})
+    canonical=html_escape(origin+en_route)
+    assert f'<link rel="canonical" href="{canonical}">' in indexed
+    assert f'hreflang="en" href="{canonical}"' in indexed and 'hreflang="fa" href="https://' not in indexed
+    assert 'forged.example' not in indexed and 'X-Robots-Tag' not in h
+    for params in [{'locale':'fa'},{'locale':'en','q':'MIG-1'},{'locale':'en','page':'2'}]:
+        excluded,h=call(route('/products',**params),opener=client())
+        assert 'noindex' in h.get('X-Robots-Tag','') and '<link rel="canonical"' not in excluded
+    seo,_=call(route('/admin/site/seo'))
+    call(route('/admin/site/seo'),{'_csrf':csrf(seo,1),'expected':origin,'origin':''},303)
+    excluded,h=call(en_route,opener=client())
+    assert 'noindex' in h.get('X-Robots-Tag','') and '<link rel="canonical"' not in excluded
+    print('PASS: owner-controlled catalog canonical, no empty locale or query index, trusted origin reset')
+
 
 
 # Rehearse a separate additive v4 -> v5 migration preserving a real

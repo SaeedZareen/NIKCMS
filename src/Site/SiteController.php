@@ -156,18 +156,21 @@ final readonly class SiteController
         $layout['phone_url']=null;
         $phone=str_replace([' ','(',')','-'],'',(string)$layout['phone']);
         if(preg_match('/\A\+?[0-9]{3,20}\z/',$phone))$layout['phone_url']='tel:'.$phone;
-        $layout['language_links']=[];$layout['current_language']=$this->store->language($locale);
+        $layout['language_links']=[];$layout['catalog_variant_scopes']=[];$layout['current_language']=$this->store->language($locale);
         $published=[];foreach($variants as $variant)$published[$variant['locale']]=$variant['slug'];
         foreach($this->store->languages() as $lang){
             $code=(string)$lang['code'];
             if($code===$locale)continue;
             if($route==='/products'){
+                $scope=[];
                 if($collectionKey!==''){
                     $other=$this->store->published(TemplateRegistry::SHARED,$code);
                     if(!isset($other['collections'][$collectionKey]))continue;
                     $available=$this->store->availableCollections($code,[$collectionKey=>$other['collections'][$collectionKey]]);
                     if(!isset($available[$collectionKey]))continue;
+                    $scope=$available[$collectionKey]['filters'];
                 }
+                $layout['catalog_variant_scopes'][$code]=$scope;
                 $url=$this->view->url('/products',['locale'=>$code]+($collectionKey!==''?['collection'=>$collectionKey]:[]));
             }
             elseif(in_array($route,['/page','/product'],true)&&isset($published[$code]))$url=$this->view->url($route,['locale'=>$code,'slug'=>$published[$code]]);

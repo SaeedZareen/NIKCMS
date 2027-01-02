@@ -34,6 +34,25 @@ export async function testPublicCatalog({page,browser},testInfo){
     const publicPage=await guest.newPage();
     const external=[];publicPage.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith('http://127.0.0.1:8085/'))external.push(r.url())});
     const route=(params={})=>path('/products',{locale:'fa',...params});
+    const canonical=target=>new URL(target,'https://fixture.example').href;
+    await publicPage.goto(route());
+    await expect(publicPage.locator('link[rel=canonical]')).toHaveAttribute('href',canonical(route()));
+    await expect(publicPage.locator('link[rel=alternate][hreflang]')).toHaveCount(3);
+    for(const locale of ['fa','en','de'])await expect(publicPage.locator('link[rel=alternate][hreflang="'+locale+'"]')).toHaveAttribute('href',canonical(path('/products',{locale})));
+    await publicPage.getByRole('link',{name:'بعدی',exact:true}).click();
+    await expect(publicPage.locator('link[rel=canonical]')).toHaveAttribute('href',canonical(route({page:'2'})));
+    await expect(publicPage.locator('link[rel=alternate][hreflang]')).toHaveCount(0);
+    await expect(publicPage.locator('.catalog-card')).toHaveCount(2);
+    await expect(publicPage.getByRole('link',{name:'قبلی',exact:true})).toHaveAttribute('href',route());
+    await publicPage.goto(route({page:'1',q:'',sort:'name',view:'grid'}));
+    await expect(publicPage.locator('link[rel=canonical]')).toHaveAttribute('href',canonical(route()));
+    for(const params of [{page:'99'},{sort:'recent'},{view:'list'},{category:'category_1'},{q:'SCOPE-'}]){
+      const variant=await publicPage.goto(route(params));
+      expect(variant.headers()['x-robots-tag']).toContain('noindex');
+      await expect(publicPage.locator('meta[name=robots]')).toHaveAttribute('content','noindex,nofollow');
+      await expect(publicPage.locator('link[rel=canonical],link[rel=alternate][hreflang]')).toHaveCount(0);
+    }
+
     await publicPage.setViewportSize({width:1440,height:900});
     const response=await publicPage.goto(route({q:'SCOPE-'}));
     expect(response.status()).toBe(200);

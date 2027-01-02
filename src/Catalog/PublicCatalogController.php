@@ -30,21 +30,34 @@ final readonly class PublicCatalogController
                 $value=$request->query->getString($field);
                 if($value!=='')$selected[$field]=$value;
             }
-            $data=$this->catalog->browse($locale,$query,$sort,$request->query->getInt('page',1),$selected,$collection['filters']??[]);
+            $requestedPage=$request->query->getInt('page',1);
+            $data=$this->catalog->browse($locale,$query,$sort,$requestedPage,$selected,$collection['filters']??[]);
         }catch(\DomainException $e){return $this->view->render('error.twig',$common+['title'=>'درخواست نامعتبر','message'=>$e->getMessage()],400);}
         $baseArgs=['locale'=>$locale];if($collectionKey!=='')$baseArgs['collection']=$collectionKey;
-        $args=$baseArgs+['q'=>$query,'sort'=>$sort,'view'=>$mode]+$selected;
+        $args=$baseArgs+($query!==''?['q'=>$query]:[])+($sort!=='name'?['sort'=>$sort]:[])+($mode!=='grid'?['view'=>$mode]:[])+$selected;
+        $pageUrl=fn(int $number):string=>$this->view->url('/products',$args+($number>1?['page'=>(string)$number]:[]));
+        $seo=SeoLinks::nonIndexable();
+        $origin=(string)($common['seo_origin']??'');
+        // Never index searches, extra filters or alternate order/view, empty
+        // collections, or a request clamped to another page.
+        if($origin!==''&&$query===''&&$selected===[]&&$sort==='name'&&$mode==='grid'&&$data['total']>0&&$requestedPage===$data['page']){
+            $variants=[$locale];
+            if($data['page']===1)foreach($shared['catalog_variant_scopes'] as $code=>$scope){
+                if($this->catalog->hasPublishedMatch($code,$scope))$variants[]=$code;
+            }
+            $seo=SeoLinks::catalog($this->view,$origin,$locale,$collectionKey,$data['page'],$variants);
+        }
         $links=[];
         for($i=max(1,$data['page']-2);$i<=min($data['pages'],$data['page']+2);$i++)
-            $links[]=['number'=>$i,'url'=>$this->view->url('/products',$args+['page'=>(string)$i])];
+            $links[]=['number'=>$i,'url'=>$pageUrl($i)];
         $response=$this->view->render('public-catalog.twig',$common+[
             'language'=>$language,'shared'=>$shared,'listing'=>$data,'collection'=>$collection,'collection_key'=>$collectionKey,'reset_url'=>$this->view->url('/products',$baseArgs),
             'labels'=>self::labels($locale),'selected'=>$selected,'query'=>$query,'sort'=>$sort,'mode'=>$mode,'pages'=>$links,
-            'previous'=>$data['page']>1?$this->view->url('/products',$args+['page'=>(string)($data['page']-1)]):null,
-            'next'=>$data['page']<$data['pages']?$this->view->url('/products',$args+['page'=>(string)($data['page']+1)]):null,
-            'seo'=>SeoLinks::nonIndexable(),
+            'previous'=>$data['page']>1?$pageUrl($data['page']-1):null,
+            'next'=>$data['page']<$data['pages']?$pageUrl($data['page']+1):null,
+            'seo'=>$seo,
         ]);
-        $response->headers->set('X-Robots-Tag','noindex, nofollow');
+        if($seo['noindex'])$response->headers->set('X-Robots-Tag','noindex, nofollow');
         return $response;
     }
 
