@@ -3,11 +3,23 @@ declare(strict_types=1);
 namespace NikCms\Site;
 
 use NikCms\Core\{Database,LanguagePolicy};
+use NikCms\Catalog\PublicCatalogFacets;
 use PDO;
 
 final readonly class SiteStore
 {
     public function __construct(private PDO $db){}
+    /** @return array<string,array{options:array<string,string>,limited:bool}> */
+    public function catalogFacets(string $locale):array{return (new PublicCatalogFacets($this->db))->choices($locale);}
+
+    /** @param array<string,array{label:string,filters:array<string,string>}> $collections
+     * @return array<string,array{label:string,filters:array<string,string>}>
+     */
+    public function availableCollections(string $locale,array $collections):array
+    {
+        return $collections===[]?[]:CatalogCollections::available($collections,$this->catalogFacets($locale));
+    }
+
     /** @return list<array<string,mixed>> */
     public function languages(bool $enabled=true):array
     {
@@ -82,6 +94,7 @@ final readonly class SiteStore
         try{
             LanguagePolicy::lockActive($this->db,$locale);
             if($key===TemplateRegistry::SHARED){
+                if($content['collections']!==[])CatalogCollections::validateSources($content['collections'],$this->catalogFacets($locale));
                 // Save only stable, existing product IDs. Unpublished products
                 // remain selectable for drafts, but never appear in public navigation.
                 $find=$this->db->prepare('SELECT id FROM nk_products WHERE id=?');
@@ -120,6 +133,7 @@ final readonly class SiteStore
             $q=$this->db->prepare('SELECT document FROM nk_site_revisions WHERE id=? AND template_key=? AND locale=?');$q->execute([$revision,$key,$locale]);$raw=$q->fetchColumn();
             if($raw===false)throw new \DomainException('نسخه یافت نشد.');
             $doc=TemplateRegistry::validate($key,json_decode((string)$raw,true,flags:JSON_THROW_ON_ERROR));
+            if($key===TemplateRegistry::SHARED&&$doc['collections']!==[])CatalogCollections::validateSources($doc['collections'],$this->catalogFacets($locale));
             if($key!==TemplateRegistry::SHARED){
                 // Old slugs remain assigned to the same stable key, including after rollback.
                 $q=$this->db->prepare('INSERT IGNORE INTO nk_site_routes(locale,slug,template_key) VALUES(?,?,?)');$q->execute([$locale,$doc['slug'],$key]);

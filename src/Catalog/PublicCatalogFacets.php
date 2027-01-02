@@ -9,8 +9,8 @@ use PDO;
  */
 final readonly class PublicCatalogFacets
 {
-    /** Four source-defined fields. Application prose and quality are not facets. */
-    public const FIELDS=['category'=>false,'gloss'=>false,'location'=>true,'base'=>false];
+    /** Five source-defined fields. Application prose and quality are not facets. */
+    public const FIELDS=['category'=>false,'chemistry'=>false,'gloss'=>false,'location'=>true,'base'=>false];
     private const LIMIT=100;
     public function __construct(private PDO $db){}
 
@@ -19,7 +19,7 @@ final readonly class PublicCatalogFacets
     {
         $result=[];
         foreach(self::FIELDS as $field=>$multiple){
-            $value=self::matchesValue($field,'f.option_id');
+            $value=self::matchesValue($field,'f.option_id');$definition=self::definition($field);
             // JSON_TABLE returns only the named list, not the import envelope or
             // unrelated fields. Distinct binary IDs and labels avoid conflation.
             $sql="SELECT BINARY f.option_id AS option_id,MIN(f.option_label) AS option_label,
@@ -34,7 +34,7 @@ final readonly class PublicCatalogFacets
                 option_id VARCHAR(255) PATH '$.id' NULL ON EMPTY NULL ON ERROR,
                 option_label VARCHAR(1024) PATH '$.label' NULL ON EMPTY NULL ON ERROR
               )) f ON $value
-              WHERE p.locale=? AND f.option_id REGEXP BINARY '^[A-Za-z0-9_-]{1,80}$'
+              WHERE p.locale=? AND $definition AND f.option_id REGEXP BINARY '^[A-Za-z0-9_-]{1,80}$'
                 AND CHAR_LENGTH(f.option_label) BETWEEN 1 AND 250
                 AND CHAR_LENGTH(TRIM(f.option_label))>0
                 AND JSON_CONTAINS(JSON_EXTRACT(i.metadata_json,'$.lists.$field'),
@@ -64,10 +64,19 @@ final readonly class PublicCatalogFacets
             if($id==='')continue;
             if(!isset(self::FIELDS[$field])||!isset($facets[$field]['options'][$id]))
                 throw new \DomainException('فیلتر معتبر نیست یا دیگر در فهرست منتشر شده وجود ندارد.');
-            $sql.=' AND '.self::matchesValue($field,'?')." AND JSON_CONTAINS(JSON_EXTRACT(i.metadata_json,'$.lists.$field'), JSON_OBJECT('id',?,'label',?))=1";
+            $sql.=' AND '.self::definition($field).' AND '.self::matchesValue($field,'?')." AND JSON_CONTAINS(JSON_EXTRACT(i.metadata_json,'$.lists.$field'), JSON_OBJECT('id',?,'label',?))=1";
             $params[]=$id;$params[]=$id;$params[]=$facets[$field]['options'][$id];
         }
         return ['sql'=>$sql,'params'=>$params];
+    }
+
+    /** Require the historical field definition, not an arbitrary extra value. */
+    private static function definition(string $field):string
+    {
+        if(!array_key_exists($field,self::FIELDS))throw new \InvalidArgumentException('Invalid facet');
+        $type=self::FIELDS[$field]?'multi':'select';
+        $json=json_encode(['key'=>$field,'type'=>$type,'list'=>$field,'active'=>true],JSON_THROW_ON_ERROR);
+        return "JSON_CONTAINS(JSON_EXTRACT(i.metadata_json,'$.fields'),'".$json."')=1";
     }
 
     /** The field and expression come from the code whitelist, never query text. */

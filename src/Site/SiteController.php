@@ -77,14 +77,14 @@ final readonly class SiteController
                     if(!$this->valid($request,'site-edit:'.$key.':'.$locale))return $this->error($common,403,'درخواست معتبر نیست.');
                     if($key===TemplateRegistry::SHARED&&$request->request->getString('layout_complete')!=='1')throw new \DomainException('فرم کامل دریافت نشده است؛ محدودیت ورودی میزبان را بررسی کنید.');
                     $input=[];foreach(array_keys(TemplateRegistry::empty($key)) as $field){
-                        $input[$field]=in_array($field,['header','footer','external'],true)?$request->request->all($field):$request->request->getString($field);
+                        $input[$field]=in_array($field,['header','footer','external','collections'],true)?$request->request->all($field):$request->request->getString($field);
                     }
                     if($key===TemplateRegistry::SHARED&&$input['logo_id']!==''&&!$this->media->exists((int)$input['logo_id']))throw new \DomainException('لوگو یافت نشد.');
                     $this->store->save($key,$locale,$request->request->getInt('version',-1),$input,$user['id']);
                     return $this->redirect('/admin/site/edit',['key'=>$key,'locale'=>$locale]);
                 }
                 $targets=$key===TemplateRegistry::SHARED?$this->store->productTargets():['rows'=>[],'more'=>false];
-                return $this->view->render('site-edit.twig',$common+['title'=>'صفحات و ناوبری سایت','key'=>$key,'language'=>$language,'languages'=>$this->store->languages(),'pages'=>TemplateRegistry::PAGES,'state'=>$state,'history'=>$this->store->history($key,$locale),'media'=>in_array($key,[TemplateRegistry::SHARED,'home'],true)?$this->imageChoices($key,$state['data']):[],'targets'=>$targets['rows'],'target_more'=>$targets['more'],'selected_targets'=>$key===TemplateRegistry::SHARED?$this->store->selectedProductTargets($state['data']):[]]);
+                return $this->view->render('site-edit.twig',$common+['title'=>'صفحات و ناوبری سایت','key'=>$key,'language'=>$language,'languages'=>$this->store->languages(),'pages'=>TemplateRegistry::PAGES,'state'=>$state,'history'=>$this->store->history($key,$locale),'media'=>in_array($key,[TemplateRegistry::SHARED,'home'],true)?$this->imageChoices($key,$state['data']):[],'targets'=>$targets['rows'],'target_more'=>$targets['more'],'collection_keys'=>CatalogCollections::KEYS,'collection_facets'=>$key===TemplateRegistry::SHARED?$this->store->catalogFacets($locale):[],'selected_targets'=>$key===TemplateRegistry::SHARED?$this->store->selectedProductTargets($state['data']):[]]);
             }
             if($route==='site_publish'){
                 if(!$owner||!$this->valid($request,'site-publish:'.$key.':'.$locale))return $this->error($common,403,'درخواست مجاز نیست.');
@@ -115,7 +115,7 @@ final readonly class SiteController
     private function renderPage(array $page,array $language,?array $layout,array $common,bool $preview,string $key):Response
     {
         $variants=$preview?[]:$this->store->publishedLocales($key);
-        $shared=$this->publicLayout($language['code'],$layout,'/page',$variants);
+        $shared=$this->publicLayout($language['code'],$layout,'/page',$variants,$preview&&$key===TemplateRegistry::SHARED);
         $seo=$preview?SeoLinks::nonIndexable():SeoLinks::build($this->view,(string)($common['seo_origin']??''),'/page',(string)$language['code'],$variants);
         $hero=null;
         if($key==='home'&&(int)($page['hero_id']??0)>0){
@@ -128,7 +128,7 @@ final readonly class SiteController
         return $response;
     }
     /** @param array<string,mixed>|null $layout @param list<array{locale:string,slug:string}> $variants @return array<string,mixed> */
-    public function publicLayout(string $locale,?array $layout=null,string $route='',array $variants=[]):array
+    public function publicLayout(string $locale,?array $layout=null,string $route='',array $variants=[],bool $layoutPreview=false,string $collectionKey=''):array
     {
         $layout??=$this->store->published(TemplateRegistry::SHARED,$locale);
         $layout??=TemplateRegistry::empty(TemplateRegistry::SHARED);
@@ -143,6 +143,10 @@ final readonly class SiteController
             if($url!=='')$layout['social'][]=['label'=>$label,'url'=>$url];
         }
         $layout['catalog_url']=$this->view->url('/products',['locale'=>$locale]);
+        $collectionSource=$layoutPreview?($this->store->published(TemplateRegistry::SHARED,$locale)['collections']??[]):($layout['collections']??[]);
+        $layout['collections']=$this->store->availableCollections($locale,$collectionSource);
+        foreach($layout['collections'] as $key=>&$collection)$collection['url']=$this->view->url('/products',['locale'=>$locale,'collection'=>$key]);
+        unset($collection);
         $layout['contact_url']=$this->targetUrl('contact',$locale);
         $layout['legal']=[];
         foreach(['privacy','terms'] as $key){
@@ -157,7 +161,15 @@ final readonly class SiteController
         foreach($this->store->languages() as $lang){
             $code=(string)$lang['code'];
             if($code===$locale)continue;
-            if($route==='/products')$url=$this->view->url('/products',['locale'=>$code]);
+            if($route==='/products'){
+                if($collectionKey!==''){
+                    $other=$this->store->published(TemplateRegistry::SHARED,$code);
+                    if(!isset($other['collections'][$collectionKey]))continue;
+                    $available=$this->store->availableCollections($code,[$collectionKey=>$other['collections'][$collectionKey]]);
+                    if(!isset($available[$collectionKey]))continue;
+                }
+                $url=$this->view->url('/products',['locale'=>$code]+($collectionKey!==''?['collection'=>$collectionKey]:[]));
+            }
             elseif(in_array($route,['/page','/product'],true)&&isset($published[$code]))$url=$this->view->url($route,['locale'=>$code,'slug'=>$published[$code]]);
             else continue;
             $layout['language_links'][]=['code'=>$code,'label'=>$lang['label'],'direction'=>$lang['direction'],'url'=>$url];
@@ -166,7 +178,7 @@ final readonly class SiteController
             ?['lang'=>'fa','navigation'=>'منوی اصلی','menu'=>'منو','search'=>'جستجوی محصولات','language'=>'زبان سایت','quick'=>'دسترسی سریع','contact'=>'تماس','contact_page'=>'تماس با ما','privacy'=>'حریم خصوصی','terms'=>'شرایط استفاده']
             :['lang'=>'en','navigation'=>'Main navigation','menu'=>'Menu','search'=>'Search products','language'=>'Site language','quick'=>'Quick links','contact'=>'Contact','contact_page'=>'Contact us','privacy'=>'Privacy','terms'=>'Terms of use'];
 
-        foreach(['header','footer'] as $zone)$layout[$zone]=$this->publishedMenu($layout[$zone],$locale);
+        foreach(['header','footer'] as $zone)$layout[$zone]=$this->publishedMenu($layout[$zone],$locale,$layout['collections']);
         foreach($layout['legal'] as $key=>$url)foreach($layout['footer'] as $link)if($link['url']===$url)unset($layout['legal'][$key]);
         return $layout;
     }
@@ -178,20 +190,23 @@ final readonly class SiteController
         if($page===null)return $this->view->render('private.twig',$common);
         return $this->publicPage($locale,$page['slug'],$common);
     }
-    /** @param list<array<string,mixed>> $nodes @return list<array<string,mixed>> */
-    private function publishedMenu(array $nodes,string $locale,int $depth=1):array
+    /** @param list<array<string,mixed>> $nodes @param array<string,array<string,mixed>> $collections @return list<array<string,mixed>> */
+    private function publishedMenu(array $nodes,string $locale,array $collections,int $depth=1):array
     {
         if($depth>3)return [];
         $links=[];
         foreach($nodes as $node){
-            $url=$this->targetUrl($node['target'],$locale);
-            $children=$this->publishedMenu($node['children']??[],$locale,$depth+1);
+            $url=$this->targetUrl($node['target'],$locale,$collections);
+            $children=$this->publishedMenu($node['children']??[],$locale,$collections,$depth+1);
             if($url!==null||$children!==[])$links[]=['label'=>$node['label'],'url'=>$url,'children'=>$children];
         }
         return $links;
     }
-    private function targetUrl(string $target,string $locale):?string
+    /** @param array<string,array<string,mixed>> $collections */
+    private function targetUrl(string $target,string $locale,array $collections=[]):?string
     {
+        $collection=CatalogCollections::targetKey($target);
+        if($collection!==null)return isset($collections[$collection])?(string)$collections[$collection]['url']:null;
         if($target==='catalog')return $this->view->url('/products',['locale'=>$locale]);
         if(str_starts_with($target,'product:')){
             $slug=$this->store->productSlug(substr($target,8),$locale);

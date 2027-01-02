@@ -102,7 +102,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
   .sidebar[data-side=right][aria-hidden=true]+.admin-main{width:100%;margin:0!important;transition:none!important}
 }
 .site-tabs{gap:16px;min-width:0}
-.site-tabs>[role=tablist]{display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.site-tabs>[role=tablist]{display:grid;width:100%;height:auto;flex-shrink:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 4px;align-items:stretch}
 .site-tabs>[role=tablist]>[role=tab]{min-height:40px;padding-inline:12px;justify-content:center;text-align:center}
 .site-tabs>[role=tabpanel][hidden]{display:none!important}
 .layout-brand-panel:not([hidden]){display:grid;gap:14px}
@@ -142,3 +142,16 @@ button[data-menu-add-for][hidden],button[data-menu-remove][hidden]{display:none}
 .menu-target-search .btn{min-height:39px}
 .menu-target-search .full{margin:0}
 @media(max-width:767px){.menu-target-search:not([hidden]){grid-template-columns:minmax(0,1fr) auto}.menu-target-search .btn{white-space:normal;padding-inline:9px;min-height:42px}}
+.site-collection-grid{display:grid;gap:12px}
+.site-collection-row{border:1px solid var(--border);border-radius:8px;padding:12px;min-width:0}
+.site-collection-row legend{font-weight:400;padding-inline:6px}
+.site-collection-row>.form-grid{margin-block-start:10px;grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:1150px){.site-collection-row>.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.site-collection-row>.form-grid>.field:last-child{grid-column:1/-1}}
+.site-collection-row summary{cursor:pointer;min-height:40px;line-height:1.75;padding:7px;overflow-wrap:anywhere}
+.site-collection-row summary .badge{margin-inline-start:8px}
+.site-collection-content{padding:10px 7px}
+.site-collection-content>.form-grid{margin-block-start:10px;grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:1150px){.site-collection-content>.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.site-collection-content>.form-grid>.field:last-child{grid-column:1/-1}}
+
+#layout-tabs>[role=tablist]{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:520px){#layout-tabs>[role=tablist]{grid-template-columns:repeat(2,minmax(0,1fr))}}

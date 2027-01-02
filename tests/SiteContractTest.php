@@ -52,6 +52,22 @@ final class SiteContractTest extends TestCase
             try{TemplateRegistry::validate('layout',['brand'=>'Example','social_instagram'=>$bad]);self::fail('Invalid social URL accepted');}catch(DomainException){self::assertTrue(true);}
         }
     }
+    public function testCollectionTargetRequiresExplicitDefinedMappingAndFiveLeaves():void
+    {
+        $choices=['interior'=>['label'=>'Interior fixture','filters'=>['location'=>'location_1']]];
+        $doc=TemplateRegistry::validate('layout',['brand'=>'Example','collections'=>$choices,'header'=>[['label'=>'Products','target'=>'collection:interior']]]);
+        self::assertSame($choices,$doc['collections']);
+        self::assertSame('collection:interior',$doc['header'][0]['target']);
+        foreach([['header'=>[['label'=>'No mapped collection','target'=>'collection:interior']]],['collections'=>['interior'=>['label'=>'Missing filter']]],['collections'=>['unknown'=>['label'=>'Unknown','filters'=>['category'=>'a']]]]] as $bad){
+            try{TemplateRegistry::validate('layout',['brand'=>'Example']+$bad);self::fail('Invalid collection accepted');}catch(DomainException){self::assertTrue(true);}
+        }
+        $leaves=[];for($i=0;$i<5;$i++)$leaves[]=['label'=>'Item '.$i,'target'=>'product:be123100-1302-4000-8000-00000000000'.$i];
+        $tree=static fn(array $leaf):array=>['brand'=>'Example','header'=>[['label'=>'Root','children'=>[['label'=>'Group','children'=>$leaf]]]]];
+        self::assertCount(5,TemplateRegistry::validate('layout',$tree($leaves))['header'][0]['children'][0]['children']);
+        $leaves[]=['label'=>'Sixth','target'=>'about'];
+        $this->expectException(DomainException::class);
+        TemplateRegistry::validate('layout',$tree($leaves));
+    }
     public function testExternalUnsafeUrlRejected():void
     {
         $this->expectException(DomainException::class);

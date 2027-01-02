@@ -1,3 +1,4 @@
+import {testPublicCollections} from './public-collection-flow.mjs';
 import {testPublicHome} from './public-home-flow.mjs';
 import {testPublicShell} from './public-shell-flow.mjs';
 import {testPublicCatalog} from './public-catalog-flow.mjs';
@@ -107,10 +108,15 @@ async function resumeOwner(page){
   await expect(page.getByRole('heading',{name:'حساب مالک',exact:true})).toBeVisible();
 }
 
-test('catalog and site editor real publication workflows',async({page,request},testInfo)=>{
+test('catalog editor real publication workflows',async({page,request},testInfo)=>{
   const verify=observeBrowser(page);await resumeOwner(page);
   await testCatalog({page,request},testInfo);
-  await page.setViewportSize({width:1440,height:900});
+  ownerCookies=await page.context().cookies();
+  verify();
+});
+
+test('site editor real publication workflows',async({page,request},testInfo)=>{
+  const verify=observeBrowser(page);await resumeOwner(page);
   await testSite({page,request},testInfo);
   ownerCookies=await page.context().cookies();
   verify();
@@ -138,6 +144,11 @@ test('public fixed shell and real locale navigation',async({page,browser},testIn
 test('fixed home content media and optional social publication',async({page,browser},testInfo)=>{
   await resumeOwner(page);
   await testPublicHome({page,browser},testInfo);
+});
+
+test('owner controlled collections and actual header/home destinations',async({page,browser},testInfo)=>{
+  await resumeOwner(page);
+  await testPublicCollections({page,browser},testInfo);
 });
 
 test('real core routes and keyboard catalog reflow in all eight themes',async({page},testInfo)=>{

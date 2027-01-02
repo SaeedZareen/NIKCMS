@@ -11,7 +11,7 @@ final class TemplateRegistry
     /** @return array<string,mixed> */
     public static function empty(string $key): array
     {
-        if ($key===self::SHARED) return ['brand'=>'','tagline'=>'','phone'=>'','email'=>'','address'=>'','copyright'=>'','logo_id'=>'','header'=>[],'footer'=>[],'external'=>[],'social_instagram'=>'','social_linkedin'=>'','social_aparat'=>'','social_whatsapp'=>''];
+        if ($key===self::SHARED) return ['brand'=>'','tagline'=>'','phone'=>'','email'=>'','address'=>'','copyright'=>'','logo_id'=>'','header'=>[],'footer'=>[],'external'=>[],'social_instagram'=>'','social_linkedin'=>'','social_aparat'=>'','social_whatsapp'=>'','collections'=>[]];
         $page=['title'=>'','slug'=>$key,'lead'=>'','body'=>'','seo_title'=>'','seo_description'=>''];
         return $key==='home'?$page+['hero_id'=>'','hero_alt'=>'','why_title'=>'','why_1_title'=>'','why_1_body'=>'','why_2_title'=>'','why_2_body'=>'','why_3_title'=>'','why_3_body'=>'']:$page;
     }
@@ -55,10 +55,17 @@ final class TemplateRegistry
             if(!$allowed||!filter_var($url,FILTER_VALIDATE_URL)||!is_array($parts)||($parts['scheme']??'')!=='https'||isset($parts['user'])||isset($parts['pass']))
                 throw new \DomainException('نشانی HTTPS شبکه اجتماعی با دامنه همان شبکه وارد شود.');
         }
-        foreach(['header'=>[4,8,4],'footer'=>[8]] as $zone=>$limits){
+        $collections=$input['collections']??[];
+        if(!is_array($collections))throw new \DomainException('ساختار دسته ها معتبر نیست.');
+        $document['collections']=CatalogCollections::normalize($collections);
+        foreach(['header'=>[4,8,5],'footer'=>[8]] as $zone=>$limits){
             $rows=$input[$zone]??[];
             if(!is_array($rows))throw new \DomainException('تعداد لینک ها معتبر نیست.');
             $used=[];$document[$zone]=self::menuRows($rows,$limits,$used);
+        }
+        foreach(['header','footer'] as $zone)foreach(self::menuTargets($document[$zone]) as $target){
+            $collection=CatalogCollections::targetKey($target);
+            if($collection!==null&&!isset($document['collections'][$collection]))throw new \DomainException('ابتدا نگاشت دسته مقصد را مشخص کنید.');
         }
         // External brand-group links are explicitly limited to HTTPS.
         $external=$input['external']??[];
@@ -133,7 +140,7 @@ final class TemplateRegistry
     /** @param list<string> $used */
     private static function validateLink(string $label,string $target,array &$used):void
     {
-        if($label===''||mb_strlen($label)>80||($target!=='catalog'&&!isset(self::PAGES[$target])&&!preg_match('/\Aproduct:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\z/',$target)))throw new \DomainException('عنوان و مقصد معتبر را انتخاب کنید.');
+        if($label===''||mb_strlen($label)>80||($target!=='catalog'&&CatalogCollections::targetKey($target)===null&&!isset(self::PAGES[$target])&&!preg_match('/\Aproduct:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\z/',$target)))throw new \DomainException('عنوان و مقصد معتبر را انتخاب کنید.');
         if(in_array($target,$used,true))throw new \DomainException('مقصد تکراری است.');
         $used[]=$target;
     }

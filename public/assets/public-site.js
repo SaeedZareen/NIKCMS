@@ -41,3 +41,26 @@ for(const header of document.querySelectorAll('[data-site-header]')){
   });
   document.addEventListener('pointerdown',event=>{if(!header.contains(event.target))closeDetails();});
 }
+
+// Keyboard-focusable category links already work without JS. Enhance only
+// when the real rail overflows; scroll the rail, never the surrounding page.
+for(const section of document.querySelectorAll('[data-category-section]')){
+  const rail=section.querySelector('.home-category-rail');
+  const controls=section.querySelector('[data-category-actions]');
+  const back=section.querySelector('[data-category-prev]'),next=section.querySelector('[data-category-next]');
+  if(!rail||!controls||!back||!next)continue;
+  const refresh=()=>{
+    const max=Math.max(0,rail.scrollWidth-rail.clientWidth),pos=Math.abs(rail.scrollLeft);
+    controls.hidden=max<2;back.disabled=pos<2;next.disabled=pos>=max-2;
+  };
+  const slide=forward=>{
+    const rtl=getComputedStyle(rail).direction==='rtl';
+    rail.scrollBy({left:(forward?1:-1)*(rtl?-1:1)*Math.max(120,rail.clientWidth*.8),behavior:'auto'});
+    refresh();
+  };
+  back.addEventListener('click',()=>slide(false));next.addEventListener('click',()=>slide(true));
+  rail.addEventListener('scroll',refresh,{passive:true});
+  if('ResizeObserver' in window)new ResizeObserver(refresh).observe(rail);
+  else window.addEventListener('resize',refresh);
+  refresh();
+}

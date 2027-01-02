@@ -246,6 +246,8 @@ with tempfile.TemporaryDirectory(prefix='nikcms-http-fixture-') as tmp:
     assert 'Migrated fixture' in listing and listing.count('class="catalog-card"')==1
     assert 'id="facet-category"' not in listing
     call(route('/products',locale='en',category='category_2'),expected=400,opener=client())
+    call(route('/products',locale='en',collection='interior'),expected=404,opener=client())
+    call(route('/products',locale='en',collection='unknown'),expected=404,opener=client())
     assert 'noindex' in headers.get('X-Robots-Tag','')
     noresults,_=call(route('/products',locale='en',q='SCALE-0999'),opener=client())
     assert 'No published products match.' in noresults and 'class="catalog-card"' not in noresults

@@ -224,3 +224,22 @@ html{font-family:Vazirmatn,"Noto Sans",system-ui,sans-serif;background:#f8fafc;c
 .site-menu-group>summary::after{border:0;border-bottom:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:rotate(45deg)}
 .site-menu-group[open]>summary::after{transform:rotate(225deg)}
 @media(max-width:700px){.home-hero,.home-why-grid{grid-template-columns:1fr}.home-hero-visual{min-height:0}.home-hero-img{height:auto;max-height:320px;aspect-ratio:16/9}.home-hero-copy{padding:24px;gap:14px}.home-why-card{padding:16px}.home-group-grid a{min-height:64px;padding:12px;font-size:15px}}
+.home-category-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-block-end:12px}
+.home-category-heading h2{color:var(--site-inverse);font-size:22px;font-weight:600;margin:0}
+.home-category-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}.home-category-actions[hidden]{display:none}
+.home-category-actions button{width:44px;height:44px;border:1px solid var(--site-outline);border-radius:6px;background:var(--site-paper);color:var(--site-brand);font:inherit;font-size:26px;line-height:1;cursor:pointer}
+.home-category-actions button:disabled{opacity:.55;cursor:default}
+.home-category-actions button span{display:inline-block}html[dir=rtl] .home-category-actions button span{transform:rotate(180deg)}
+.home-category-rail{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(148px,1fr);overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x proximity;scroll-padding-inline:4px;gap:12px;padding:4px 4px 10px}
+.home-category{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:16px;min-height:110px;border:1px solid var(--site-outline);background:var(--site-paper);border-radius:8px;color:var(--site-brand);text-decoration:none;scroll-snap-align:start}
+.home-category svg{width:24px;height:24px}.home-category:hover{text-decoration:underline}
+@media(min-width:901px){.catalog-facets{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}}
+@media(max-width:900px){.catalog-facets .catalog-facet:last-child:nth-child(odd){grid-column:1/-1}}
+
+@media(max-width:520px){.home-category-heading{gap:8px}.home-category-heading h2{font-size:18px}.home-category-actions{gap:4px}.home-category-actions button{width:40px;height:40px}}
+/* Physical chevrons with logical direction, independent of bidi glyph mirroring. */
+.home-category-actions button span{font-size:0;width:8px;height:8px;border-right:1.75px solid currentColor;border-bottom:1.75px solid currentColor;vertical-align:middle}
+.home-category-actions [data-category-prev] span{transform:rotate(135deg)}
+.home-category-actions [data-category-next] span{transform:rotate(-45deg)}
+html[dir=rtl] .home-category-actions [data-category-prev] span{transform:rotate(-45deg)}
+html[dir=rtl] .home-category-actions [data-category-next] span{transform:rotate(135deg)}
