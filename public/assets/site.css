@@ -237,3 +237,9 @@ html{font-family:Vazirmatn,"Noto Sans",system-ui,sans-serif;background:#f8fafc;c
 @media(max-width:900px){.catalog-facets .catalog-facet:last-child:nth-child(odd){grid-column:1/-1}}
 
 @media(max-width:520px){.home-category-heading{gap:8px}.home-category-heading h2{font-size:18px}.home-category-actions{gap:4px}.home-category-actions button{width:40px;height:40px}}
+/* Physical chevrons with logical direction, independent of bidi glyph mirroring. */
+.home-category-actions button span{font-size:0;width:8px;height:8px;border-right:1.75px solid currentColor;border-bottom:1.75px solid currentColor;vertical-align:middle}
+.home-category-actions [data-category-prev] span{transform:rotate(135deg)}
+.home-category-actions [data-category-next] span{transform:rotate(-45deg)}
+html[dir=rtl] .home-category-actions [data-category-prev] span{transform:rotate(-45deg)}
+html[dir=rtl] .home-category-actions [data-category-next] span{transform:rotate(135deg)}

@@ -75,8 +75,13 @@ export async function testPublicCollections({page,browser},testInfo){
     await pub.locator('#site-main-nav > details > summary').first().click();
     await pub.getByText('دسته ها',{exact:true}).click();
     await expect(pub.locator('.site-menu-nested[open] > .site-submenu a')).toHaveCount(5);
-    await pub.screenshot({path:testInfo.outputPath('header-five-category-leaves.png'),fullPage:true});
-    await pub.getByRole('link',{name:'پیوند دسته interior'}).click();
+    // A full-page Chromium screenshot can temporarily change the viewport and
+    // close responsive disclosures. Capture the actual visible header viewport.
+    await pub.screenshot({path:testInfo.outputPath('header-five-category-leaves.png'),fullPage:false});
+    await expect(pub.locator('#site-main-nav > details').first()).toHaveAttribute('open','');
+    const firstDestination=pub.getByRole('link',{name:'پیوند دسته interior'});
+    await expect(firstDestination).toBeVisible();
+    await firstDestination.click({timeout:10000});
     await expect(pub.locator('h1')).toHaveText('دسته آزمایشی 1');
     // Filter scope cannot be overridden by another query parameter.
     await pub.goto(catalog('interior',{q:'SCOPE-'}));
