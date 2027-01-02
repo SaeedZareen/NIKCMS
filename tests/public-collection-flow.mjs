@@ -92,6 +92,14 @@ export async function testPublicCollections({page,browser},testInfo){
     await expect(firstDestination).toBeVisible();
     await firstDestination.click({timeout:10000});
     await expect(pub.locator('h1')).toHaveText('دسته آزمایشی 1');
+    // Conflict notices must not insert a full-width grid item between fields.
+    await expect(pub.locator('.catalog-facet')).toHaveCount(5);
+    expect(await pub.locator('.catalog-controls').evaluate(el=>{
+      const fields=[...el.querySelectorAll('.catalog-facet select')].map(e=>e.getBoundingClientRect());
+      const notice=el.querySelector('.catalog-facet-notice').getBoundingClientRect();
+      return fields.every(r=>Math.abs(r.top-fields[0].top)<=1)&&notice.top>=Math.max(...fields.map(r=>r.bottom));
+    })).toBe(true);
+    await pub.screenshot({path:testInfo.outputPath('collection-filter-conflict-desktop.png'),fullPage:false});
     const absolute=target=>new URL(target,'https://fixture.example').href;
     await expect(pub.locator('link[rel=canonical]')).toHaveAttribute('href',absolute(catalog('interior')));
     await expect(pub.locator('link[rel=alternate][hreflang]')).toHaveCount(1);
@@ -121,11 +129,14 @@ export async function testPublicCollections({page,browser},testInfo){
     const enLayout=path('/admin/site/edit',{key:'layout',locale:'en'});
     const enCollection=path('/products',{locale:'en',collection:'interior'});
     await page.goto(enLayout);
+    // English had no saved layout; establish its required brand via the actual UI.
+    await page.locator('#site-brand').fill('English fixture brand');
     await page.getByRole('tab',{name:'دسته بندی',exact:true}).click();
     await page.locator('#collection-row-interior summary').click();
     await page.locator('#collection-interior-label').fill('Interior fixture');
     await page.locator('#collection-interior-location').selectOption('location_1');
     await page.locator('#collection-interior-base').selectOption('base_2');
+    expect(await page.locator('form:has(#site-brand)').evaluate(f=>f.checkValidity())).toBe(true);
     await submit('ذخیره پیش نویس','/admin/site/edit');
     expect((await guest.request.get(enCollection)).status()).toBe(404);
     await submit('انتشار پیش نویس','/admin/site/publish');
