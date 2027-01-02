@@ -11,8 +11,9 @@ final class TemplateRegistry
     /** @return array<string,mixed> */
     public static function empty(string $key): array
     {
-        if ($key===self::SHARED) return ['brand'=>'','tagline'=>'','phone'=>'','email'=>'','address'=>'','copyright'=>'','logo_id'=>'','header'=>[],'footer'=>[],'external'=>[]];
-        return ['title'=>'','slug'=>$key,'lead'=>'','body'=>'','seo_title'=>'','seo_description'=>''];
+        if ($key===self::SHARED) return ['brand'=>'','tagline'=>'','phone'=>'','email'=>'','address'=>'','copyright'=>'','logo_id'=>'','header'=>[],'footer'=>[],'external'=>[],'social_instagram'=>'','social_linkedin'=>'','social_aparat'=>'','social_whatsapp'=>''];
+        $page=['title'=>'','slug'=>$key,'lead'=>'','body'=>'','seo_title'=>'','seo_description'=>''];
+        return $key==='home'?$page+['hero_id'=>'','hero_alt'=>'','why_title'=>'','why_1_title'=>'','why_1_body'=>'','why_2_title'=>'','why_2_body'=>'','why_3_title'=>'','why_3_body'=>'']:$page;
     }
     public static function slug(string $value): bool
     {
@@ -22,8 +23,9 @@ final class TemplateRegistry
     public static function validate(string $key,array $input): array
     {
         if (!self::valid($key)) throw new \DomainException('قالب معتبر نیست.');
-        $fields=$key===self::SHARED?['brand'=>120,'tagline'=>160,'phone'=>40,'email'=>254,'address'=>400,'copyright'=>160]:
+        $fields=$key===self::SHARED?['brand'=>120,'tagline'=>160,'phone'=>40,'email'=>254,'address'=>400,'copyright'=>160,'social_instagram'=>512,'social_linkedin'=>512,'social_aparat'=>512,'social_whatsapp'=>512]:
             ['title'=>250,'slug'=>180,'lead'=>500,'body'=>18000,'seo_title'=>250,'seo_description'=>500];
+        if($key==='home')$fields+=['hero_id'=>18,'hero_alt'=>250,'why_title'=>160,'why_1_title'=>120,'why_1_body'=>500,'why_2_title'=>120,'why_2_body'=>500,'why_3_title'=>120,'why_3_body'=>500];
         $document=[];
         foreach($fields as $field=>$limit) {
             $value=$input[$field]??'';
@@ -32,6 +34,12 @@ final class TemplateRegistry
         }
         if ($key!==self::SHARED) {
             if ($document['title']===''||$document['body']===''||!self::slug($document['slug'])) throw new \DomainException('عنوان، آدرس و متن الزامی هستند.');
+            if($key==='home'){
+                if(($document['hero_id']!==''&&!preg_match('/\A[1-9][0-9]{0,17}\z/',$document['hero_id']))||
+                    ($document['hero_id']===''&&$document['hero_alt']!==''))throw new \DomainException('تصویر یا متن جایگزین خانه معتبر نیست.');
+                for($i=1;$i<=3;$i++)if(($document['why_'.$i.'_title']==='')!==($document['why_'.$i.'_body']===''))
+                    throw new \DomainException('عنوان و توضیح هر ویژگی را کامل کنید.');
+            }
             return $document;
         }
         $logo=$input['logo_id']??'';
@@ -39,6 +47,14 @@ final class TemplateRegistry
         $document['logo_id']=$logo;
         if($document['brand']===''||($document['email']!==''&&!filter_var($document['email'],FILTER_VALIDATE_EMAIL))||
            ($document['phone']!==''&&!preg_match('/\A[+0-9 ()-]{3,40}\z/',$document['phone']))) throw new \DomainException('نام برند یا اطلاعات تماس معتبر نیست.');
+        foreach(['instagram'=>['instagram.com'],'linkedin'=>['linkedin.com'],'aparat'=>['aparat.com'],'whatsapp'=>['whatsapp.com','wa.me']] as $platform=>$domains){
+            $url=$document['social_'.$platform];if($url==='')continue;
+            $parts=parse_url($url);
+            $host=is_array($parts)?strtolower((string)($parts['host']??'')):'';
+            $allowed=false;foreach($domains as $domain)if($host===$domain||str_ends_with($host,'.'.$domain))$allowed=true;
+            if(!$allowed||!filter_var($url,FILTER_VALIDATE_URL)||!is_array($parts)||($parts['scheme']??'')!=='https'||isset($parts['user'])||isset($parts['pass']))
+                throw new \DomainException('نشانی HTTPS شبکه اجتماعی با دامنه همان شبکه وارد شود.');
+        }
         foreach(['header'=>[4,8,4],'footer'=>[8]] as $zone=>$limits){
             $rows=$input[$zone]??[];
             if(!is_array($rows))throw new \DomainException('تعداد لینک ها معتبر نیست.');

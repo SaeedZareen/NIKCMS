@@ -8,14 +8,14 @@ use PDO;
 final readonly class MediaStore
 {
     public const MAX_BYTES=6291456;
+    private const SITE_IMAGE_ID="CASE r.template_key WHEN 'layout' THEN JSON_UNQUOTE(JSON_EXTRACT(r.document,'$.logo_id')) WHEN 'home' THEN JSON_UNQUOTE(JSON_EXTRACT(r.document,'$.hero_id')) ELSE NULL END";
     public function __construct(private PDO $db,private string $storage){}
     /** @return list<array<string,mixed>> */
     public function list():array
     {
         return $this->db->query("SELECT m.id,m.label,m.mime,m.bytes,m.width,m.height,m.created_at,m.description,m.alt_hint,
           (SELECT COUNT(*) FROM nk_product_revision_media p WHERE p.media_id=m.id)
-          +(SELECT COUNT(*) FROM nk_site_revisions r WHERE r.template_key='layout'
-              AND BINARY JSON_UNQUOTE(JSON_EXTRACT(r.document,'$.logo_id'))=BINARY CAST(m.id AS CHAR)) AS reference_count
+          +(SELECT COUNT(*) FROM nk_site_revisions r WHERE BINARY (".self::SITE_IMAGE_ID.")=BINARY CAST(m.id AS CHAR)) AS reference_count
           FROM nk_site_media m ORDER BY m.id DESC LIMIT 200")->fetchAll();
     }
     /** @return array<string,mixed>|null */
@@ -98,14 +98,12 @@ final readonly class MediaStore
           JOIN nk_product_locales p ON p.product_id=r.product_id AND p.locale=r.locale
           JOIN nk_languages l ON l.code=r.locale WHERE m.media_id=? ORDER BY r.id DESC,m.role,m.position LIMIT 100");
         $q->execute([$id]);$products=$q->fetchAll();
-        $count=$this->db->prepare("SELECT COUNT(*) FROM nk_site_revisions WHERE template_key='layout'
-          AND BINARY JSON_UNQUOTE(JSON_EXTRACT(document,'$.logo_id'))=BINARY ?");
+        $count=$this->db->prepare("SELECT COUNT(*) FROM nk_site_revisions r WHERE BINARY (".self::SITE_IMAGE_ID.")=BINARY ?");
         $count->execute([(string)$id]);$total+=(int)$count->fetchColumn();
-        $q=$this->db->prepare("SELECT r.locale,r.revision,JSON_UNQUOTE(JSON_EXTRACT(r.document,'$.brand')) AS title,
+        $q=$this->db->prepare("SELECT r.template_key,r.locale,r.revision,CASE r.template_key WHEN 'layout' THEN JSON_UNQUOTE(JSON_EXTRACT(r.document,'$.brand')) ELSE JSON_UNQUOTE(JSON_EXTRACT(r.document,'$.title')) END AS title,
           CASE WHEN r.id=d.published_id THEN 'published' WHEN r.id=d.draft_id THEN 'draft' ELSE 'history' END AS status,l.enabled
           FROM nk_site_revisions r JOIN nk_site_documents d ON d.template_key=r.template_key AND d.locale=r.locale
-          JOIN nk_languages l ON l.code=r.locale WHERE r.template_key='layout'
-          AND BINARY JSON_UNQUOTE(JSON_EXTRACT(r.document,'$.logo_id'))=BINARY ? ORDER BY r.id DESC LIMIT 100");
+          JOIN nk_languages l ON l.code=r.locale WHERE BINARY (".self::SITE_IMAGE_ID.")=BINARY ? ORDER BY r.id DESC LIMIT 100");
         $q->execute([(string)$id]);$layouts=$q->fetchAll();
         return ['products'=>$products,'layouts'=>$layouts,'count'=>$total];
     }
@@ -123,7 +121,7 @@ final readonly class MediaStore
             if(!is_string($digest))throw new \DomainException('فایل یافت نشد.');
             $q=$this->db->prepare('SELECT 1 FROM nk_product_revision_media WHERE media_id=? LIMIT 1');
             $q->execute([$id]);$used=$q->fetchColumn()!==false;
-            $q=$this->db->prepare("SELECT 1 FROM nk_site_revisions WHERE template_key='layout' AND BINARY JSON_UNQUOTE(JSON_EXTRACT(document,'$.logo_id'))=BINARY ? LIMIT 1");
+            $q=$this->db->prepare("SELECT 1 FROM nk_site_revisions r WHERE BINARY (".self::SITE_IMAGE_ID.")=BINARY ? LIMIT 1");
             $q->execute([(string)$id]);$used=$used||$q->fetchColumn()!==false;
             if($used)throw new \DomainException('فایل در یک نسخه یا تاریخچه استفاده شده و قابل خروج از کتابخانه نیست.');
             $q=$this->db->prepare('DELETE FROM nk_site_media WHERE id=?');$q->execute([$id]);
@@ -134,7 +132,7 @@ final readonly class MediaStore
 
     public function publicReference(int $id):bool
     {
-        $q=$this->db->prepare("SELECT 1 FROM nk_site_documents d JOIN nk_site_revisions r ON r.id=d.published_id JOIN nk_languages l ON l.code=d.locale AND l.enabled=1 WHERE d.template_key='layout' AND JSON_UNQUOTE(JSON_EXTRACT(r.document,'$.logo_id'))=? LIMIT 1");
+        $q=$this->db->prepare("SELECT 1 FROM nk_site_documents d JOIN nk_site_revisions r ON r.id=d.published_id JOIN nk_languages l ON l.code=d.locale AND l.enabled=1 WHERE BINARY (".self::SITE_IMAGE_ID.")=BINARY ? LIMIT 1");
         $q->execute([(string)$id]);if($q->fetchColumn()!==false)return true;
         $q=$this->db->prepare('SELECT 1 FROM nk_product_revision_media m JOIN nk_product_locales p ON p.published_id=m.revision_id JOIN nk_languages l ON l.code=p.locale AND l.enabled=1 WHERE m.media_id=? LIMIT 1');
         $q->execute([$id]);return $q->fetchColumn()!==false;

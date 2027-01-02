@@ -36,6 +36,22 @@ final class SiteContractTest extends TestCase
         self::assertSame('catalog',$doc['header'][0]['target']);
         self::assertFalse(TemplateRegistry::valid('catalog'));
     }
+    public function testHomeFixedFieldsAndSocialUrlContracts():void
+    {
+        $base=['title'=>'Home','slug'=>'home','body'=>'Intro'];
+        $doc=TemplateRegistry::validate('home',$base+['hero_id'=>'123','hero_alt'=>'Image','why_1_title'=>'A','why_1_body'=>'B']);
+        self::assertSame('123',$doc['hero_id']);
+        self::assertSame('B',$doc['why_1_body']);
+        self::assertSame('',TemplateRegistry::validate('home',$base)['hero_id']);
+        foreach([['hero_id'=>'bad'],['hero_alt'=>'Orphan alt'],['why_1_title'=>'Orphan title']] as $invalid){
+            try{TemplateRegistry::validate('home',$base+$invalid);self::fail('Invalid home accepted');}catch(DomainException){self::assertTrue(true);}
+        }
+        $layout=TemplateRegistry::validate('layout',['brand'=>'Example','social_instagram'=>'https://www.instagram.com/example/']);
+        self::assertSame('https://www.instagram.com/example/',$layout['social_instagram']);
+        foreach(['https://instagram.com.example.invalid/','http://instagram.com/example/','https://someone@instagram.com/example/'] as $bad){
+            try{TemplateRegistry::validate('layout',['brand'=>'Example','social_instagram'=>$bad]);self::fail('Invalid social URL accepted');}catch(DomainException){self::assertTrue(true);}
+        }
+    }
     public function testExternalUnsafeUrlRejected():void
     {
         $this->expectException(DomainException::class);

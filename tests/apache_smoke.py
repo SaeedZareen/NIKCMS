@@ -320,6 +320,29 @@ with tempfile.TemporaryDirectory(prefix='nikcms-thumb-http-') as temp:
     assert call(thumb,binary=True)[0]==private
     print('PASS: real GD thumbnail 640x480 -> 320x240, bytes',len(original),'->',len(private),'; cache integrity and revoked access')
 
+# Real home revision via owner HTTP; a historical product-only image becomes
+# public through the home reference only on publication and is revoked again.
+home_edit=route('/admin/site/edit',key='home',locale='fa')
+home_publish=route('/admin/site/publish',key='home',locale='fa')
+def save_home(image_id,alt):
+    html,_=call(home_edit)
+    version=re.search(r'name="version" value="([0-9]+)"',html).group(1)
+    call(home_edit,{'_csrf':csrf(html,1),'version':version,'title':'Home fixture','slug':'home-fixture','body':'Fixture introduction','hero_id':image_id,'hero_alt':alt},303)
+def publish_home():
+    html,_=call(home_edit)
+    version=re.search(r'name="version" value="([0-9]+)"',html).group(1)
+    revision=re.search(r'name="revision_id" value="([0-9]+)"',html).group(1)
+    call(home_publish,{'_csrf':csrf(html,2),'version':version,'revision_id':revision},303)
+save_home(str(large_id),'Synthetic home hero')
+call(full,expected=404,opener=client(),headers_extra={'If-None-Match':full_headers['ETag']})
+publish_home()
+home,_=call(route('/',locale='fa'),opener=client())
+assert 'class="home-hero-img"' in home and 'Synthetic home hero' in home
+recovered,headers=call(full,binary=True,opener=client());assert recovered==original
+save_home('','');publish_home()
+call(full,expected=404,opener=client(),headers_extra={'If-None-Match':headers['ETag']})
+print('PASS: home hero draft/publish/revoke via real HTTP, no private-media ETag bypass')
+
 call(route('/logout'),expected=405)
 # Logout CSRF is the first hidden input on the shell.
 call(route('/logout'),{'_csrf':csrf(appearance)},303)

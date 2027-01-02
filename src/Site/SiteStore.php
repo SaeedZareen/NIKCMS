@@ -92,11 +92,12 @@ final readonly class SiteStore
                     }
                 }
             }
-            if($key===TemplateRegistry::SHARED&&$content['logo_id']!==''){
+            $mediaId=match($key){TemplateRegistry::SHARED=>$content['logo_id'],'home'=>$content['hero_id'],default=>''};
+            if($mediaId!==''){
                 // Serialize a new historical reference against removal of an unused media row.
                 $q=$this->db->prepare('SELECT mime FROM nk_site_media WHERE id=? FOR UPDATE');
-                $q->execute([$content['logo_id']]);
-                if(!in_array($q->fetchColumn(),['image/png','image/jpeg','image/webp'],true))throw new \DomainException('لوگو یافت نشد.');
+                $q->execute([$mediaId]);
+                if(!in_array($q->fetchColumn(),['image/png','image/jpeg','image/webp'],true))throw new \DomainException('تصویر انتخاب شده یافت نشد.');
             }
             $q=$this->db->prepare('INSERT IGNORE INTO nk_site_documents(template_key,locale) VALUES(?,?)');$q->execute([$key,$locale]);
             $state=$this->lock($key,$locale);
