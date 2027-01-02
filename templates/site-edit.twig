@@ -19,7 +19,7 @@
 </div><noscript><p class="muted">برای جستجوی سایر محصولات جاوااسکریپت محلی لازم است. مقصدهای ثبت شده محفوظ هستند.</p></noscript>
 <div class="tabs site-tabs" id="layout-tabs">
 <nav role="tablist" aria-label="تنظیمات هدر و فوتر" aria-orientation="horizontal" data-variant="line">
-{% for tab,label in {'brand':'هویت برند','header':'هدر','footer':'فوتر'} %}<button type="button" role="tab" id="layout-tab-{{ tab }}" aria-controls="layout-panel-{{ tab }}" aria-selected="{{ loop.first?'true':'false' }}" tabindex="{{ loop.first?'0':'-1' }}">{{ label }}</button>{% endfor %}
+{% for tab,label in {'brand':'هویت برند','header':'هدر','footer':'فوتر','categories':'دسته بندی'} %}<button type="button" role="tab" id="layout-tab-{{ tab }}" aria-controls="layout-panel-{{ tab }}" aria-selected="{{ loop.first?'true':'false' }}" tabindex="{{ loop.first?'0':'-1' }}">{{ label }}</button>{% endfor %}
 </nav>
 <div role="tabpanel" id="layout-panel-brand" aria-labelledby="layout-tab-brand" tabindex="0" class="layout-brand-panel">
 <div class="form-grid">{% for name,label in {'brand':'نام برند','tagline':'توضیح برند','phone':'تلفن ثابت','email':'ایمیل','address':'نشانی','copyright':'متن حقوق نشر'} %}
@@ -43,7 +43,14 @@
 {% if zone=='header' %}<fieldset class="header-external"><legend>پیوندهای بیرونی نوار بالا</legend><div class="site-link-grid" data-menu-list="نوار بالا">{% for n in 0..1 %}{% set item=state.data.external[n]|default({'label':'','url':''}) %}<div class="form-grid" data-menu-row><input type="hidden" name="external[{{ n }}][position]" value="{{ n }}" data-menu-position>{% include 'menu-reorder-controls.twig' with {'position':n} %}<div class="field"><label class="label" data-menu-index-label="عنوان" for="external-label-{{ n }}">عنوان {{ n+1 }}</label><input id="external-label-{{ n }}" class="input" name="external[{{ n }}][label]" value="{{ item.label }}" maxlength="80"></div><div class="field"><label class="label" data-menu-index-label="نشانی HTTPS" for="external-url-{{ n }}">نشانی HTTPS {{ n+1 }}</label><input id="external-url-{{ n }}" class="input" name="external[{{ n }}][url]" value="{{ item.url }}" dir="ltr" maxlength="512"></div></div>{% endfor %}</div></fieldset>{% endif %}
 </div>
 {% endfor %}
-</div>
+<div role="tabpanel" id="layout-panel-categories" aria-labelledby="layout-tab-categories" tabindex="0" hidden>
+<p class="muted">نگاشت دسته ها را فقط از مقادیر واقعی نسخه های منتشر شده انتخاب کنید. هیچ دسته ای از عنوان محصول حدس زده نمی شود. برای فعال شدن عنوان و دست کم یک شرط انتخاب کنید؛ شرط ها همزمان اعمال می شوند.</p>
+{% set facet_labels={'category':'دسته Entry','chemistry':'نوع پوشش','gloss':'براقیت','location':'محل کاربرد','base':'پایه'} %}
+<div class="site-collection-grid">{% for key,default_label in collection_keys %}
+{% set item=state.data.collections[key]|default({'label':'','filters':{}}) %}<details class="site-collection-row" id="collection-row-{{ key }}"><summary>{{ default_label }}{% if item.label %}<span class="badge" data-variant="outline">نگاشت شده</span>{% endif %}</summary><div class="site-collection-content">
+<div class="field"><label class="label" for="collection-{{ key }}-label">عنوان نمایش در سایت</label><input id="collection-{{ key }}-label" class="input" name="collections[{{ key }}][label]" maxlength="80" placeholder="{{ default_label }}" dir="{{ language.direction }}" value="{{ item.label }}"></div>
+<div class="form-grid">{% for field,field_label in facet_labels %}{% set selected=item.filters[field]|default('') %}{% set options=collection_facets[field].options|default({}) %}<div class="field"><label class="label" for="collection-{{ key }}-{{ field }}">{{ field_label }}</label><select class="select" id="collection-{{ key }}-{{ field }}" name="collections[{{ key }}][filters][{{ field }}]"><option value="">بدون شرط</option>{% for id,label in options %}<option value="{{ id }}" {{ selected==id?'selected':'' }}>{{ label }}</option>{% endfor %}{% if selected != '' and options[selected] is not defined %}<option value="{{ selected }}" selected>شناسه قبلی (نیازمند بازبینی)</option>{% endif %}</select></div>{% endfor %}</div></div></details>{% endfor %}</div>
+</div></div>
 {% else %}
 <div class="form-grid"><div class="field"><label class="label" for="site-title">عنوان صفحه</label><input class="input" id="site-title" name="title" value="{{ state.data.title }}" dir="{{ language.direction }}" maxlength="250" required></div>
 <div class="field"><label class="label" for="site-slug">آدرس</label><input class="input" id="site-slug" name="slug" value="{{ state.data.slug }}" dir="ltr" maxlength="180" required></div></div>

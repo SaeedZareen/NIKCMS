@@ -3,12 +3,13 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ record.seo_title|default(record.title) }} | {{ shared.brand|default(site) }}</title><meta name="description" content="{{ record.seo_description }}">{% include 'public-seo.twig' %}<link rel="stylesheet" href="{{ asset('vendor/vazirmatn/400.css') }}"><link rel="stylesheet" href="{{ asset('vendor/noto-sans/400.css') }}"><link rel="stylesheet" href="{{ asset('site.css') }}"><script src="{{ asset('public-site.js') }}" defer></script></head>
 <body>{% if preview %}<div class="preview-strip" lang="fa" dir="rtl">پیش نمایش خصوصی <a href="{{ url('/admin/site/edit',{'key':key,'locale':language.code}) }}">بازگشت به ویرایش</a></div>{% endif %}
 {% include 'public-header.twig' %}
-{% set labels=language.code=='fa'?{'products':'مشاهده محصولات','group':'گروه برند','lang':'fa'}:{'products':'View products','group':'Brand group','lang':'en'} %}
+{% set labels=language.code=='fa'?{'products':'مشاهده محصولات','group':'گروه برند','categories':'دسته بندی محصولات','previous':'دسته قبلی','next':'دسته بعدی','lang':'fa'}:{'products':'View products','group':'Brand group','categories':'Product categories','previous':'Previous categories','next':'Next categories','lang':'en'} %}
 <main class="home-public" id="main">
 <section class="home-hero{% if not hero %} home-hero--text{% endif %}">
 <div class="home-hero-copy"><h1>{{ record.title }}</h1>{% if record.lead %}<p>{{ record.lead }}</p>{% endif %}<a class="home-primary" href="{{ shared.catalog_url }}" lang="{{ labels.lang }}">{{ labels.products }} {{ icon('arrow-up-right') }}</a></div>
 {% if hero %}<div class="home-hero-visual"><img class="home-hero-img" src="{{ url('/media',{'id':hero.id}) }}" alt="{{ record.hero_alt|default('') }}" width="{{ hero.width }}" height="{{ hero.height }}" fetchpriority="high"></div>{% endif %}
 </section>
+{% if shared.collections %}<section class="home-categories" data-category-section><div class="home-category-heading"><h2 lang="{{ labels.lang }}">{{ labels.categories }}</h2><div class="home-category-actions" hidden data-category-actions><button type="button" aria-controls="home-category-rail" aria-label="{{ labels.previous }}" data-category-prev lang="{{ labels.lang }}"><span aria-hidden="true">‹</span></button><button type="button" aria-controls="home-category-rail" aria-label="{{ labels.next }}" data-category-next lang="{{ labels.lang }}"><span aria-hidden="true">›</span></button></div></div><div class="home-category-rail" id="home-category-rail">{% for item in shared.collections %}<a class="home-category" href="{{ item.url }}">{{ icon('box') }}<span>{{ item.label }}</span></a>{% endfor %}</div></section>{% endif %}
 <section class="home-why">
 {% if record.why_title|default('') %}<h2>{{ record.why_title }}</h2>{% endif %}
 <p class="home-copy">{{ record.body }}</p>

@@ -10,9 +10,9 @@ final readonly class PublicCatalog
     public const PAGE_SIZE=12;
     public function __construct(private PDO $db){}
 
-    /** @param array<string,string> $filters
+    /** @param array<string,string> $filters @param array<string,string> $scope
      * @return array{rows:list<array<string,mixed>>,total:int,page:int,pages:int,facets:array<string,array{options:array<string,string>,limited:bool}>} */
-    public function browse(string $locale,string $query,string $sort,int $page,array $filters=[]):array
+    public function browse(string $locale,string $query,string $sort,int $page,array $filters=[],array $scope=[]):array
     {
         if(!mb_check_encoding($query,'UTF-8')||mb_strlen($query)>120||!in_array($sort,['name','recent'],true)||$page<1||$page>1000000)
             throw new \DomainException('درخواست جستجو معتبر نیست.');
@@ -35,8 +35,9 @@ final readonly class PublicCatalog
         $this->db->beginTransaction();
         try{
             $facets=(new PublicCatalogFacets($this->db))->choices($locale);
+            $constraint=PublicCatalogFacets::predicate($scope,$facets);
             $predicate=PublicCatalogFacets::predicate($filters,$facets);
-            $from.=$predicate['sql'];$params=array_merge($params,$predicate['params']);
+            $from.=$constraint['sql'].$predicate['sql'];$params=array_merge($params,$constraint['params'],$predicate['params']);
             $q=$this->db->prepare('SELECT COUNT(*)'.$from);$q->execute($params);
             $total=(int)$q->fetchColumn();
             $pages=max(1,(int)ceil($total/self::PAGE_SIZE));$page=min($page,$pages);

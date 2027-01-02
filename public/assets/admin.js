@@ -127,7 +127,7 @@ function refreshMenu(list){
   });
   if(list.dataset.menuPrefix){
     const add=list.parentElement.querySelector('button[data-menu-add-for]');
-    if(add){add.hidden=false;add.disabled=rows.length>=4;}
+    if(add){add.hidden=false;add.disabled=rows.length>=5;}
   }
 }
 document.querySelectorAll('[data-menu-list]').forEach(refreshMenu);
@@ -155,9 +155,9 @@ document.addEventListener('click',event=>{
   if(add instanceof HTMLButtonElement&&!add.disabled){
     const list=document.getElementById(add.dataset.menuAddFor);
     const template=document.getElementById('menu-leaf-template');
-    if(!list?.dataset.menuPrefix||!(template instanceof HTMLTemplateElement)||menuRows(list).length>=4)return;
+    if(!list?.dataset.menuPrefix||!(template instanceof HTMLTemplateElement)||menuRows(list).length>=5)return;
     const occupied=new Set(menuRows(list).map(row=>Number(row.dataset.menuSlot)));
-    const slot=[0,1,2,3].find(value=>!occupied.has(value));
+    const slot=[0,1,2,3,4].find(value=>!occupied.has(value));
     if(slot===undefined)return;
     const row=template.content.firstElementChild?.cloneNode(true);
     if(!(row instanceof HTMLElement))return;

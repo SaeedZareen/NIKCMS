@@ -458,12 +458,12 @@ export async function testSite({page,request},testInfo){
   const leafList=page.locator('#header-0-child-1-leaf-list');
   await expect(leafList.locator(':scope > [data-menu-row]')).toHaveCount(0);
   const addLeaf=childRow.getByRole('button',{name:'افزودن زیرپیوند',exact:true});
-  for(let i=0;i<4;i++)await addLeaf.click();
+  for(let i=0;i<5;i++)await addLeaf.click();
   await expect(addLeaf).toBeDisabled();
-  await expect(leafList.locator(':scope > [data-menu-row]')).toHaveCount(4);
-  await leafList.locator(':scope > [data-menu-row]').nth(3).getByRole('button',{name:'حذف زیرپیوند ردیف 4'}).click();
+  await expect(leafList.locator(':scope > [data-menu-row]')).toHaveCount(5);
+  await leafList.locator(':scope > [data-menu-row]').nth(4).getByRole('button',{name:'حذف زیرپیوند ردیف 5'}).click();
   await expect(addLeaf).toBeEnabled();
-  await expect(leafList.locator(':scope > [data-menu-row]')).toHaveCount(3);
+  await expect(leafList.locator(':scope > [data-menu-row]')).toHaveCount(4);
   await page.locator('#header-0-child-1-leaf-label-0').fill('Testprodukt');
   await page.locator('#header-0-child-1-leaf-target-0').selectOption('product:'+productId);
   await page.locator('#header-0-child-1-leaf-label-1').fill('Startseite');
