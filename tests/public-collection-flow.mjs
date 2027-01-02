@@ -14,7 +14,7 @@ export async function testPublicCollections({page,browser},testInfo){
   const mappings=[
     ['interior',{location:'location_1',base:'base_2'}],['exterior',{location:'location_2'}],
     ['plastic',{gloss:'gloss_3'}],['acrylic',{chemistry:'chemistry_2'}],['alkyd',{base:'base_1'}],
-    ['primer',{base:'base_2'}],['floor',{category:'category_2'}],['nano',{gloss:'gloss_1'}]
+    ['primer',{base:'base_2'}],['floor',{category:'category_2'}],['nano',{gloss:'gloss_3',chemistry:'chemistry_2'}]
   ];
   const submit=async(name,route,status=303)=>{
     const [response]=await Promise.all([
@@ -92,6 +92,16 @@ export async function testPublicCollections({page,browser},testInfo){
     await expect(firstDestination).toBeVisible();
     await firstDestination.click({timeout:10000});
     await expect(pub.locator('h1')).toHaveText('دسته آزمایشی 1');
+    const absolute=target=>new URL(target,'https://fixture.example').href;
+    await expect(pub.locator('link[rel=canonical]')).toHaveAttribute('href',absolute(catalog('interior')));
+    await expect(pub.locator('link[rel=alternate][hreflang]')).toHaveCount(1);
+    // Both predicates are independently available, but jointly match zero.
+    const emptyCollection=await pub.goto(catalog('nano'));
+    expect(emptyCollection.status()).toBe(200);
+    expect(emptyCollection.headers()['x-robots-tag']).toContain('noindex');
+    await expect(pub.locator('.catalog-count')).toHaveText('0 محصول');
+    await expect(pub.locator('.catalog-card')).toHaveCount(0);
+    await expect(pub.locator('link[rel=canonical]')).toHaveCount(0);
     // Filter scope cannot be overridden by another query parameter.
     await pub.goto(catalog('interior',{q:'SCOPE-'}));
     await expect(pub.locator('.catalog-card')).toHaveCount(4);
@@ -99,12 +109,31 @@ export async function testPublicCollections({page,browser},testInfo){
     await pub.locator('#facet-base').selectOption('base_1');
     await pub.getByRole('button',{name:'اعمال',exact:true}).click();
     await expect(pub.locator('.catalog-card')).toHaveCount(0);
+    await expect(pub.locator('meta[name=robots]')).toHaveAttribute('content','noindex,nofollow');
     await pub.getByRole('link',{name:'پاک کردن فیلترها',exact:true}).click();
     expect(new URL(pub.url()).searchParams.get('collection')).toBe('interior');
     await expect(pub.locator('.catalog-card')).toHaveCount(5);
     // No false alternate locale for a collection not published in that locale.
     await expect(pub.locator('.site-language a[hreflang=en]')).toHaveCount(0);
     expect((await guest.request.get(catalog('unknown'))).status()).toBe(404);
+    // An English mapping becomes an eligible reciprocal alternate only after
+    // publication, and only if its own joint scope has a real product.
+    const enLayout=path('/admin/site/edit',{key:'layout',locale:'en'});
+    const enCollection=path('/products',{locale:'en',collection:'interior'});
+    await page.goto(enLayout);
+    await page.getByRole('tab',{name:'دسته بندی',exact:true}).click();
+    await page.locator('#collection-row-interior summary').click();
+    await page.locator('#collection-interior-label').fill('Interior fixture');
+    await page.locator('#collection-interior-location').selectOption('location_1');
+    await page.locator('#collection-interior-base').selectOption('base_2');
+    await submit('ذخیره پیش نویس','/admin/site/edit');
+    expect((await guest.request.get(enCollection)).status()).toBe(404);
+    await submit('انتشار پیش نویس','/admin/site/publish');
+    await pub.goto(catalog('interior'));
+    await expect(pub.locator('link[rel=alternate][hreflang=en]')).toHaveAttribute('href',absolute(enCollection));
+    await pub.goto(enCollection);
+    await expect(pub.locator('link[rel=canonical]')).toHaveAttribute('href',absolute(enCollection));
+    await expect(pub.locator('link[rel=alternate][hreflang=fa]')).toHaveAttribute('href',absolute(catalog('interior')));
     await pub.setViewportSize({width:320,height:900});await pub.goto(home);
     const rail=pub.locator('#home-category-rail');
     await expect(pub.locator('[data-category-next]')).toBeVisible();
@@ -135,6 +164,9 @@ export async function testPublicCollections({page,browser},testInfo){
     await submit('انتشار فقط فارسی','/admin/products/publish');
     expect((await guest.request.get(catalog('interior'))).status()).toBe(404);
     expect((await guest.request.get(catalog('exterior'))).status()).toBe(200);
+    await pub.goto(enCollection);
+    await expect(pub.locator('link[rel=canonical]')).toHaveAttribute('href',absolute(enCollection));
+    await expect(pub.locator('link[rel=alternate][hreflang=fa]')).toHaveCount(0);
     await pub.goto(home);
     await expect(pub.locator('.home-category')).toHaveCount(7);
     await expect(pub.locator('a[href*="collection=interior"]')).toHaveCount(0);
