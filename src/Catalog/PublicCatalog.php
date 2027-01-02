@@ -1,0 +1,53 @@
+<?php
+declare(strict_types=1);
+namespace NikCms\Catalog;
+
+use PDO;
+
+/** Read surface over immutable, published locale revisions; never latest drafts. */
+final readonly class PublicCatalog
+{
+    public const PAGE_SIZE=12;
+    public function __construct(private PDO $db){}
+
+    /** @return array{rows:list<array<string,mixed>>,total:int,page:int,pages:int} */
+    public function browse(string $locale,string $query,string $sort,int $page):array
+    {
+        if(!mb_check_encoding($query,'UTF-8')||mb_strlen($query)>120||!in_array($sort,['name','recent'],true)||$page<1||$page>1000000)
+            throw new \DomainException('درخواست جستجو معتبر نیست.');
+        $from=' FROM nk_product_locales p
+          JOIN nk_languages l ON l.code=p.locale AND l.enabled=1
+          JOIN nk_product_revisions r ON r.id=p.published_id AND r.product_id=p.product_id AND r.locale=p.locale
+          JOIN nk_product_sources s ON s.product_id=p.product_id AND s.source_version=r.source_version
+          JOIN nk_product_routes a ON a.product_id=p.product_id AND a.locale=p.locale AND a.slug=r.slug
+          LEFT JOIN nk_product_revision_media m ON m.revision_id=r.id AND m.role=\'hero\' AND m.position=0
+          WHERE p.locale=?';
+        $params=[$locale];
+        if($query!==''){
+            $literal='%'.str_replace(['!','%','_'],['!!','!%','!_'],$query).'%';
+            $from.=" AND (r.title LIKE ? ESCAPE '!' OR s.source_code LIKE ? ESCAPE '!')";
+            $params[]=$literal;$params[]=$literal;
+        }
+        // Keep the count and selected page within the same consistent read.
+        $this->db->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        $this->db->beginTransaction();
+        try{
+            $q=$this->db->prepare('SELECT COUNT(*)'.$from);$q->execute($params);
+            $total=(int)$q->fetchColumn();
+            $pages=max(1,(int)ceil($total/self::PAGE_SIZE));$page=min($page,$pages);
+            $offset=($page-1)*self::PAGE_SIZE;
+            $order=$sort==='recent'?'r.id DESC,p.product_id':'r.title ASC,p.product_id';
+            $q=$this->db->prepare("SELECT r.title,r.slug,s.source_code,
+              JSON_EXTRACT(s.source_values,'$.packaging') AS packaging,
+              m.media_id AS hero_id,m.alt_text AS hero_alt
+              ".$from." ORDER BY ".$order.' LIMIT '.self::PAGE_SIZE.' OFFSET '.$offset);
+            $q->execute($params);$rows=$q->fetchAll();
+            foreach($rows as &$row){
+                $row['packaging']=json_decode((string)($row['packaging']??'[]'),true,flags:JSON_THROW_ON_ERROR);
+            }
+            unset($row);
+            $this->db->commit();
+            return ['rows'=>$rows,'total'=>$total,'page'=>$page,'pages'=>$pages];
+        }catch(\Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
+    }
+}

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="{{ language.code }}" dir="{{ language.direction }}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ labels.title }} | {{ shared.brand|default(site) }}</title>{% include 'public-seo.twig' %}<link rel="stylesheet" href="{{ asset('vendor/vazirmatn/400.css') }}"><link rel="stylesheet" href="{{ asset('vendor/noto-sans/400.css') }}"><link rel="stylesheet" href="{{ asset('site.css') }}"></head>
+<body>{% include 'public-header.twig' %}
+<main id="main" class="catalog-public">
+<header class="catalog-heading"><h1 lang="{{ labels.language }}">{{ labels.title }}</h1><p lang="{{ labels.language }}" class="catalog-count"><bdi>{{ listing.total }}</bdi> {{ labels.total }}</p></header>
+<form class="catalog-controls" action="{{ url('/')|split('?')[0] }}" method="get" lang="{{ labels.language }}">
+<input type="hidden" name="r" value="/products"><input type="hidden" name="locale" value="{{ language.code }}">
+<div class="catalog-search"><label for="catalog-query">{{ labels.search }}</label><input id="catalog-query" type="search" dir="auto" name="q" value="{{ query }}" maxlength="120"></div>
+<div><label for="catalog-order">{{ labels.sort }}</label><select id="catalog-order" name="sort"><option value="name" {{ sort=='name'?'selected':'' }}>{{ labels.name }}</option><option value="recent" {{ sort=='recent'?'selected':'' }}>{{ labels.recent }}</option></select></div>
+<div><label for="catalog-view">{{ labels.view }}</label><select id="catalog-view" name="view"><option value="grid" {{ mode=='grid'?'selected':'' }}>{{ labels.grid }}</option><option value="list" {{ mode=='list'?'selected':'' }}>{{ labels.list }}</option></select></div>
+<div class="catalog-actions"><button type="submit">{{ labels.submit }}</button><a href="{{ url('/products',{'locale':language.code}) }}">{{ labels.reset }}</a></div>
+</form>
+{% if listing.rows %}
+<div class="catalog-cards catalog-cards--{{ mode }}">
+{% for item in listing.rows %}
+<article class="catalog-card">
+{% if item.hero_id %}<div class="catalog-image"><img src="{{ url('/media',{'id':item.hero_id,'variant':'thumb'}) }}" alt="{{ item.hero_alt|default('') }}" loading="lazy" width="320" height="240"></div>{% endif %}
+<div class="catalog-card-body"><h2><a href="{{ url('/product',{'locale':language.code,'slug':item.slug}) }}">{{ item.title }}</a></h2>
+{% if item.source_code %}<p class="catalog-code"><bdi>{{ item.source_code }}</bdi></p>{% endif %}
+{% if item.packaging %}<p class="catalog-sizes" lang="{{ labels.language }}">{{ labels.packaging }}: {% for pack in item.packaging|slice(0,3) %}<bdi>{{ pack.quantity }} {{ pack.unit }}</bdi>{% if not loop.last %} · {% endif %}{% endfor %}{% if item.packaging|length>3 %} <bdi>+{{ item.packaging|length-3 }}</bdi>{% endif %}</p>{% endif %}
+<a class="catalog-detail" href="{{ url('/product',{'locale':language.code,'slug':item.slug}) }}" lang="{{ labels.language }}">{{ labels.detail }} <span class="catalog-sr">: {{ item.title }}</span></a>
+</div></article>{% endfor %}
+</div>
+{% else %}<p lang="{{ labels.language }}" class="catalog-empty">{{ labels.empty }}</p>{% endif %}
+{% if listing.pages>1 %}<nav class="catalog-pagination" aria-label="{{ labels.pages }}" lang="{{ labels.language }}">
+{% if previous %}<a rel="prev" href="{{ previous }}">{{ labels.previous }}</a>{% endif %}
+{% for p in pages %}{% if p.number==listing.page %}<span aria-current="page"><bdi>{{ p.number }}</bdi></span>{% else %}<a href="{{ p.url }}"><bdi>{{ p.number }}</bdi></a>{% endif %}{% endfor %}
+{% if next %}<a rel="next" href="{{ next }}">{{ labels.next }}</a>{% endif %}
+</nav>{% endif %}
+</main>{% include 'public-footer.twig' %}</body></html>

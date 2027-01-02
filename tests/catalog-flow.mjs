@@ -315,6 +315,11 @@ export async function testCatalog({page,request},testInfo){
   expect(unchangedPublic.status()).toBe(200);
   expect(await unchangedPublic.text()).toContain('<bdi>1 l</bdi>');
   expect(await unchangedPublic.text()).not.toContain('<bdi>2 l</bdi>');
+  const unchangedListing=await request.get(route('/products',{locale:'en',q:'FIXTURE-001'}));
+  expect(unchangedListing.status()).toBe(200);
+  expect(await unchangedListing.text()).toContain('<bdi>1 l</bdi>');
+  expect(await unchangedListing.text()).not.toContain('<bdi>2 l</bdi>');
+
   await submit('انتشار فقط English','/admin/products/publish',409);
   await expect(page.locator('body')).toContainText('نسخه فنی تغییر کرده است');
   await page.goto(route('/admin/products/edit',{id,locale:'en'}));

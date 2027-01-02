@@ -156,6 +156,7 @@ final readonly class SiteController
     }
     private function targetUrl(string $target,string $locale):?string
     {
+        if($target==='catalog')return $this->view->url('/products',['locale'=>$locale]);
         if(str_starts_with($target,'product:')){
             $slug=$this->store->productSlug(substr($target,8),$locale);
             return $slug===null?null:$this->view->url('/product',['locale'=>$locale,'slug'=>$slug]);

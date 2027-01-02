@@ -238,6 +238,19 @@ with tempfile.TemporaryDirectory(prefix='nikcms-http-fixture-') as tmp:
     call(route('/admin/products/import/commit'),{'_csrf':csrf(pending,2),'fingerprint':fingerprint},303,timeout=90)
     assert counts()==[1001,1001,2,1] and sql_value("SELECT COUNT(*) FROM nk_audit WHERE event='catalog.imported'")=='1'
     print('PASS: exact 53 MiB / 212 chunks, digest-bound private stage, tamper rejection, no DB writes before confirmation, atomic 1000 products, unchanged publication and idempotent repeat')
+    # Public catalog must not list the 1000 merely imported products.
+    listing,headers=call(route('/products',locale='en'),opener=client())
+    assert 'Migrated fixture' in listing and listing.count('class="catalog-card"')==1
+    assert 'noindex' in headers.get('X-Robots-Tag','')
+    noresults,_=call(route('/products',locale='en',q='SCALE-0999'),opener=client())
+    assert 'No published products match.' in noresults and 'class="catalog-card"' not in noresults
+    wildcard,_=call(route('/products',locale='en',q='MIG-%'),opener=client())
+    assert 'No published products match.' in wildcard
+    call(route('/products',locale='unknown'),expected=404,opener=client())
+    call(route('/products',locale='en',sort='unsafe'),expected=400,opener=client())
+    call(route('/products',locale='en'),data={},expected=405,opener=client())
+    print('PASS: published-only public catalog, literal search, anonymous route and method validation')
+
 
 # Rehearse a separate additive v4 -> v5 migration preserving a real
 # uploaded PNG and revision reference (only the isolated fixture DB).

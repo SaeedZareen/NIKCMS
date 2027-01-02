@@ -117,7 +117,7 @@ final class TemplateRegistry
     /** @param list<string> $used */
     private static function validateLink(string $label,string $target,array &$used):void
     {
-        if($label===''||mb_strlen($label)>80||(!isset(self::PAGES[$target])&&!preg_match('/\Aproduct:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\z/',$target)))throw new \DomainException('عنوان و مقصد معتبر را انتخاب کنید.');
+        if($label===''||mb_strlen($label)>80||($target!=='catalog'&&!isset(self::PAGES[$target])&&!preg_match('/\Aproduct:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\z/',$target)))throw new \DomainException('عنوان و مقصد معتبر را انتخاب کنید.');
         if(in_array($target,$used,true))throw new \DomainException('مقصد تکراری است.');
         $used[]=$target;
     }
