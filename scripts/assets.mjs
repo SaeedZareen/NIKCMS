@@ -14,7 +14,7 @@ for(const [pkg,name] of [['@fontsource/vazirmatn','vazirmatn'],['@fontsource/not
   await cp('node_modules/'+pkg+'/LICENSE',dir+'/LICENSE');
 }
 await mkdir(root+'/icons',{recursive:true});
-for(const icon of ['layout-dashboard','palette','log-out','menu','shield-check','box','check-circle','settings','globe','file-text','arrow-up-right']) await cp('node_modules/lucide-static/icons/'+icon+'.svg',root+'/icons/'+icon+'.svg');
+for(const icon of ['layout-dashboard','palette','log-out','menu','shield-check','box','check-circle','settings','globe','file-text','arrow-up-right','search','phone']) await cp('node_modules/lucide-static/icons/'+icon+'.svg',root+'/icons/'+icon+'.svg');
 await cp('node_modules/basecoat-css/LICENSE.md',root+'/BASECOAT-LICENSE.md');
 await cp('node_modules/lucide-static/LICENSE',root+'/LUCIDE-LICENSE');
 await build({entryPoints:['scripts/ui/catalog-table.mjs'],bundle:true,minify:true,format:'iife',outfile:root+'/catalog-table.js',legalComments:'eof'});
@@ -29,7 +29,7 @@ for(const pkg of ['datatables.net','datatables.net-dt','datatables.net-buttons',
 const files=[];
 async function traverse(d){for(const x of (await readdir(d,{withFileTypes:true})).sort((a,b)=>a.name.localeCompare(b.name))){const f=path.join(d,x.name);if(x.isDirectory())await traverse(f);else files.push({path:f.replace('public/',''),sha256:createHash('sha256').update(await readFile(f)).digest('hex')});}}
 await traverse(root);
-for(const f of ['public/assets/admin.css','public/assets/admin.js','public/assets/site.css','public/assets/catalog.css','public/assets/public-product.js'])files.push({path:f.replace('public/',''),sha256:createHash('sha256').update(await readFile(f)).digest('hex')});
+for(const f of ['public/assets/admin.css','public/assets/admin.js','public/assets/site.css','public/assets/catalog.css','public/assets/public-product.js','public/assets/public-site.js'])files.push({path:f.replace('public/',''),sha256:createHash('sha256').update(await readFile(f)).digest('hex')});
 const hash=createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0,20);
 await writeFile('public/assets/build.json',JSON.stringify({hash,files},null,2)+'\n');
 console.log('Local asset manifest',hash,files.length);

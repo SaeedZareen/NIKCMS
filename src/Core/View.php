@@ -28,7 +28,7 @@ final class View
         $this->twig->addFunction(new TwigFunction('asset', fn(string $file): string => $this->base.'/assets/'.$file.'?v='.$hash));
         $this->twig->addFunction(new TwigFunction('icon', static function(string $name) use($root): string {
             // Only source-authored, whitelisted names; SVGs built from Lucide package.
-            if (!in_array($name,['layout-dashboard','palette','log-out','menu','shield-check','box','check-circle','settings','globe','file-text','arrow-up-right'],true)) throw new \InvalidArgumentException('Invalid icon');
+            if (!in_array($name,['layout-dashboard','palette','log-out','menu','shield-check','box','check-circle','settings','globe','file-text','arrow-up-right','search','phone'],true)) throw new \InvalidArgumentException('Invalid icon');
             $svg = file_get_contents($root.'/public/assets/vendor/icons/'.$name.'.svg');
             if ($svg === false) throw new \RuntimeException('Missing build assets');
             return str_replace('<svg ', '<svg aria-hidden="true" focusable="false" ', $svg);

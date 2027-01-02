@@ -189,7 +189,8 @@ export async function testSite({page,request},testInfo){
   expect((await request.get(mediaUrl,{headers:{'If-None-Match':'"different"'}})).status()).toBe(200);
   expect(mediaResponse.headers()['cache-control']).toContain('no-store');
   await expect(page.locator('header nav > a')).toHaveCount(1); // unpublished contact omitted
-  await expect(page.locator('.site-topbar a')).toHaveAttribute('href','https://example.invalid/partner');
+  await expect(page.locator('.site-partners a')).toHaveAttribute('href','https://example.invalid/partner');
+  {const toggle=page.locator('[data-site-menu-toggle]');if(await toggle.isVisible()){await expect(toggle).toHaveAttribute('aria-expanded','false');await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','true');}}
   await page.getByText('Produkte',{exact:true}).click();
   await expect(page.getByRole('link',{name:'Testprodukt'})).toBeVisible();
   await page.getByRole('link',{name:'Testprodukt'}).click();
@@ -295,7 +296,9 @@ export async function testSite({page,request},testInfo){
   // The English routes remain published, but disabled German alternates vanish.
   const disabledLanguageUrl=page.url();
   await checkSeo(englishProduct,{en:englishProduct});
+  await expect(page.locator('.site-language a[hreflang=de]')).toHaveCount(0);
   await checkSeo(englishAbout,{en:englishAbout});
+  await expect(page.locator('.site-language a[hreflang=de]')).toHaveCount(0);
   await page.goto(disabledLanguageUrl);
   await page.screenshot({path:testInfo.outputPath('languages-desktop.png'),fullPage:true});
   await page.setViewportSize({width:390,height:844});
@@ -409,6 +412,7 @@ export async function testSite({page,request},testInfo){
   expect(await stillOldMenu.text()).not.toContain('Datenschutz');
   await page.getByRole('link',{name:'پیش نمایش',exact:true}).click();
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex,nofollow');
+  {const toggle=page.locator('[data-site-menu-toggle]');if(await toggle.isVisible()){await expect(toggle).toHaveAttribute('aria-expanded','false');await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','true');}}
   await page.getByText('Produkte',{exact:true}).click();
   await expect(page.locator('.site-submenu a').first()).toHaveText('Datenschutz');
   await expect(page.locator('.site-submenu a').nth(1)).toHaveText('Testprodukt');
@@ -417,11 +421,12 @@ export async function testSite({page,request},testInfo){
   await publish();
   await page.goto(publicPath('uber-uns'));
   await expect(page.locator('header nav > *').first().locator('summary')).toHaveText('Produkte');
+  {const toggle=page.locator('[data-site-menu-toggle]');if(await toggle.isVisible()){await expect(toggle).toHaveAttribute('aria-expanded','false');await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','true');}}
   await page.getByText('Produkte',{exact:true}).click();
   await expect(page.locator('.site-submenu a').first()).toHaveText('Datenschutz');
   await expect(page.locator('.site-submenu a').nth(1)).toHaveText('Testprodukt');
   await expect(page.locator('.site-submenu a')).toHaveCount(2);
-  await expect(page.locator('.site-topbar a').first()).toHaveText('Zweiter Partner');
+  await expect(page.locator('.site-partners a').first()).toHaveText('Zweiter Partner');
   await expect(page.locator('footer nav a').first()).toHaveText('Datenschutz');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
   await page.screenshot({path:testInfo.outputPath('menu-published-mobile.png'),fullPage:true});
@@ -486,6 +491,7 @@ export async function testSite({page,request},testInfo){
   const priorTree=await request.get(publicPath('uber-uns'));expect(await priorTree.text()).not.toContain('Produktgruppe');
   await page.getByRole('link',{name:'پیش نمایش',exact:true}).click();
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex,nofollow');
+  {const toggle=page.locator('[data-site-menu-toggle]');if(await toggle.isVisible()){await expect(toggle).toHaveAttribute('aria-expanded','false');await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','true');}}
   await page.getByText('Produkte',{exact:true}).click();
   await page.getByText('Produktgruppe',{exact:true}).click();
   await expect(page.locator('.site-menu-nested > .site-submenu a')).toHaveCount(2);
@@ -494,6 +500,7 @@ export async function testSite({page,request},testInfo){
   await page.getByRole('link',{name:'بازگشت به ویرایش'}).click();
   await publish();
   await page.goto(publicPath('uber-uns'));
+  {const toggle=page.locator('[data-site-menu-toggle]');if(await toggle.isVisible()){await expect(toggle).toHaveAttribute('aria-expanded','false');await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','true');}}
   await page.getByText('Produkte',{exact:true}).click();
   await page.getByText('Produktgruppe',{exact:true}).click();
   await expect(page.locator('.site-menu-nested > .site-submenu a')).toHaveCount(2);
@@ -584,6 +591,7 @@ export async function testMenuTargetScale({page,request},testInfo){
   expect(await groups.evaluateAll(elements=>elements.every(el=>el.querySelectorAll('option').length<=31))).toBe(true);
   await page.getByRole('link',{name:'پیش نمایش',exact:true}).click();
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex,nofollow');
+  {const toggle=page.locator('[data-site-menu-toggle]');if(await toggle.isVisible()){await expect(toggle).toHaveAttribute('aria-expanded','false');await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','true');}}
   await page.getByText('Produkte',{exact:true}).click();
   await page.getByText('Produktgruppe',{exact:true}).click();
   await expect(page.locator('.site-menu-nested > .site-submenu a')).toHaveCount(2);

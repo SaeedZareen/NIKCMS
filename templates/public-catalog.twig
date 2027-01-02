@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="{{ language.code }}" dir="{{ language.direction }}">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ labels.title }} | {{ shared.brand|default(site) }}</title>{% include 'public-seo.twig' %}<link rel="stylesheet" href="{{ asset('vendor/vazirmatn/400.css') }}"><link rel="stylesheet" href="{{ asset('vendor/noto-sans/400.css') }}"><link rel="stylesheet" href="{{ asset('site.css') }}"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ labels.title }} | {{ shared.brand|default(site) }}</title>{% include 'public-seo.twig' %}<link rel="stylesheet" href="{{ asset('vendor/vazirmatn/400.css') }}"><link rel="stylesheet" href="{{ asset('vendor/noto-sans/400.css') }}"><link rel="stylesheet" href="{{ asset('site.css') }}"><script src="{{ asset('public-site.js') }}" defer></script></head>
 <body>{% include 'public-header.twig' %}
 <main id="main" class="catalog-public">
 <header class="catalog-heading"><h1 lang="{{ labels.language }}">{{ labels.title }}</h1><p lang="{{ labels.language }}" class="catalog-count"><bdi>{{ listing.total }}</bdi> {{ labels.total }}</p></header>

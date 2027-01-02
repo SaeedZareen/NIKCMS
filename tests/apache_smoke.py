@@ -75,6 +75,8 @@ for theme in ['vega','nova','maia','lyra','mira','luma','sera','rhea']:
     call('/assets/vendor/'+theme+'.css')
 call('/assets/vendor/basecoat.js')
 call('/assets/public-product.js')
+call('/assets/public-site.js')
+call('/assets/vendor/icons/search.svg')
 call(route('/admin/appearance'),{'theme':'lyra'},403)
 appearance,_=call(route('/admin/appearance'))
 call(route('/admin/appearance'),{'theme':'lyra','_csrf':csrf(appearance,1)},303)

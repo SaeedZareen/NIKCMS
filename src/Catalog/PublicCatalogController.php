@@ -31,7 +31,7 @@ final readonly class PublicCatalogController
         for($i=max(1,$data['page']-2);$i<=min($data['pages'],$data['page']+2);$i++)
             $links[]=['number'=>$i,'url'=>$this->view->url('/products',$args+['page'=>(string)$i])];
         $response=$this->view->render('public-catalog.twig',$common+[
-            'language'=>$language,'shared'=>$this->site->publicLayout($locale),'listing'=>$data,
+            'language'=>$language,'shared'=>$this->site->publicLayout($locale,null,'/products'),'listing'=>$data,
             'labels'=>self::labels($locale),'selected'=>$selected,'query'=>$query,'sort'=>$sort,'mode'=>$mode,'pages'=>$links,
             'previous'=>$data['page']>1?$this->view->url('/products',$args+['page'=>(string)($data['page']-1)]):null,
             'next'=>$data['page']<$data['pages']?$this->view->url('/products',$args+['page'=>(string)($data['page']+1)]):null,
