@@ -102,7 +102,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
   .sidebar[data-side=right][aria-hidden=true]+.admin-main{width:100%;margin:0!important;transition:none!important}
 }
 .site-tabs{gap:16px;min-width:0}
-.site-tabs>[role=tablist]{display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.site-tabs>[role=tablist]{display:grid;width:100%;height:auto;flex-shrink:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 4px;align-items:stretch}
 .site-tabs>[role=tablist]>[role=tab]{min-height:40px;padding-inline:12px;justify-content:center;text-align:center}
 .site-tabs>[role=tabpanel][hidden]{display:none!important}
 .layout-brand-panel:not([hidden]){display:grid;gap:14px}

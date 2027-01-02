@@ -43,6 +43,15 @@ export async function testPublicCollections({page,browser},testInfo){
     }
     await page.setViewportSize({width:320,height:900});
     expect(await page.locator('#layout-tabs [role=tablist]').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
+    // Basecoat supplies a fixed one-line height: wrapped tabs and their line
+    // indicators must remain within their list, above the visible panel.
+    expect(await page.locator('#layout-tabs').evaluate(el=>{
+      const list=el.querySelector('[role=tablist]').getBoundingClientRect();
+      const panel=el.querySelector('[role=tabpanel]:not([hidden])').getBoundingClientRect();
+      const rows=Array.from(el.querySelectorAll('[role=tab]'),tab=>tab.getBoundingClientRect());
+      return rows.every(r=>r.top>=list.top-1&&r.bottom<=list.bottom+1)&&
+        rows[2].top>=rows[0].bottom+5&&panel.top>=Math.max(...rows.map(r=>r.bottom))+10;
+    })).toBe(true);
     await page.locator('#collection-row-interior summary').click();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
     await page.screenshot({path:testInfo.outputPath('collection-editor-320.png'),fullPage:false});

@@ -108,10 +108,15 @@ async function resumeOwner(page){
   await expect(page.getByRole('heading',{name:'حساب مالک',exact:true})).toBeVisible();
 }
 
-test('catalog and site editor real publication workflows',async({page,request},testInfo)=>{
+test('catalog editor real publication workflows',async({page,request},testInfo)=>{
   const verify=observeBrowser(page);await resumeOwner(page);
   await testCatalog({page,request},testInfo);
-  await page.setViewportSize({width:1440,height:900});
+  ownerCookies=await page.context().cookies();
+  verify();
+});
+
+test('site editor real publication workflows',async({page,request},testInfo)=>{
+  const verify=observeBrowser(page);await resumeOwner(page);
   await testSite({page,request},testInfo);
   ownerCookies=await page.context().cookies();
   verify();
