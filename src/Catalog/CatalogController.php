@@ -92,7 +92,7 @@ final readonly class CatalogController
         if ($record===null) return $this->error($common,404,'محصول منتشر نشده یا یافت نشد.');
         if($record['slug']!==$slug)return new RedirectResponse($this->view->url('/product',['locale'=>$locale,'slug'=>$record['slug']]),301);
         $seo=SeoLinks::build($this->view,(string)($common['seo_origin']??''),'/product',$locale,$this->locales->publishedLocales((string)$record['product_id']));
-        $response=$this->view->render('public-product.twig',$common+['title'=>$record['title'],'record'=>$record,'shared'=>$this->site?->publicLayout($locale),'seo'=>$seo]);
+        $response=$this->view->render('public-product.twig',$common+['title'=>$record['title'],'record'=>$record,'technical'=>ProductPresentation::from($record),'shared'=>$this->site?->publicLayout($locale),'seo'=>$seo]);
         if($seo['noindex'])$response->headers->set('X-Robots-Tag','noindex, nofollow');
         return $response;
     }
