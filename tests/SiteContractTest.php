@@ -30,6 +30,12 @@ final class SiteContractTest extends TestCase
         self::assertSame('product:'.$id,$doc['header'][0]['children'][0]['target']);
         self::assertSame('https://example.invalid/',$doc['external'][0]['url']);
     }
+    public function testCatalogIsTypedMenuTargetNotEditableGenericPage():void
+    {
+        $doc=TemplateRegistry::validate('layout',['brand'=>'Example','header'=>[['label'=>'Products','target'=>'catalog']]]);
+        self::assertSame('catalog',$doc['header'][0]['target']);
+        self::assertFalse(TemplateRegistry::valid('catalog'));
+    }
     public function testExternalUnsafeUrlRejected():void
     {
         $this->expectException(DomainException::class);

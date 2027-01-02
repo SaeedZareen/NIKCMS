@@ -1,3 +1,4 @@
+import {testPublicCatalog} from './public-catalog-flow.mjs';
 import {testSite,testMenuTargetScale} from './site-flow.mjs';
 import {testRoles} from './role-flow.mjs';
 import {testThemeTasks} from './theme-flow.mjs';
@@ -118,7 +119,13 @@ test('real role boundaries and large catalog navigation',async({page,request,bro
   await testRoles({page,request,browser},testInfo);
   await testCatalogScale({page},testInfo);
   await testMenuTargetScale({page,request},testInfo);
+  ownerCookies=await page.context().cookies();
   verify();
+});
+
+test('public published catalog and independent locales',async({page,browser},testInfo)=>{
+  await resumeOwner(page);
+  await testPublicCatalog({page,browser},testInfo);
 });
 
 test('real core routes and keyboard catalog reflow in all eight themes',async({page},testInfo)=>{

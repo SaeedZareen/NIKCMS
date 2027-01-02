@@ -4,7 +4,7 @@ namespace NikCms\Core;
 
 use NikCms\Auth\Authentication;
 use NikCms\Site\{SiteSchema,SiteStore,SiteController,MediaStore,MediaMetadataSchema};
-use NikCms\Catalog\{CatalogSchema,CatalogHistorySchema,CatalogStore,ProductLocales,ImportStage,ChunkedEntryUpload,CatalogController};
+use NikCms\Catalog\{CatalogSchema,CatalogHistorySchema,CatalogStore,ProductLocales,ImportStage,ChunkedEntryUpload,CatalogController,PublicCatalog,PublicCatalogController};
 use Symfony\Component\HttpFoundation\{Request,Response,RedirectResponse};
 use Symfony\Component\Routing\{Route,RouteCollection,RequestContext};
 use Symfony\Component\Routing\Matcher\UrlMatcher;
@@ -48,6 +48,7 @@ final class Kernel
             'product_preview'=>['/admin/products/preview',['GET']],
             'product_publish'=>['/admin/products/publish',['POST']],
             'public_product'=>['/product',['GET']],
+            'public_catalog'=>['/products',['GET']],
             'public_page'=>['/page',['GET']],
             'public_media'=>['/media',['GET']],
             'site_media'=>['/admin/site/media',['GET','POST']],
@@ -97,6 +98,10 @@ final class Kernel
         $theme=$settings->get('theme');
         $theme=Theme::valid($theme) ? $theme : Theme::DEFAULT;
         $common=['site'=>$site,'theme'=>$theme,'user'=>$user,'route'=>$name,'seo_origin'=>$settings->canonicalOrigin()];
+        if ($name === 'public_catalog' && $schema===MediaMetadataSchema::VERSION) {
+            $siteController=new SiteController(new SiteStore($db),$this->view,$this->csrf,new MediaStore($db,$this->config->storage));
+            return (new PublicCatalogController(new PublicCatalog($db),new ProductLocales($db),$siteController,$this->view))->browse($request,$common);
+        }
         if ($name === 'public_product' && $schema===MediaMetadataSchema::VERSION) {
             $catalog=new CatalogController(new CatalogStore($db),new ProductLocales($db),new ImportStage($this->config->storage),$this->view,$this->csrf,new SiteController(new SiteStore($db),$this->view,$this->csrf,new MediaStore($db,$this->config->storage)));
             return $catalog->publicPage($request->query->getString('locale'),$request->query->getString('slug'),$common);
@@ -108,7 +113,7 @@ final class Kernel
             return $name==='home'?$public->home($locale,$common):$public->publicPage($locale,$request->query->getString('slug'),$common);
         }
         if ($name === 'home') return $this->view->render('private.twig', $common);
-        if ($name === 'public_page' || $name === 'public_product') return $this->error(503);
+        if ($name === 'public_page' || $name === 'public_product' || $name === 'public_catalog') return $this->error(503);
         if ($name === 'login') {
             if ($user!==null) return $this->redirect('/admin');
             if ($request->isMethod('POST')) {
