@@ -30,7 +30,7 @@ final readonly class PublicCatalogFacets
               JOIN nk_product_sources s ON s.product_id=p.product_id AND s.source_version=r.source_version
               JOIN nk_product_routes a ON a.product_id=p.product_id AND a.locale=p.locale AND a.slug=r.slug
               JOIN nk_catalog_imports i ON i.id=s.import_id
-              JOIN JSON_TABLE(i.metadata_json, '$.lists.$field[*]' COLUMNS(
+              JOIN JSON_TABLE(i.metadata_json, '$.lists.{$field}[*]' COLUMNS(
                 option_id VARCHAR(255) PATH '$.id' NULL ON EMPTY NULL ON ERROR,
                 option_label VARCHAR(1024) PATH '$.label' NULL ON EMPTY NULL ON ERROR
               )) f ON $value
