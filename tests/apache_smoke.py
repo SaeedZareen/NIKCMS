@@ -245,6 +245,7 @@ with tempfile.TemporaryDirectory(prefix='nikcms-http-fixture-') as tmp:
     listing,headers=call(route('/products',locale='en'),opener=client())
     assert 'Migrated fixture' in listing and listing.count('class="catalog-card"')==1
     assert 'id="facet-category"' not in listing
+    assert 'class="catalog-badges"' not in listing  # no historical taxonomy metadata
     call(route('/products',locale='en',category='category_2'),expected=400,opener=client())
     call(route('/products',locale='en',collection='interior'),expected=404,opener=client())
     call(route('/products',locale='en',collection='unknown'),expected=404,opener=client())

@@ -43,17 +43,53 @@ final readonly class PublicCatalog
             $pages=max(1,(int)ceil($total/self::PAGE_SIZE));$page=min($page,$pages);
             $offset=($page-1)*self::PAGE_SIZE;
             $order=$sort==='recent'?'r.id DESC,p.product_id':'r.title ASC,p.product_id';
-            $q=$this->db->prepare("SELECT r.title,r.slug,s.source_code,
+            // Select only the classification paths, not whole source records
+            // (which may contain large Entry media/document values).
+            $badgeProjection='';
+            foreach(array_keys(ProductPresentation::BADGE_FIELDS) as $field)
+                $badgeProjection.=", JSON_EXTRACT(s.source_values,'$.$field') AS badge_$field";
+            $q=$this->db->prepare("SELECT r.title,r.slug,s.source_code,s.import_id,
               JSON_EXTRACT(s.source_values,'$.packaging') AS packaging,
-              m.media_id AS hero_id,m.alt_text AS hero_alt
+              m.media_id AS hero_id,m.alt_text AS hero_alt".$badgeProjection."
               ".$from." ORDER BY ".$order.' LIMIT '.self::PAGE_SIZE.' OFFSET '.$offset);
             $q->execute($params);$rows=$q->fetchAll();
-            foreach($rows as &$row){
-                $row['packaging']=json_decode((string)($row['packaging']??'[]'),true,flags:JSON_THROW_ON_ERROR);
-            }
-            unset($row);
+            $this->presentCards($rows);
             $this->db->commit();
             return ['rows'=>$rows,'total'=>$total,'page'=>$page,'pages'=>$pages,'facets'=>$facets];
         }catch(\Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
+    }
+
+    /** Project only the lists used by the shared product presentation resolver.
+     * Each import's historical metadata is read once per displayed page and
+     * released before processing the next one; no latest/draft labels are used.
+     * @param list<array<string,mixed>> $rows
+     */
+    private function presentCards(array &$rows):void
+    {
+        $byImport=[];
+        foreach($rows as $index=>$row)$byImport[(string)$row['import_id']][]=$index;
+        $metadataProjection="JSON_EXTRACT(metadata_json,'$.fields') AS fields";
+        foreach(array_keys(ProductPresentation::BADGE_FIELDS) as $field)
+            $metadataProjection.=", JSON_EXTRACT(metadata_json,'$.lists.$field') AS list_$field";
+        $query=$this->db->prepare('SELECT '.$metadataProjection.' FROM nk_catalog_imports WHERE id=?');
+        foreach($byImport as $id=>$indices){
+            $query->execute([$id]);$source=$query->fetch();
+            if(!is_array($source))throw new \RuntimeException('Historical metadata unavailable');
+            $metadata=['fields'=>json_decode((string)($source['fields']??'[]'),true,flags:JSON_THROW_ON_ERROR),'lists'=>[]];
+            foreach(array_keys(ProductPresentation::BADGE_FIELDS) as $field)
+                $metadata['lists'][$field]=json_decode((string)($source['list_'.$field]??'[]'),true,flags:JSON_THROW_ON_ERROR);
+            foreach($indices as $index){
+                $row=&$rows[$index];$values=[];
+                $row['packaging']=json_decode((string)($row['packaging']??'[]'),true,flags:JSON_THROW_ON_ERROR);
+                foreach(array_keys(ProductPresentation::BADGE_FIELDS) as $field){
+                    $key='badge_'.$field;
+                    $values[$field]=json_decode((string)($row[$key]??'null'),true,flags:JSON_THROW_ON_ERROR);
+                    unset($row[$key]);
+                }
+                $row['badges']=ProductPresentation::from(['values'=>$values,'metadata'=>$metadata])['badges'];
+                unset($row['import_id'],$row);
+            }
+            unset($source,$metadata);
+        }
     }
 }
