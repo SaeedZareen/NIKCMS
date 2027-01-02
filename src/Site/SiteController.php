@@ -84,7 +84,7 @@ final readonly class SiteController
                     return $this->redirect('/admin/site/edit',['key'=>$key,'locale'=>$locale]);
                 }
                 $targets=$key===TemplateRegistry::SHARED?$this->store->productTargets():['rows'=>[],'more'=>false];
-                return $this->view->render('site-edit.twig',$common+['title'=>'صفحات و ناوبری سایت','key'=>$key,'language'=>$language,'languages'=>$this->store->languages(),'pages'=>TemplateRegistry::PAGES,'state'=>$state,'history'=>$this->store->history($key,$locale),'media'=>$key===TemplateRegistry::SHARED?array_values(array_filter($this->media->list(),static fn(array $m):bool=>$m['mime']!=='application/pdf')):[],'targets'=>$targets['rows'],'target_more'=>$targets['more'],'selected_targets'=>$key===TemplateRegistry::SHARED?$this->store->selectedProductTargets($state['data']):[]]);
+                return $this->view->render('site-edit.twig',$common+['title'=>'صفحات و ناوبری سایت','key'=>$key,'language'=>$language,'languages'=>$this->store->languages(),'pages'=>TemplateRegistry::PAGES,'state'=>$state,'history'=>$this->store->history($key,$locale),'media'=>in_array($key,[TemplateRegistry::SHARED,'home'],true)?$this->imageChoices($key,$state['data']):[],'targets'=>$targets['rows'],'target_more'=>$targets['more'],'selected_targets'=>$key===TemplateRegistry::SHARED?$this->store->selectedProductTargets($state['data']):[]]);
             }
             if($route==='site_publish'){
                 if(!$owner||!$this->valid($request,'site-publish:'.$key.':'.$locale))return $this->error($common,403,'درخواست مجاز نیست.');
@@ -117,7 +117,12 @@ final readonly class SiteController
         $variants=$preview?[]:$this->store->publishedLocales($key);
         $shared=$this->publicLayout($language['code'],$layout,'/page',$variants);
         $seo=$preview?SeoLinks::nonIndexable():SeoLinks::build($this->view,(string)($common['seo_origin']??''),'/page',(string)$language['code'],$variants);
-        $response=$this->view->render('public-page.twig',$common+['title'=>$page['title'],'record'=>$page,'language'=>$language,'shared'=>$shared,'preview'=>$preview,'key'=>$key,'seo'=>$seo]);
+        $hero=null;
+        if($key==='home'&&(int)($page['hero_id']??0)>0){
+            $media=$this->media->find((int)$page['hero_id']);
+            if($media!==null&&in_array($media['mime'],['image/png','image/jpeg','image/webp'],true))$hero=$media;
+        }
+        $response=$this->view->render($key==='home'?'public-home.twig':'public-page.twig',$common+['title'=>$page['title'],'record'=>$page,'language'=>$language,'shared'=>$shared,'preview'=>$preview,'key'=>$key,'seo'=>$seo,'hero'=>$hero]);
         if($seo['noindex'])$response->headers->set('X-Robots-Tag','noindex, nofollow');
         if($preview)$response->headers->set('Cache-Control','private, no-store');
         return $response;
@@ -132,6 +137,11 @@ final readonly class SiteController
         $layout['logo_url']=$logo>0&&$this->media->exists($logo)?$this->view->url('/media',['id'=>(string)$logo]):null;
         $layout['home_url']=$home===null?null:$this->view->url('/page',['locale'=>$locale,'slug'=>$home['slug']]);
         $layout['external']=$layout['external']??[];
+        $layout['social']=[];
+        foreach(['instagram'=>'Instagram','linkedin'=>'LinkedIn','aparat'=>'Aparat','whatsapp'=>'WhatsApp'] as $platform=>$label){
+            $url=$layout['social_'.$platform]??'';
+            if($url!=='')$layout['social'][]=['label'=>$label,'url'=>$url];
+        }
         $layout['catalog_url']=$this->view->url('/products',['locale'=>$locale]);
         $layout['contact_url']=$this->targetUrl('contact',$locale);
         $layout['legal']=[];
@@ -190,6 +200,17 @@ final readonly class SiteController
         if(!isset(TemplateRegistry::PAGES[$target]))return null;
         $doc=$this->store->published($target,$locale);
         return $doc===null?null:$this->view->url('/page',['locale'=>$locale,'slug'=>$doc['slug']]);
+    }
+    /** @param array<string,mixed> $document @return list<array<string,mixed>> */
+    private function imageChoices(string $key,array $document):array
+    {
+        $choices=array_values(array_filter($this->media->list(),static fn(array $m):bool=>$m['mime']!=='application/pdf'));
+        $id=(int)($document[$key==='home'?'hero_id':'logo_id']??0);
+        if($id>0&&!in_array($id,array_map(static fn(array $m):int=>(int)$m['id'],$choices),true)){
+            $selected=$this->media->find($id);
+            if($selected!==null&&$selected['mime']!=='application/pdf')$choices[]=$selected;
+        }
+        return $choices;
     }
     /** @param array<string,mixed>|null $user */
     public function image(int $id,?array $user,Request $request):Response

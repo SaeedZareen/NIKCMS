@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="{{ language.code }}" dir="{{ language.direction }}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ record.seo_title|default(record.title) }} | {{ shared.brand|default(site) }}</title><meta name="description" content="{{ record.seo_description }}">{% include 'public-seo.twig' %}<link rel="stylesheet" href="{{ asset('vendor/vazirmatn/400.css') }}"><link rel="stylesheet" href="{{ asset('vendor/noto-sans/400.css') }}"><link rel="stylesheet" href="{{ asset('site.css') }}"><script src="{{ asset('public-site.js') }}" defer></script></head>
+<body>{% if preview %}<div class="preview-strip" lang="fa" dir="rtl">پیش نمایش خصوصی <a href="{{ url('/admin/site/edit',{'key':key,'locale':language.code}) }}">بازگشت به ویرایش</a></div>{% endif %}
+{% include 'public-header.twig' %}
+{% set labels=language.code=='fa'?{'products':'مشاهده محصولات','group':'گروه برند','lang':'fa'}:{'products':'View products','group':'Brand group','lang':'en'} %}
+<main class="home-public" id="main">
+<section class="home-hero{% if not hero %} home-hero--text{% endif %}">
+<div class="home-hero-copy"><h1>{{ record.title }}</h1>{% if record.lead %}<p>{{ record.lead }}</p>{% endif %}<a class="home-primary" href="{{ shared.catalog_url }}" lang="{{ labels.lang }}">{{ labels.products }} {{ icon('arrow-up-right') }}</a></div>
+{% if hero %}<div class="home-hero-visual"><img class="home-hero-img" src="{{ url('/media',{'id':hero.id}) }}" alt="{{ record.hero_alt|default('') }}" width="{{ hero.width }}" height="{{ hero.height }}" fetchpriority="high"></div>{% endif %}
+</section>
+<section class="home-why">
+{% if record.why_title|default('') %}<h2>{{ record.why_title }}</h2>{% endif %}
+<p class="home-copy">{{ record.body }}</p>
+{% set cards=[] %}{% for n in 1..3 %}{% if record['why_'~n~'_title']|default('') and record['why_'~n~'_body']|default('') %}{% set cards=cards|merge([{'title':record['why_'~n~'_title'],'body':record['why_'~n~'_body']}]) %}{% endif %}{% endfor %}
+{% if cards %}<div class="home-why-grid">{% for card in cards %}<article class="home-why-card">{{ icon('check-circle') }}<h3>{{ card.title }}</h3><p>{{ card.body }}</p></article>{% endfor %}</div>{% endif %}
+</section>
+{% if shared.external %}<section class="home-group"><h2 lang="{{ labels.lang }}">{{ labels.group }}</h2><div class="home-group-grid">{% for link in shared.external %}<a href="{{ link.url }}" rel="noopener noreferrer">{{ link.label }} {{ icon('arrow-up-right') }}</a>{% endfor %}</div></section>{% endif %}
+</main>
+{% include 'public-footer.twig' %}</body></html>

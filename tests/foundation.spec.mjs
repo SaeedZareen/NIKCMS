@@ -1,3 +1,4 @@
+import {testPublicHome} from './public-home-flow.mjs';
 import {testPublicShell} from './public-shell-flow.mjs';
 import {testPublicCatalog} from './public-catalog-flow.mjs';
 import {testSite,testMenuTargetScale} from './site-flow.mjs';
@@ -132,6 +133,11 @@ test('public published catalog and independent locales',async({page,browser},tes
 test('public fixed shell and real locale navigation',async({page,browser},testInfo)=>{
   await resumeOwner(page);
   await testPublicShell({page,browser},testInfo);
+});
+
+test('fixed home content media and optional social publication',async({page,browser},testInfo)=>{
+  await resumeOwner(page);
+  await testPublicHome({page,browser},testInfo);
 });
 
 test('real core routes and keyboard catalog reflow in all eight themes',async({page},testInfo)=>{
