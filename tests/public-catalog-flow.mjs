@@ -115,6 +115,12 @@ export async function testPublicCatalog({page,browser},testInfo){
     await publicPage.goto(path('/products',{locale:'en',q:'FIXTURE-001',view:'list'}));
     await publicPage.setViewportSize({width:320,height:900});
     await expect(cards.locator('.catalog-badges li')).toHaveText(cardBadges);
+    // Long localized labels may wrap; inputs on the same row stay aligned.
+    expect(await publicPage.locator('.catalog-facets').evaluate(el=>{
+      const a=el.querySelector('#facet-gloss').getBoundingClientRect();
+      const b=el.querySelector('#facet-location').getBoundingClientRect();
+      return Math.abs(a.top-b.top)<=1&&Math.abs(a.height-b.height)<=1;
+    })).toBe(true);
     expect(await cards.evaluate(el=>{const box=el.getBoundingClientRect();return [...el.querySelectorAll('.catalog-badges li')].every(badge=>{const r=badge.getBoundingClientRect();return r.left>=box.left-1&&r.right<=box.right+1&&r.bottom<=box.bottom+1})})).toBe(true);
     await publicPage.screenshot({path:testInfo.outputPath('public-catalog-ltr-list-320.png'),fullPage:true});
     const cardAudit=await new AxeBuilder({page:publicPage}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
