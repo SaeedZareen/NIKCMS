@@ -1,0 +1,6 @@
+{% if shared.current_language %}
+{% if shared.language_links %}
+<details class="site-language {{ language_class }}"><summary aria-label="{{ shared.current_language.code|upper }} — {{ shared.ui.language }}" lang="{{ shared.ui.lang }}">{{ icon('globe') }}<span class="site-lang-code">{{ shared.current_language.code|upper }}</span></summary>
+<div class="site-language-list"><span lang="{{ shared.current_language.code }}" dir="{{ shared.current_language.direction }}" aria-current="true">{{ shared.current_language.label }}</span>
+{% for lang in shared.language_links %}<a href="{{ lang.url }}" lang="{{ lang.code }}" hreflang="{{ lang.code }}" dir="{{ lang.direction }}">{{ lang.label }}</a>{% endfor %}</div></details>
+{% else %}<span class="site-language {{ language_class }}" lang="{{ shared.current_language.code }}" title="{{ shared.current_language.label }}">{{ icon('globe') }}<span class="site-lang-code">{{ shared.current_language.code|upper }}</span></span>{% endif %}{% endif %}

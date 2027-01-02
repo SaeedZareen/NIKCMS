@@ -114,15 +114,16 @@ final readonly class SiteController
     /** @param array<string,mixed> $page @param array<string,mixed> $language @param array<string,mixed>|null $layout @param array<string,mixed> $common */
     private function renderPage(array $page,array $language,?array $layout,array $common,bool $preview,string $key):Response
     {
-        $shared=$this->publicLayout($language['code'],$layout);
-        $seo=$preview?SeoLinks::nonIndexable():SeoLinks::build($this->view,(string)($common['seo_origin']??''),'/page',(string)$language['code'],$this->store->publishedLocales($key));
+        $variants=$preview?[]:$this->store->publishedLocales($key);
+        $shared=$this->publicLayout($language['code'],$layout,'/page',$variants);
+        $seo=$preview?SeoLinks::nonIndexable():SeoLinks::build($this->view,(string)($common['seo_origin']??''),'/page',(string)$language['code'],$variants);
         $response=$this->view->render('public-page.twig',$common+['title'=>$page['title'],'record'=>$page,'language'=>$language,'shared'=>$shared,'preview'=>$preview,'key'=>$key,'seo'=>$seo]);
         if($seo['noindex'])$response->headers->set('X-Robots-Tag','noindex, nofollow');
         if($preview)$response->headers->set('Cache-Control','private, no-store');
         return $response;
     }
-    /** @param array<string,mixed>|null $layout @return array<string,mixed> */
-    public function publicLayout(string $locale,?array $layout=null):array
+    /** @param array<string,mixed>|null $layout @param list<array{locale:string,slug:string}> $variants @return array<string,mixed> */
+    public function publicLayout(string $locale,?array $layout=null,string $route='',array $variants=[]):array
     {
         $layout??=$this->store->published(TemplateRegistry::SHARED,$locale);
         $layout??=TemplateRegistry::empty(TemplateRegistry::SHARED);
@@ -131,7 +132,32 @@ final readonly class SiteController
         $layout['logo_url']=$logo>0&&$this->media->exists($logo)?$this->view->url('/media',['id'=>(string)$logo]):null;
         $layout['home_url']=$home===null?null:$this->view->url('/page',['locale'=>$locale,'slug'=>$home['slug']]);
         $layout['external']=$layout['external']??[];
+        $layout['catalog_url']=$this->view->url('/products',['locale'=>$locale]);
+        $layout['contact_url']=$this->targetUrl('contact',$locale);
+        $layout['legal']=[];
+        foreach(['privacy','terms'] as $key){
+            $url=$this->targetUrl($key,$locale);
+            if($url!==null)$layout['legal'][$key]=$url;
+        }
+        $layout['phone_url']=null;
+        $phone=str_replace([' ','(',')','-'],'',(string)$layout['phone']);
+        if(preg_match('/\A\+?[0-9]{3,20}\z/',$phone))$layout['phone_url']='tel:'.$phone;
+        $layout['language_links']=[];$layout['current_language']=$this->store->language($locale);
+        $published=[];foreach($variants as $variant)$published[$variant['locale']]=$variant['slug'];
+        foreach($this->store->languages() as $lang){
+            $code=(string)$lang['code'];
+            if($code===$locale)continue;
+            if($route==='/products')$url=$this->view->url('/products',['locale'=>$code]);
+            elseif(in_array($route,['/page','/product'],true)&&isset($published[$code]))$url=$this->view->url($route,['locale'=>$code,'slug'=>$published[$code]]);
+            else continue;
+            $layout['language_links'][]=['code'=>$code,'label'=>$lang['label'],'direction'=>$lang['direction'],'url'=>$url];
+        }
+        $layout['ui']=$locale==='fa'
+            ?['lang'=>'fa','navigation'=>'منوی اصلی','menu'=>'منو','search'=>'جستجوی محصولات','language'=>'زبان سایت','quick'=>'دسترسی سریع','contact'=>'تماس','contact_page'=>'تماس با ما','privacy'=>'حریم خصوصی','terms'=>'شرایط استفاده']
+            :['lang'=>'en','navigation'=>'Main navigation','menu'=>'Menu','search'=>'Search products','language'=>'Site language','quick'=>'Quick links','contact'=>'Contact','contact_page'=>'Contact us','privacy'=>'Privacy','terms'=>'Terms of use'];
+
         foreach(['header','footer'] as $zone)$layout[$zone]=$this->publishedMenu($layout[$zone],$locale);
+        foreach($layout['legal'] as $key=>$url)foreach($layout['footer'] as $link)if($link['url']===$url)unset($layout['legal'][$key]);
         return $layout;
     }
     /** @param array<string,mixed> $common */

@@ -1,3 +1,16 @@
-<header class="site-header">{% if shared.phone or shared.email or shared.external %}<div class="site-topbar">{% for link in shared.external %}<a href="{{ link.url }}" rel="noopener noreferrer">{{ link.label }}</a>{% endfor %}{% if shared.phone %}<bdi>{{ shared.phone }}</bdi>{% endif %}{% if shared.email %}<bdi>{{ shared.email }}</bdi>{% endif %}</div>{% endif %}<div class="site-nav">
+<header class="site-header" data-site-header>
+<div class="site-topbar"><div class="site-topbar-inner">
+<div class="site-partners">{% for link in shared.external %}<a href="{{ link.url }}" rel="noopener noreferrer">{{ link.label }}</a>{% endfor %}</div>
+{% if shared.phone %}{% if shared.phone_url %}<a class="site-phone" href="{{ shared.phone_url }}">{{ icon('phone') }}<bdi>{{ shared.phone }}</bdi></a>{% else %}<bdi class="site-phone">{{ shared.phone }}</bdi>{% endif %}{% endif %}
+{% include 'public-language.twig' with {'language_class':'site-language-desktop'} %}
+</div></div>
+<div class="site-nav">
+{% if shared.header %}<button type="button" class="site-menu-toggle" hidden data-site-menu-toggle aria-controls="site-main-nav" aria-expanded="false" aria-label="{{ shared.ui.menu }}" lang="{{ shared.ui.lang }}">{{ icon('menu') }}</button>{% endif %}
 {% if shared.home_url %}<a class="site-brand" href="{{ shared.home_url }}">{% if shared.logo_url %}<img class="site-logo" src="{{ shared.logo_url }}" alt="">{% endif %}{{ shared.brand|default(site) }}</a>{% else %}<span class="site-brand">{% if shared.logo_url %}<img class="site-logo" src="{{ shared.logo_url }}" alt="">{% endif %}{{ shared.brand|default(site) }}</span>{% endif %}
-{% if shared.header %}<nav class="site-links" aria-label="{{ language.label|default(record.label|default('Navigation')) }}">{% for link in shared.header %}{% include 'public-menu-node.twig' with {'link':link,'level':1} %}{% endfor %}</nav>{% endif %}</div></header>
+{% if shared.header %}<nav id="site-main-nav" class="site-links" aria-label="{{ shared.ui.navigation }}" data-site-menu>{% for link in shared.header %}{% include 'public-menu-node.twig' with {'link':link,'level':1} %}{% endfor %}</nav>{% endif %}
+{% if shared.contact_url %}<div class="site-mobile-contact" data-mobile-contact><a class="site-contact-action" href="{{ shared.contact_url }}" lang="{{ shared.ui.lang }}">{{ shared.ui.contact_page }}</a></div>{% endif %}
+<div class="site-actions">
+{% include 'public-language.twig' with {'language_class':'site-language-mobile'} %}
+<a class="site-icon-action" href="{{ shared.catalog_url }}" aria-label="{{ shared.ui.search }}" lang="{{ shared.ui.lang }}">{{ icon('search') }}</a>
+{% if shared.contact_url %}<a class="site-contact-action" href="{{ shared.contact_url }}" lang="{{ shared.ui.lang }}">{{ shared.ui.contact_page }}</a>{% endif %}
+</div></div></header>

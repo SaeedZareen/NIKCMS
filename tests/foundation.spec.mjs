@@ -1,3 +1,4 @@
+import {testPublicShell} from './public-shell-flow.mjs';
 import {testPublicCatalog} from './public-catalog-flow.mjs';
 import {testSite,testMenuTargetScale} from './site-flow.mjs';
 import {testRoles} from './role-flow.mjs';
@@ -126,6 +127,11 @@ test('real role boundaries and large catalog navigation',async({page,request,bro
 test('public published catalog and independent locales',async({page,browser},testInfo)=>{
   await resumeOwner(page);
   await testPublicCatalog({page,browser},testInfo);
+});
+
+test('public fixed shell and real locale navigation',async({page,browser},testInfo)=>{
+  await resumeOwner(page);
+  await testPublicShell({page,browser},testInfo);
 });
 
 test('real core routes and keyboard catalog reflow in all eight themes',async({page},testInfo)=>{
