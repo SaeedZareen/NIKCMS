@@ -9,6 +9,7 @@
 <div class="catalog-search"><label for="catalog-query">{{ labels.search }}</label><input id="catalog-query" type="search" dir="auto" name="q" value="{{ query }}" maxlength="120"></div>
 <div><label for="catalog-order">{{ labels.sort }}</label><select id="catalog-order" name="sort"><option value="name" {{ sort=='name'?'selected':'' }}>{{ labels.name }}</option><option value="recent" {{ sort=='recent'?'selected':'' }}>{{ labels.recent }}</option></select></div>
 <div><label for="catalog-view">{{ labels.view }}</label><select id="catalog-view" name="view"><option value="grid" {{ mode=='grid'?'selected':'' }}>{{ labels.grid }}</option><option value="list" {{ mode=='list'?'selected':'' }}>{{ labels.list }}</option></select></div>
+<div class="catalog-facets">{% for field,facet in listing.facets %}{% if facet.options %}<div class="catalog-facet"><label for="facet-{{ field }}">{{ labels[field] }}</label><select id="facet-{{ field }}" name="{{ field }}"><option value="">{{ labels.all }}</option>{% for id,label in facet.options %}<option value="{{ id }}" lang="fa" dir="rtl" {{ selected[field]|default('')==id?'selected':'' }}>{{ label }}</option>{% endfor %}</select></div>{% endif %}{% if facet.limited %}<p class="catalog-facet-notice">{{ labels[field] }}: {{ labels.limited }}</p>{% endif %}{% endfor %}</div>
 <div class="catalog-actions"><button type="submit">{{ labels.submit }}</button><a href="{{ url('/products',{'locale':language.code}) }}">{{ labels.reset }}</a></div>
 </form>
 {% if listing.rows %}

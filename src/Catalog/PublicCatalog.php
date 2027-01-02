@@ -10,8 +10,9 @@ final readonly class PublicCatalog
     public const PAGE_SIZE=12;
     public function __construct(private PDO $db){}
 
-    /** @return array{rows:list<array<string,mixed>>,total:int,page:int,pages:int} */
-    public function browse(string $locale,string $query,string $sort,int $page):array
+    /** @param array<string,string> $filters
+     * @return array{rows:list<array<string,mixed>>,total:int,page:int,pages:int,facets:array<string,array{options:array<string,string>,limited:bool}>} */
+    public function browse(string $locale,string $query,string $sort,int $page,array $filters=[]):array
     {
         if(!mb_check_encoding($query,'UTF-8')||mb_strlen($query)>120||!in_array($sort,['name','recent'],true)||$page<1||$page>1000000)
             throw new \DomainException('درخواست جستجو معتبر نیست.');
@@ -20,6 +21,7 @@ final readonly class PublicCatalog
           JOIN nk_product_revisions r ON r.id=p.published_id AND r.product_id=p.product_id AND r.locale=p.locale
           JOIN nk_product_sources s ON s.product_id=p.product_id AND s.source_version=r.source_version
           JOIN nk_product_routes a ON a.product_id=p.product_id AND a.locale=p.locale AND a.slug=r.slug
+          JOIN nk_catalog_imports i ON i.id=s.import_id
           LEFT JOIN nk_product_revision_media m ON m.revision_id=r.id AND m.role=\'hero\' AND m.position=0
           WHERE p.locale=?';
         $params=[$locale];
@@ -32,6 +34,9 @@ final readonly class PublicCatalog
         $this->db->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
         $this->db->beginTransaction();
         try{
+            $facets=(new PublicCatalogFacets($this->db))->choices($locale);
+            $predicate=PublicCatalogFacets::predicate($filters,$facets);
+            $from.=$predicate['sql'];$params=array_merge($params,$predicate['params']);
             $q=$this->db->prepare('SELECT COUNT(*)'.$from);$q->execute($params);
             $total=(int)$q->fetchColumn();
             $pages=max(1,(int)ceil($total/self::PAGE_SIZE));$page=min($page,$pages);
@@ -47,7 +52,7 @@ final readonly class PublicCatalog
             }
             unset($row);
             $this->db->commit();
-            return ['rows'=>$rows,'total'=>$total,'page'=>$page,'pages'=>$pages];
+            return ['rows'=>$rows,'total'=>$total,'page'=>$page,'pages'=>$pages,'facets'=>$facets];
         }catch(\Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
     }
 }

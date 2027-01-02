@@ -289,7 +289,7 @@ export async function testCatalog({page,request},testInfo){
   const history=page.getByRole('table',{name:'تاریخچه ترجمه'}).locator('tbody tr');
   const preImportHistory=await history.count();
   // A higher approved Entry version is previewed, imported, and snapshotted without changing published technical data.
-  const changed=structuredClone(files);changed.revision=2;changed.products[0].version=2;changed.products[0].values.packaging[0].quantity=2;
+  const changed=structuredClone(files);changed.revision=2;changed.products[0].version=2;changed.products[0].values.packaging[0].quantity=2;changed.products[0].values.category='category_1';
   await page.goto(route('/admin/products/import'));await page.locator('#catalog').setInputFiles(payload(changed));
   await page.getByRole('button',{name:'بررسی فایل'}).click();
   await expect(page.getByRole('table',{name:'پیش نمایش ورود'})).toContainText('نسخه جدید');
@@ -319,6 +319,11 @@ export async function testCatalog({page,request},testInfo){
   expect(unchangedListing.status()).toBe(200);
   expect(await unchangedListing.text()).toContain('<bdi>1 l</bdi>');
   expect(await unchangedListing.text()).not.toContain('<bdi>2 l</bdi>');
+  const oldFacet=await request.get(route('/products',{locale:'en',q:'FIXTURE-001',category:'category_2'}));
+  expect(oldFacet.status()).toBe(200);
+  expect(await oldFacet.text()).toContain('English fixture coating');
+  expect((await request.get(route('/products',{locale:'en',q:'FIXTURE-001',category:'category_1'}))).status()).toBe(400);
+
 
   await submit('انتشار فقط English','/admin/products/publish',409);
   await expect(page.locator('body')).toContainText('نسخه فنی تغییر کرده است');
@@ -596,7 +601,7 @@ export async function testCatalogScale({page},testInfo){
   await page.setViewportSize({width:1440,height:900});
   const fullBatch=Array.from({length:1000},(_,i)=>{
     const n=String(i).padStart(4,'0');
-    return {id:'be123100-1302-4000-8000-00000000'+(2000+i),status:'approved',version:1,created_at:'2026-12-29T00:00:00Z',updated_at:'2026-12-29T00:00:00Z',values:{name_fa:i===999?'پوشش آزمایشی بلند برای بررسی خوانایی نام فارسی در جدول و نمایش کامل جزئیات محصول':'Scale table '+n,code:'SCOPE-'+n,slug:'scope-table-'+n,category:'category_2',short_description:'Synthetic scale test',packaging:[]}};
+    return {id:'be123100-1302-4000-8000-00000000'+(2000+i),status:'approved',version:1,created_at:'2026-12-29T00:00:00Z',updated_at:'2026-12-29T00:00:00Z',values:{name_fa:i===999?'پوشش آزمایشی بلند برای بررسی خوانایی نام فارسی در جدول و نمایش کامل جزئیات محصول':'Scale table '+n,code:'SCOPE-'+n,slug:'scope-table-'+n,category:i%2===0?'category_1':'category_2',gloss:i%3===0?'gloss_1':'gloss_3',location:i%2===0?['location_1']:['location_1','location_2'],base:i%4===0?'base_2':'base_1',short_description:'Synthetic scale test',packaging:[]}};
   });
   await page.goto(route('/admin/products/import'));
   await page.locator('#catalog').setInputFiles({name:'entry-table-scale.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...seed,revision:7,products:fullBatch}))});
