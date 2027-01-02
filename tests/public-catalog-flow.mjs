@@ -42,6 +42,9 @@ export async function testPublicCatalog({page,browser},testInfo){
     const cards=publicPage.locator('.catalog-card');
     await expect(cards).toHaveCount(12);
     await expect(cards.first()).toContainText('محصول کاتالوگ 00');
+    await expect(cards.first().locator('.catalog-badges li')).toHaveText(['رنگ های روغنی','براق (Gloss)','داخلی','پایه آب']);
+    await expect(cards.nth(1).locator('.catalog-badges li')).toHaveText(['رنگ های پایه آب','مات (Matt)','داخلی، خارجی','حلالی']);
+    await expect(cards.first().locator('.catalog-badges li[lang=fa][dir=rtl]')).toHaveCount(4);
     await expect(cards.last()).toContainText('محصول کاتالوگ 11');
     await expect(publicPage.locator('html')).toHaveAttribute('dir','rtl');
     await publicPage.screenshot({path:testInfo.outputPath('public-catalog-rtl-grid.png'),fullPage:true});
@@ -99,12 +102,32 @@ export async function testPublicCatalog({page,browser},testInfo){
     await publicPage.goto(path('/products',{locale:'en',q:'FIXTURE-001'}));
     await expect(cards).toHaveCount(1);await expect(cards.first()).toContainText('English fixture coating');
     await expect(cards.locator('img')).toHaveCount(1);
+    const sourceBadges=cards.locator('.catalog-badges li');
+    await expect(sourceBadges.first()).toHaveText('رنگ های روغنی');
+    await expect(sourceBadges).toContainText(['براق (Gloss)']);
+    await expect(cards.locator('.catalog-badges')).not.toContainText('DO-NOT-RENDER');
+    const cardBadges=await sourceBadges.allTextContents();
+    expect(cardBadges.length).toBeGreaterThan(1);
     await expect(publicPage.locator('#facet-category option[value=category_1]')).toHaveCount(1);
     await expect(publicPage.locator('#facet-category option[value=category_2]')).toHaveCount(0);
     await expect.poll(()=>cards.locator('img').evaluate(i=>i.complete&&i.naturalWidth>0)).toBe(true);
     await publicPage.screenshot({path:testInfo.outputPath('public-catalog-ltr-published.png'),fullPage:true});
+    await publicPage.goto(path('/products',{locale:'en',q:'FIXTURE-001',view:'list'}));
+    await publicPage.setViewportSize({width:320,height:900});
+    await expect(cards.locator('.catalog-badges li')).toHaveText(cardBadges);
+    // Long localized labels may wrap; inputs on the same row stay aligned.
+    expect(await publicPage.locator('.catalog-facets').evaluate(el=>{
+      const a=el.querySelector('#facet-gloss').getBoundingClientRect();
+      const b=el.querySelector('#facet-location').getBoundingClientRect();
+      return Math.abs(a.top-b.top)<=1&&Math.abs(a.height-b.height)<=1;
+    })).toBe(true);
+    expect(await cards.evaluate(el=>{const box=el.getBoundingClientRect();return [...el.querySelectorAll('.catalog-badges li')].every(badge=>{const r=badge.getBoundingClientRect();return r.left>=box.left-1&&r.right<=box.right+1&&r.bottom<=box.bottom+1})})).toBe(true);
+    await publicPage.screenshot({path:testInfo.outputPath('public-catalog-ltr-list-320.png'),fullPage:true});
+    const cardAudit=await new AxeBuilder({page:publicPage}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+    expect(cardAudit.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
     await cards.locator('h2 a').click();
     await expect(publicPage.locator('.product-badges')).toContainText('براق (Gloss)');
+    await expect(publicPage.locator('.product-badges span')).toHaveText(cardBadges);
     await expect(publicPage.locator('.product-specifications')).toContainText('زمان آزمایشی C');
     await expect(publicPage.locator('.product-specifications')).toContainText('چوب، فلز');
     await expect(publicPage.locator('.product-specifications')).not.toContainText('DO-NOT-RENDER');
@@ -172,6 +195,8 @@ export async function testPublicCatalog({page,browser},testInfo){
     await publicPage.goto(route({category:'category_1'}));
     await expect(cards).toHaveCount(7);
     await expect(publicPage.locator('#facet-category option[value=category_1]')).toHaveText('رنگ های روغنی');
+    await expect(cards.filter({hasText:'SCOPE-0000'}).locator('.catalog-badges li').first()).toHaveText('رنگ های روغنی');
+    await expect(publicPage.locator('.catalog-cards')).not.toContainText('عنوان آزمایشی متفاوت');
     const edit=path('/admin/products/edit',{id,locale:'fa'});
     await page.goto(edit);
     await expect(page.locator('form:has(#product-title) [name=source_version]')).toHaveValue('2');
@@ -189,6 +214,8 @@ export async function testPublicCatalog({page,browser},testInfo){
     expect(published.status()).toBe(303);
     await publicPage.goto(route({}));
     await expect(publicPage.locator('#facet-category option[value=category_1]')).toHaveCount(0);
+    await expect(cards.filter({hasText:'SCOPE-0000'}).locator('.catalog-badges li').first()).toHaveText('عنوان آزمایشی متفاوت');
+    await expect(cards.filter({hasText:'SCOPE-0002'}).locator('.catalog-badges li').first()).toHaveText('رنگ های روغنی');
     await expect(publicPage.locator('#facet-category option[value=category_2]')).toHaveCount(1);
     await expect(publicPage.locator('.catalog-facet-notice')).toContainText('برخی گزینه ها');
     expect((await guest.request.get(route({category:'category_1'}))).status()).toBe(400);

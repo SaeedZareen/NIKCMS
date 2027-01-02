@@ -7,6 +7,8 @@ namespace NikCms\Catalog;
  */
 final class ProductPresentation
 {
+    /** Historical classifications shared by cards and detail. */
+    public const BADGE_FIELDS=['category'=>'select','gloss'=>'select','chemistry'=>'select','location'=>'multi','base'=>'select'];
     /** @param array<string,mixed> $record
      * @return array{badges:list<string>,technical:list<array{label:string,value:string}>,application:string,storage:string}
      */
@@ -42,7 +44,7 @@ final class ProductPresentation
             return implode('، ',array_unique($labels));
         };
         $badges=[];
-        foreach(['category'=>'select','gloss'=>'select','chemistry'=>'select','location'=>'multi','base'=>'select'] as $key=>$type){
+        foreach(self::BADGE_FIELDS as $key=>$type){
             $label=$get($key,$type);
             if($label!==''&&!in_array($label,$badges,true))$badges[]=$label;
         }

@@ -20,6 +20,7 @@
 {% if item.hero_id %}<div class="catalog-image"><img src="{{ url('/media',{'id':item.hero_id,'variant':'thumb'}) }}" alt="{{ item.hero_alt|default('') }}" loading="lazy" width="320" height="240"></div>{% endif %}
 <div class="catalog-card-body"><h2><a href="{{ url('/product',{'locale':language.code,'slug':item.slug}) }}">{{ item.title }}</a></h2>
 {% if item.source_code %}<p class="catalog-code"><bdi>{{ item.source_code }}</bdi></p>{% endif %}
+{% if item.badges %}<ul class="catalog-badges" role="list" aria-label="{{ labels.classifications }}" lang="{{ labels.language }}">{% for badge in item.badges %}<li lang="fa" dir="rtl">{{ badge }}</li>{% endfor %}</ul>{% endif %}
 {% if item.packaging %}<p class="catalog-sizes" lang="{{ labels.language }}">{{ labels.packaging }}: {% for pack in item.packaging|slice(0,3) %}<bdi>{{ pack.quantity }} {{ pack.unit }}</bdi>{% if not loop.last %} · {% endif %}{% endfor %}{% if item.packaging|length>3 %} <bdi>+{{ item.packaging|length-3 }}</bdi>{% endif %}</p>{% endif %}
 <a class="catalog-detail" href="{{ url('/product',{'locale':language.code,'slug':item.slug}) }}" lang="{{ labels.language }}">{{ labels.detail }} <span class="catalog-sr">: {{ item.title }}</span></a>
 </div></article>{% endfor %}

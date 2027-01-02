@@ -52,6 +52,8 @@ html{font-family:Vazirmatn,"Noto Sans",system-ui,sans-serif;background:#f8fafc;c
 .catalog-card-body{padding:18px;display:flex;flex:1;flex-direction:column;align-items:flex-start;gap:10px}
 .catalog-card h2{margin:0;font-size:18px;color:var(--text);overflow-wrap:anywhere;line-height:1.55}.catalog-card h2 a{color:inherit;text-decoration:none}.catalog-card h2 a:hover{text-decoration:underline}
 .catalog-code,.catalog-sizes{color:var(--secondary);font-size:14px;margin:0}
+.catalog-badges{display:flex;flex-wrap:wrap;gap:6px;max-width:100%;margin:0;padding:0;list-style:none}
+.catalog-badges li{background:var(--page);border:1px solid var(--line);border-radius:999px;padding:3px 9px;color:var(--secondary);font-size:14px;max-width:100%;overflow-wrap:anywhere}
 .catalog-detail{margin-block-start:auto;color:var(--brand);border:1px solid var(--brand)}
 .catalog-cards--list{grid-template-columns:1fr}.catalog-cards--list .catalog-card{flex-direction:row}.catalog-cards--list .catalog-image{flex:0 0 min(30%,220px);border-block-end:0;border-inline-end:1px solid var(--line)}
 .catalog-pagination{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;margin-block:24px}
@@ -63,6 +65,7 @@ html{font-family:Vazirmatn,"Noto Sans",system-ui,sans-serif;background:#f8fafc;c
 @media(max-width:520px){.catalog-controls{grid-template-columns:1fr}.catalog-cards{grid-template-columns:1fr}.catalog-card-body{padding:14px}.catalog-cards--list .catalog-image{flex-basis:28%}}
 .catalog-facets{display:grid;grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .catalog-facets:empty{display:none}
+.catalog-facet{display:flex;flex-direction:column;justify-content:flex-end}
 .catalog-facet-notice{margin:0;grid-column:1/-1;color:var(--secondary);font-size:14px}
 .catalog-controls>.catalog-actions{grid-column:1/-1;justify-content:flex-end}
 @media(max-width:900px){.catalog-facets{grid-template-columns:repeat(2,minmax(0,1fr))}}
