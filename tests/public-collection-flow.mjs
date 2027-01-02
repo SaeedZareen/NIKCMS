@@ -42,12 +42,14 @@ export async function testPublicCollections({page,browser},testInfo){
       await page.locator('#collection-row-'+key+' summary').click();
     }
     await page.setViewportSize({width:320,height:900});
+    expect(await page.locator('#layout-tabs [role=tablist]').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
     await page.locator('#collection-row-interior summary').click();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
     await page.screenshot({path:testInfo.outputPath('collection-editor-320.png'),fullPage:false});
     const axe=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
     expect(axe.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
     await page.setViewportSize({width:1440,height:900});
+    expect(await page.locator('#layout-tabs [role=tablist]').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(4);
     await page.getByRole('tab',{name:'هدر',exact:true}).click();
     await page.locator('#header-label-0').fill('محصولات');
     await page.getByText('زیرمنوهای گروه 1',{exact:true}).click();
@@ -96,6 +98,7 @@ export async function testPublicCollections({page,browser},testInfo){
     await expect.poll(()=>rail.evaluate(el=>Math.abs(el.scrollLeft))).toBeGreaterThan(0);
     await pub.locator('[data-category-prev]').click();
     await expect.poll(()=>rail.evaluate(el=>Math.abs(el.scrollLeft))).toBeLessThan(3);
+    await expect(pub.locator('[data-category-prev]')).toBeDisabled();
     expect(await pub.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
     await pub.screenshot({path:testInfo.outputPath('home-category-rail-320.png'),fullPage:true});
     const homeAudit=await new AxeBuilder({page:pub}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();

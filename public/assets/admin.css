@@ -152,3 +152,6 @@ button[data-menu-add-for][hidden],button[data-menu-remove][hidden]{display:none}
 .site-collection-content{padding:10px 7px}
 .site-collection-content>.form-grid{margin-block-start:10px;grid-template-columns:repeat(5,minmax(0,1fr))}
 @media(max-width:1150px){.site-collection-content>.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.site-collection-content>.form-grid>.field:last-child{grid-column:1/-1}}
+
+#layout-tabs>[role=tablist]{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:520px){#layout-tabs>[role=tablist]{grid-template-columns:repeat(2,minmax(0,1fr))}}
