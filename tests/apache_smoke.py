@@ -241,6 +241,8 @@ with tempfile.TemporaryDirectory(prefix='nikcms-http-fixture-') as tmp:
     # Public catalog must not list the 1000 merely imported products.
     listing,headers=call(route('/products',locale='en'),opener=client())
     assert 'Migrated fixture' in listing and listing.count('class="catalog-card"')==1
+    assert 'id="facet-category"' not in listing
+    call(route('/products',locale='en',category='category_2'),expected=400,opener=client())
     assert 'noindex' in headers.get('X-Robots-Tag','')
     noresults,_=call(route('/products',locale='en',q='SCALE-0999'),opener=client())
     assert 'No published products match.' in noresults and 'class="catalog-card"' not in noresults
