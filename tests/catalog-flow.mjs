@@ -16,7 +16,7 @@ export async function testCatalog({page,request},testInfo){
     {id:'be123100-1302-4000-8000-000000000104',container_id:'container_gallon',quantity:20,unit:'l'}
   ];
   files.revision=1;files.products=[
-    {id,status:'approved',version:1,created_at:date,updated_at:date,values:{name_fa:'محصول آزمایشی پوشش',name_en:'Fixture coating',slug:'fixture-coating',code:'FIXTURE-001',category:'category_2',short_description:'توضیح فنی فارسی آزمایشی',packaging}},
+    {id,status:'approved',version:1,created_at:date,updated_at:date,values:{name_fa:'محصول آزمایشی پوشش',name_en:'Fixture coating',slug:'fixture-coating',code:'FIXTURE-001',category:'category_2',gloss:'gloss_1',chemistry:'chemistry_2',location:['location_1','location_2'],base:'base_2',resin:'resin_2',dry_touch:'زمان آزمایشی A',dry_full:'زمان آزمایشی B',coverage:'پوشش آزمایشی <sample>',thinner:'thinner_2',surfaces:['surfaces_1','surfaces_2'],tools:['tools_1'],voc:{unexpected:'DO-NOT-RENDER'},application:'راهنمای اجرای آزمایشی <script>not executable</script>',storage:'روش نگهداری آزمایشی',short_description:'توضیح فنی فارسی آزمایشی',packaging}},
     {id:'be123100-1302-4000-8000-000000000002',status:'draft',version:1,created_at:date,updated_at:date,values:{name_fa:'پیش نویس آزمایشی'}}
   ];
   const payload=(content)=>({name:'entry-fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(content))});
@@ -289,7 +289,7 @@ export async function testCatalog({page,request},testInfo){
   const history=page.getByRole('table',{name:'تاریخچه ترجمه'}).locator('tbody tr');
   const preImportHistory=await history.count();
   // A higher approved Entry version is previewed, imported, and snapshotted without changing published technical data.
-  const changed=structuredClone(files);changed.revision=2;changed.products[0].version=2;changed.products[0].values.packaging[0].quantity=2;changed.products[0].values.category='category_1';
+  const changed=structuredClone(files);changed.revision=2;changed.products[0].version=2;changed.products[0].values.packaging[0].quantity=2;changed.products[0].values.category='category_1';changed.products[0].values.dry_touch='زمان آزمایشی C';
   await page.goto(route('/admin/products/import'));await page.locator('#catalog').setInputFiles(payload(changed));
   await page.getByRole('button',{name:'بررسی فایل'}).click();
   await expect(page.getByRole('table',{name:'پیش نمایش ورود'})).toContainText('نسخه جدید');
@@ -315,6 +315,8 @@ export async function testCatalog({page,request},testInfo){
   expect(unchangedPublic.status()).toBe(200);
   expect(await unchangedPublic.text()).toContain('<bdi>1 l</bdi>');
   expect(await unchangedPublic.text()).not.toContain('<bdi>2 l</bdi>');
+  expect(await unchangedPublic.text()).toContain('زمان آزمایشی A');
+  expect(await unchangedPublic.text()).not.toContain('زمان آزمایشی C');
   const unchangedListing=await request.get(route('/products',{locale:'en',q:'FIXTURE-001'}));
   expect(unchangedListing.status()).toBe(200);
   expect(await unchangedListing.text()).toContain('<bdi>1 l</bdi>');
@@ -340,6 +342,8 @@ export async function testCatalog({page,request},testInfo){
   await publish();
   await page.goto(route('/product',{locale:'en',slug:'english-fixture-new'}));
   await expect(page.locator('.product-packs')).toContainText('2 l');
+  await expect(page.locator('.product-specifications')).toContainText('زمان آزمایشی C');
+  await expect(page.locator('.product-specifications')).not.toContainText('زمان آزمایشی A');
   const hero=page.locator('.product-hero-image');
   const gallery=page.locator('.product-gallery img');
   await expect(hero).toBeVisible();

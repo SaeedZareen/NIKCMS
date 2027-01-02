@@ -103,6 +103,50 @@ export async function testPublicCatalog({page,browser},testInfo){
     await expect(publicPage.locator('#facet-category option[value=category_2]')).toHaveCount(0);
     await expect.poll(()=>cards.locator('img').evaluate(i=>i.complete&&i.naturalWidth>0)).toBe(true);
     await publicPage.screenshot({path:testInfo.outputPath('public-catalog-ltr-published.png'),fullPage:true});
+    await cards.locator('h2 a').click();
+    await expect(publicPage.locator('.product-badges')).toContainText('براق (Gloss)');
+    await expect(publicPage.locator('.product-specifications')).toContainText('زمان آزمایشی C');
+    await expect(publicPage.locator('.product-specifications')).toContainText('چوب، فلز');
+    await expect(publicPage.locator('.product-specifications')).not.toContainText('DO-NOT-RENDER');
+    await expect(publicPage.locator('.product-packs')).toContainText('2 l');
+    await expect(publicPage.locator('.product-packs')).toContainText('10 kg');
+    await expect(publicPage.locator('.product-packs .product-pack')).toHaveCount(4);
+    const approvedHero=new URL(await publicPage.locator('.product-hero-image').getAttribute('src'),'http://127.0.0.1:8085').searchParams.get('id');
+    expect(approvedHero).toMatch(/^\d+$/);
+
+    const specTab=publicPage.getByRole('tab',{name:'Specifications'});
+    const appTab=publicPage.getByRole('tab',{name:'Application'});
+    const storageTab=publicPage.getByRole('tab',{name:'Storage'});
+    await expect(specTab).toHaveAttribute('aria-selected','true');
+    await specTab.focus();await publicPage.keyboard.press('ArrowRight');
+    await expect(appTab).toBeFocused();await expect(appTab).toHaveAttribute('aria-selected','true');
+    await expect(publicPage.getByRole('tabpanel')).toContainText('<script>not executable</script>');
+    await expect(publicPage.locator('.product-section script')).toHaveCount(0);
+    await publicPage.keyboard.press('End');
+    await expect(storageTab).toBeFocused();
+    await expect(publicPage.getByRole('tabpanel')).toContainText('روش نگهداری آزمایشی');
+    await publicPage.keyboard.press('Home');
+    await expect(specTab).toBeFocused();
+    await expect(publicPage.getByRole('tabpanel')).toContainText('زمان آزمایشی C');
+    await expect(publicPage.getByRole('link',{name:'TDS (PDF)'})).toBeVisible();
+    for(const width of [320,390,1440]){
+      await publicPage.setViewportSize({width,height:900});
+      expect(await publicPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+      await publicPage.screenshot({path:testInfo.outputPath('public-detail-ltr-'+width+'.png'),fullPage:true});
+    }
+    const detailAxe=await new AxeBuilder({page:publicPage}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+    expect(detailAxe.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
+    const noJs=await browser.newContext({baseURL:"http://127.0.0.1:8085",javaScriptEnabled:false});
+    try{
+      const noJsPage=await noJs.newPage();
+      await noJsPage.goto(path('/product',{locale:'en',slug:'english-fixture-new'}));
+      await expect(noJsPage.locator('#product-section-technical')).toBeVisible();
+      await expect(noJsPage.locator('#product-section-application')).toBeVisible();
+      await expect(noJsPage.locator('#product-section-storage')).toBeVisible();
+      await noJsPage.getByRole('link',{name:'Storage',exact:true}).click();
+      expect(new URL(noJsPage.url()).hash).toBe('#product-section-storage');
+    }finally{await noJs.close()}
+
     expect((await guest.request.get(route({locale:'invalid'}))).status()).toBe(404);
     expect((await guest.request.get(route({sort:'wrong'}))).status()).toBe(400);
     expect((await guest.request.get(route({category:'not-a-real-id'}))).status()).toBe(400);
@@ -149,7 +193,45 @@ export async function testPublicCatalog({page,browser},testInfo){
     await expect(publicPage.locator('.catalog-facet-notice')).toContainText('برخی گزینه ها');
     expect((await guest.request.get(route({category:'category_1'}))).status()).toBe(400);
     await expect(publicPage.locator('.catalog-count')).toContainText('14');
+    // A real owner publishes a Persian locale of the same approved product.
+    // Render the technical layout in RTL, including independent mass and volume.
+    const faId='be123100-1302-4000-8000-000000000001';
+    const faEdit=path('/admin/products/edit',{id:faId,locale:'fa'});
+    await page.goto(faEdit);
+    const faForm=page.locator('form:has(#product-title)');
+    const faSave=await page.request.post(faEdit,{form:{
+      _csrf:await faForm.locator('[name=_csrf]').inputValue(),version:await faForm.locator('[name=version]').inputValue(),
+      source_version:await faForm.locator('[name=source_version]').inputValue(),
+      title:'محصول آزمایشی پوشش',slug:'published-persian-fixture',description:'توضیح آزمایشی فارسی برای نمایش محصول',
+      'media[hero][]':approvedHero,'media_alt[hero][]':'تصویر آزمایشی محصول',seo_title:'',seo_description:''
+    },maxRedirects:0});
+    expect(faSave.status()).toBe(303);
+    await page.goto(faEdit);
+    const faPublish=page.locator('form:has(button:text-is("انتشار فقط فارسی"))');
+    const faResponse=await page.request.post(path('/admin/products/publish',{id:faId,locale:'fa'}),{form:{
+      _csrf:await faPublish.locator('[name=_csrf]').inputValue(),draft:await faPublish.locator('[name=draft]').inputValue(),published:await faPublish.locator('[name=published]').inputValue()
+    },maxRedirects:0});
+    expect(faResponse.status()).toBe(303);
+    await publicPage.goto(path('/product',{locale:'fa',slug:'published-persian-fixture'}));
+    await expect(publicPage.locator('html')).toHaveAttribute('dir','rtl');
+    await expect(publicPage.locator('.product-packs')).toContainText('3 l');
+    await expect(publicPage.locator('.product-packs')).toContainText('10 kg');
+    await expect(publicPage.locator('.product-hero-image')).toHaveAttribute('alt','تصویر آزمایشی محصول');
+    await expect(publicPage.getByRole('tab',{name:'مشخصات فنی'})).toHaveAttribute('aria-selected','true');
+    await publicPage.getByRole('tab',{name:'مشخصات فنی'}).focus();
+    await publicPage.keyboard.press('ArrowLeft');
+    await expect(publicPage.getByRole('tab',{name:'راهنمای اجرا'})).toBeFocused();
+    await publicPage.keyboard.press('Home');
+    await expect(publicPage.getByRole('tab',{name:'مشخصات فنی'})).toBeFocused();
+    for(const width of [320,1440]){
+      await publicPage.setViewportSize({width,height:900});
+      expect(await publicPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+      await publicPage.screenshot({path:testInfo.outputPath('public-detail-rtl-'+width+'.png'),fullPage:true});
+    }
+    const rtlAxe=await new AxeBuilder({page:publicPage}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+    expect(rtlAxe.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
     expect(external).toEqual([]);
+
 
   }finally{await guest.close()}
 }
